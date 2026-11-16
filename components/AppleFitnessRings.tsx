@@ -200,27 +200,29 @@ export function AppleFitnessRings() {
           className="card-perla bg-white p-6 flex flex-col justify-between hover:scale-[1.01] active:scale-[0.99] transition-all cursor-pointer relative overflow-hidden group shadow-2xs hover:shadow-xs"
         >
           <div>
-            {/* Header with Avatar, Name & Badge - 100% Centrado Apple Design */}
-            <div className="flex flex-col items-center text-center mb-1">
+            {/* Header: Foto a la izquierda, nombre y rol alineados a la izquierda */}
+            <div className="flex items-center gap-3 pb-3 border-b border-black/5">
               <img
                 src={richProfile.avatarUrl}
                 alt={richProfile.name}
-                className="w-13 h-13 rounded-full object-cover border border-black/10 bg-white shadow-2xs mb-2"
+                className="w-11 h-11 rounded-full object-cover border border-black/10 bg-white shadow-2xs shrink-0"
               />
-              <h4 className="font-bold text-sm text-black group-hover:underline">
-                {richProfile.name}
-              </h4>
-              <div className="flex items-center justify-center gap-2 mt-0.5">
-                <span className="text-[11px] text-neutral-400 font-medium">
-                  {richProfile.roleTitle}
-                </span>
-                <span className="px-2 py-0.5 rounded-full text-[9px] font-bold uppercase tracking-wider bg-[#C1FF38] text-[#131314] shadow-2xs">
-                  Lima
-                </span>
+              <div className="text-left min-w-0">
+                <h4 className="font-bold text-sm text-black group-hover:underline truncate">
+                  {richProfile.name}
+                </h4>
+                <div className="flex items-center gap-2 mt-0.5">
+                  <span className="text-xs text-neutral-500 font-medium">
+                    {richProfile.roleTitle}
+                  </span>
+                  <span className="px-2 py-0.5 rounded-full text-[9px] font-bold uppercase tracking-wider bg-[#C1FF38] text-[#131314] shadow-2xs shrink-0">
+                    Lima
+                  </span>
+                </div>
               </div>
             </div>
 
-            {/* Circle & Metrics - 100% Centrado con amplio respiro */}
+            {/* Circle & Metrics - Centrado con amplio respiro */}
             <div className="flex flex-col items-center justify-center my-4 text-center">
               <SingleProgressRing percent={richPercent} color="#C1FF38" size={116} strokeWidth={7} />
               <div className="mt-3.5 space-y-0.5">
@@ -283,27 +285,29 @@ export function AppleFitnessRings() {
           className="card-perla bg-white p-6 flex flex-col justify-between hover:scale-[1.01] active:scale-[0.99] transition-all cursor-pointer relative overflow-hidden group shadow-2xs hover:shadow-xs"
         >
           <div>
-            {/* Header with Avatar, Name & Badge - 100% Centrado (Nombre recortado a Dra. Mariana) */}
-            <div className="flex flex-col items-center text-center mb-1">
+            {/* Header: Foto a la izquierda, nombre y rol alineados a la izquierda */}
+            <div className="flex items-center gap-3 pb-3 border-b border-black/5">
               <img
                 src={marianaProfile.avatarUrl}
                 alt="Dra. Mariana"
-                className="w-13 h-13 rounded-full object-cover border border-black/10 bg-white shadow-2xs mb-2"
+                className="w-11 h-11 rounded-full object-cover border border-black/10 bg-white shadow-2xs shrink-0"
               />
-              <h4 className="font-bold text-sm text-black group-hover:underline">
-                Dra. Mariana
-              </h4>
-              <div className="flex items-center justify-center gap-2 mt-0.5">
-                <span className="text-[11px] text-neutral-400 font-medium">
-                  {marianaProfile.roleTitle}
-                </span>
-                <span className="px-2 py-0.5 rounded-full text-[9px] font-bold uppercase tracking-wider bg-[#A78BF7] text-white shadow-2xs">
-                  Lavanda
-                </span>
+              <div className="text-left min-w-0">
+                <h4 className="font-bold text-sm text-black group-hover:underline truncate">
+                  Dra. Mariana
+                </h4>
+                <div className="flex items-center gap-2 mt-0.5">
+                  <span className="text-xs text-neutral-500 font-medium">
+                    {marianaProfile.roleTitle}
+                  </span>
+                  <span className="px-2 py-0.5 rounded-full text-[9px] font-bold uppercase tracking-wider bg-[#A78BF7] text-white shadow-2xs shrink-0">
+                    Lavanda
+                  </span>
+                </div>
               </div>
             </div>
 
-            {/* Circle & Metrics - 100% Centrado con amplio respiro */}
+            {/* Circle & Metrics - Centrado con amplio respiro */}
             <div className="flex flex-col items-center justify-center my-4 text-center">
               <SingleProgressRing percent={marianaPercent} color="#A78BF7" size={116} strokeWidth={7} />
               <div className="mt-3.5 space-y-0.5">
