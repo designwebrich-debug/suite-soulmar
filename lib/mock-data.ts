@@ -569,8 +569,33 @@ export const SEED_TASKS: WeeklyTask[] = [
     status: 'pendiente',
     createdAt: '2026-11-15T10:00:00Z',
   },
+  {
+    id: 'task-rich-5',
+    title: 'Diseñar miniaturas y portadas de YouTube para video de mitos',
+    assigneeId: 'rich-moshe',
+    dueDate: currentMonday,
+    status: 'pendiente',
+    fichaId: 'mitos-terapia-youtube',
+    createdAt: '2026-11-15T14:00:00Z',
+  },
+  {
+    id: 'task-rich-6',
+    title: 'Revisar pauta publicitaria en Meta Ads para captación de consultas',
+    assigneeId: 'rich-moshe',
+    dueDate: '2026-11-17',
+    status: 'pendiente',
+    createdAt: '2026-11-16T09:00:00Z',
+  },
+  {
+    id: 'task-rich-7',
+    title: 'Coordinar calendario editorial de historias interactivas',
+    assigneeId: 'rich-moshe',
+    dueDate: '2026-11-18',
+    status: 'pendiente',
+    createdAt: '2026-11-16T10:00:00Z',
+  },
 
-  // Dra. Mariana Caicedo: 2 tasks (1 completed, 1 pending) -> 50%
+  // Dra. Mariana Caicedo:
   {
     id: 'task-mariana-1',
     title: 'Validación clínica del guión para reel de Multitasking',
@@ -589,6 +614,32 @@ export const SEED_TASKS: WeeklyTask[] = [
     status: 'pendiente',
     fichaId: 'haz-una-cosa',
     createdAt: '2026-11-15T11:00:00Z',
+  },
+  {
+    id: 'task-mariana-3',
+    title: 'Revisión médica de respuestas clínicas para la caja de preguntas',
+    assigneeId: 'mariana-caicedo',
+    dueDate: currentMonday,
+    status: 'pendiente',
+    fichaId: 'psico-cierre-semanal',
+    createdAt: '2026-11-15T16:00:00Z',
+  },
+  {
+    id: 'task-mariana-4',
+    title: 'Estructurar referencias científicas para el artículo de encuadre',
+    assigneeId: 'mariana-caicedo',
+    dueDate: '2026-11-17',
+    status: 'pendiente',
+    fichaId: 'tu-sesion-esperar',
+    createdAt: '2026-11-16T08:30:00Z',
+  },
+  {
+    id: 'task-mariana-5',
+    title: 'Aprobar notas de intervención psicológica para blog Soulmar',
+    assigneeId: 'mariana-caicedo',
+    dueDate: '2026-11-19',
+    status: 'pendiente',
+    createdAt: '2026-11-16T11:00:00Z',
   },
 ];
 

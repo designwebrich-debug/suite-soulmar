@@ -1,6 +1,6 @@
 'use client';
 
-import React from 'react';
+import React, { useState } from 'react';
 import { useSoulmar } from '@/context/soulmar-context';
 import { STAGES, INITIAL_CHANNELS } from '@/lib/constants';
 import { StageId } from '@/types/soulmar';
@@ -15,6 +15,7 @@ import {
   Calendar,
   CheckCircle2,
   Circle,
+  Check,
   Filter,
   Search,
   X,
@@ -24,7 +25,7 @@ import {
   Globe,
   ExternalLink,
 } from 'lucide-react';
-import { getWeekMonday, isDateInWeek, formatShortDate } from '@/lib/date-utils';
+import { getWeekMonday, isDateInWeek, formatShortDate, getBogotaDateString } from '@/lib/date-utils';
 
 export function BoardView() {
   const {
@@ -103,11 +104,29 @@ export function BoardView() {
 
   upcomingSchedule.sort((a, b) => a.date.localeCompare(b.date));
 
-  // Pending tasks for the week
-  const pendingWeekTasks = tasks.filter((t) => {
-    if (t.status !== 'pendiente') return false;
+  // Filter state for Checklist: 'semana' | 'hoy'
+  const [taskFilter, setTaskFilter] = useState<'hoy' | 'semana'>('semana');
+  const todayBogota = getBogotaDateString();
+
+  // Tasks for the Checklist: Hoy vs Semana
+  const scopeTasks = tasks.filter((t) => {
+    if (t.status === 'cancelada') return false;
+    if (taskFilter === 'hoy') {
+      return t.dueDate === todayBogota || (t.isRolledOverToCurrentWeek && t.status === 'pendiente');
+    }
     return isDateInWeek(t.dueDate, currentMonday) || t.isRolledOverToCurrentWeek;
   });
+
+  const pendingCount = scopeTasks.filter((t) => t.status === 'pendiente').length;
+
+  // Show up to the first 7 tasks (pending first, then completed)
+  const displayedTasks = [...scopeTasks]
+    .sort((a, b) => {
+      if (a.status === 'pendiente' && b.status === 'completada') return -1;
+      if (a.status === 'completada' && b.status === 'pendiente') return 1;
+      return a.dueDate.localeCompare(b.dueDate);
+    })
+    .slice(0, 7);
 
   const hasActiveFilters =
     filterStage !== 'all' || filterChannel !== 'all' || filterAssignee !== 'all' || searchQuery.trim() !== '';
@@ -363,55 +382,140 @@ export function BoardView() {
           </div>
         </div>
 
-        {/* Tareas de la semana pendientes */}
+        {/* Checklist interactivo: Tareas de Hoy / de la Semana con relleno Lima/Lavanda y nombre resaltado */}
         <div className="card-perla bg-white p-5 flex flex-col justify-between">
           <div>
-            <div className="flex items-center justify-between pb-3 border-b border-black/5">
+            <div className="flex items-center justify-between pb-3 border-b border-black/5 gap-2 flex-wrap">
               <div className="flex items-center gap-2">
-                <CheckSquare className="w-4 h-4 text-black" />
-                <h4 className="font-semibold text-sm text-black">Tareas pendientes de la semana</h4>
+                <CheckSquare className="w-4 h-4 text-black shrink-0" />
+                <h4 className="font-bold text-sm text-black font-title">
+                  Tareas {taskFilter === 'hoy' ? 'de Hoy' : 'de la Semana'}
+                </h4>
               </div>
-              <span className="text-xs font-mono text-neutral-500">
-                {pendingWeekTasks.length} pendientes
-              </span>
+
+              <div className="flex items-center gap-2">
+                {/* Selector Hoy / Semana estilo Apple */}
+                <div className="inline-flex items-center bg-neutral-100 p-0.5 rounded-full border border-neutral-200/50">
+                  <button
+                    type="button"
+                    onClick={() => setTaskFilter('hoy')}
+                    className={`px-2.5 py-0.5 rounded-full text-[11px] font-semibold transition-all cursor-pointer ${
+                      taskFilter === 'hoy'
+                        ? 'bg-white text-black shadow-xs'
+                        : 'text-neutral-500 hover:text-black'
+                    }`}
+                  >
+                    Hoy
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setTaskFilter('semana')}
+                    className={`px-2.5 py-0.5 rounded-full text-[11px] font-semibold transition-all cursor-pointer ${
+                      taskFilter === 'semana'
+                        ? 'bg-white text-black shadow-xs'
+                        : 'text-neutral-500 hover:text-black'
+                    }`}
+                  >
+                    Semana
+                  </button>
+                </div>
+
+                <span className="text-[11px] font-mono text-neutral-500 font-semibold shrink-0">
+                  {pendingCount} {pendingCount === 1 ? 'pendiente' : 'pendientes'}
+                </span>
+              </div>
             </div>
 
             <div className="divide-y divide-black/5 mt-2">
-              {pendingWeekTasks.length === 0 ? (
-                <div className="py-8 text-center text-xs text-neutral-400">
-                  🎉 ¡Todas las tareas de la semana están completadas!
+              {displayedTasks.length === 0 ? (
+                <div className="py-8 text-center text-xs text-neutral-400 font-body">
+                  🎉 ¡No hay tareas pendientes para este período!
                 </div>
               ) : (
-                pendingWeekTasks.slice(0, 5).map((task) => (
-                  <div
-                    key={task.id}
-                    className="py-2.5 flex items-start justify-between gap-3 hover:bg-black/[0.02] px-2 rounded-lg transition-colors"
-                  >
-                    <button
-                      onClick={() => toggleTaskStatus(task.id)}
-                      className="flex items-start gap-2.5 text-left flex-1 cursor-pointer group"
+                displayedTasks.map((task) => {
+                  const isCompleted = task.status === 'completada';
+                  const isRich = task.assigneeId === 'rich-moshe';
+
+                  return (
+                    <div
+                      key={task.id}
+                      className="py-2.5 flex items-start justify-between gap-3 hover:bg-black/[0.02] px-2 rounded-xl transition-colors"
                     >
-                      <Circle className="w-4 h-4 text-neutral-400 group-hover:text-black shrink-0 mt-0.5 transition-colors" />
-                      <div>
-                        <div className="text-xs font-medium text-black group-hover:underline">
-                          {task.title}
-                        </div>
-                        <div className="text-[11px] text-neutral-500 mt-0.5">
-                          Para: {profiles.find((p) => p.id === task.assigneeId)?.name || task.assigneeId} · Vence: {task.dueDate}
+                      <div className="flex items-start gap-3 flex-1 min-w-0">
+                        {/* Círculo interactivo con relleno dinámico según perfil (Lima / Lavanda) */}
+                        <button
+                          type="button"
+                          onClick={() => toggleTaskStatus(task.id)}
+                          className="shrink-0 mt-0.5 cursor-pointer p-0.5 focus:outline-none transition-transform active:scale-90"
+                          aria-label={isCompleted ? 'Marcar como pendiente' : 'Marcar como completada'}
+                        >
+                          {isCompleted ? (
+                            <div
+                              className="w-4 h-4 rounded-full flex items-center justify-center shadow-2xs transition-all animate-in zoom-in-75 duration-150"
+                              style={{
+                                backgroundColor: isRich ? '#C1FF38' : '#A78BF7',
+                                color: isRich ? '#131314' : '#FFFFFF',
+                              }}
+                            >
+                              <Check className="w-2.5 h-2.5 stroke-[3.5]" />
+                            </div>
+                          ) : (
+                            <div
+                              className={`w-4 h-4 rounded-full border-2 bg-white transition-all ${
+                                isRich
+                                  ? 'border-neutral-300 hover:border-[#C1FF38] hover:shadow-[0_0_8px_rgba(193,255,56,0.6)]'
+                                  : 'border-neutral-300 hover:border-[#A78BF7] hover:shadow-[0_0_8px_rgba(167,139,247,0.6)]'
+                              }`}
+                            />
+                          )}
+                        </button>
+
+                        <div className="min-w-0 flex-1">
+                          <div
+                            onClick={() => toggleTaskStatus(task.id)}
+                            className={`text-xs font-semibold cursor-pointer transition-all ${
+                              isCompleted
+                                ? 'line-through text-neutral-400 font-normal'
+                                : 'text-neutral-900 hover:text-black'
+                            }`}
+                          >
+                            {task.title}
+                          </div>
+
+                          {/* Nombre resaltado en el color correspondiente de su perfil */}
+                          <div className="text-[11px] text-neutral-500 mt-1 flex items-center gap-1.5 flex-wrap">
+                            <span className="text-neutral-400 text-[10px]">Para:</span>
+                            {isRich ? (
+                              <span className="inline-flex items-center gap-1 font-bold px-2 py-0.5 rounded-full text-[10px] bg-[#C1FF38] text-black shadow-2xs">
+                                <span className="w-1.5 h-1.5 rounded-full bg-black/40" />
+                                Rich Moshe
+                              </span>
+                            ) : (
+                              <span className="inline-flex items-center gap-1 font-bold px-2 py-0.5 rounded-full text-[10px] bg-[#A78BF7] text-white shadow-2xs">
+                                <span className="w-1.5 h-1.5 rounded-full bg-white/60" />
+                                Dra. Mariana
+                              </span>
+                            )}
+                            <span className="text-neutral-300">·</span>
+                            <span className="text-neutral-400 font-mono text-[10px]">
+                              Vence: {task.dueDate}
+                            </span>
+                          </div>
                         </div>
                       </div>
-                    </button>
 
-                    {task.fichaId && (
-                      <button
-                        onClick={() => openFicha(task.fichaId!)}
-                        className="text-[11px] font-medium text-neutral-500 hover:text-black underline shrink-0 mt-0.5 cursor-pointer"
-                      >
-                        Ficha
-                      </button>
-                    )}
-                  </div>
-                ))
+                      {task.fichaId && (
+                        <button
+                          type="button"
+                          onClick={() => openFicha(task.fichaId!)}
+                          className="text-[11px] font-medium text-neutral-500 hover:text-black underline shrink-0 mt-0.5 cursor-pointer font-body"
+                        >
+                          Ficha
+                        </button>
+                      )}
+                    </div>
+                  );
+                })
               )}
             </div>
           </div>

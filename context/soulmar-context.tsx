@@ -23,7 +23,7 @@ import {
 } from '@/lib/mock-data';
 import { getBogotaDateString, getWeekMonday, isDateInWeek } from '@/lib/date-utils';
 
-const STORAGE_KEY = 'suite_soulmar_v3_store';
+const STORAGE_KEY = 'suite_soulmar_v4_store';
 
 interface SoulmarContextType {
   // Session & Profiles
