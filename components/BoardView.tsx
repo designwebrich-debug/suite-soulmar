@@ -186,12 +186,6 @@ export function BoardView() {
                   isCurrentFilter ? 'ring-2 ring-black ring-offset-2' : ''
                 }`}
               >
-                {/* Stage colored subtle accent line */}
-                <div
-                  className="absolute top-0 left-0 right-0 h-1"
-                  style={{ backgroundColor: stage.color }}
-                />
-
                 <div className="flex items-center justify-between mb-3">
                   <div
                     className="w-10 h-10 rounded-2xl flex items-center justify-center transition-transform group-hover:scale-105"
