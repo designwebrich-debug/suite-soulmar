@@ -242,32 +242,59 @@ export function DailyPublicationsChart() {
     return { x, y, count: d.items.length, data: d };
   });
 
-  // Build Organic Wave Path with smooth continuous Catmull-Rom wave tension
-  const buildOrganicWavePath = (pts: Array<{ x: number; y: number }>) => {
-    if (pts.length === 0) return '';
-    if (pts.length === 1) return `M ${pts[0].x} ${pts[0].y}`;
+  // Build Fluid Monotone Path: Curvature only manifests at the nodes with zero phantom dips or bumps
+  const buildFluidMonotonePath = (pts: Array<{ x: number; y: number }>) => {
+    const n = pts.length;
+    if (n === 0) return '';
+    if (n === 1) return `M ${pts[0].x} ${pts[0].y}`;
 
+    // 1. Calculate segment secants (slopes between adjacent nodes)
+    const secants: number[] = [];
+    for (let i = 0; i < n - 1; i++) {
+      const dx = pts[i + 1].x - pts[i].x;
+      const dy = pts[i + 1].y - pts[i].y;
+      secants.push(dx !== 0 ? dy / dx : 0);
+    }
+
+    // 2. Calculate tangents at each node (clamped to 0 at local extrema or flat segments)
+    const tangents: number[] = [];
+    for (let i = 0; i < n; i++) {
+      if (i === 0) {
+        tangents.push(secants[0] || 0);
+      } else if (i === n - 1) {
+        tangents.push(secants[n - 2] || 0);
+      } else {
+        const s0 = secants[i - 1];
+        const s1 = secants[i];
+        // If local peak, valley, or flat segment: tangent is 0 (pure horizontal at the node)
+        if (s0 * s1 <= 0) {
+          tangents.push(0);
+        } else {
+          // Harmonic mean to ensure natural, fluid curvature without any overshoot
+          tangents.push((2 * s0 * s1) / (s0 + s1));
+        }
+      }
+    }
+
+    // 3. Build smooth cubic Bézier segments connecting the nodes
     let path = `M ${pts[0].x} ${pts[0].y}`;
-
-    for (let i = 0; i < pts.length - 1; i++) {
-      const p0 = i > 0 ? pts[i - 1] : pts[i];
+    for (let i = 0; i < n - 1; i++) {
       const p1 = pts[i];
       const p2 = pts[i + 1];
-      const p3 = i < pts.length - 2 ? pts[i + 2] : p2;
+      const dx = p2.x - p1.x;
 
-      // Natural wave tension coefficient (0.28 creates organic rolling waves)
-      const tension = 0.28;
-      const cp1x = p1.x + (p2.x - p0.x) * tension;
-      const cp1y = p1.y + (p2.y - p0.y) * tension;
-      const cp2x = p2.x - (p3.x - p1.x) * tension;
-      const cp2y = p2.y - (p3.y - p1.y) * tension;
+      const cp1x = p1.x + dx / 3;
+      const cp1y = p1.y + tangents[i] * (dx / 3);
+      const cp2x = p2.x - dx / 3;
+      const cp2y = p2.y - tangents[i + 1] * (dx / 3);
 
       path += ` C ${cp1x} ${cp1y}, ${cp2x} ${cp2y}, ${p2.x} ${p2.y}`;
     }
+
     return path;
   };
 
-  const wavePath = buildOrganicWavePath(points);
+  const wavePath = buildFluidMonotonePath(points);
   const areaWavePath = `${wavePath} L ${points[points.length - 1].x} ${height - paddingYBottom} L ${points[0].x} ${height - paddingYBottom} Z`;
 
   // Stroke color logic: If channel filtered, highlight that channel's theme, else Lima+Lavanda
