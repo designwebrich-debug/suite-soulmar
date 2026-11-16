@@ -5,6 +5,7 @@ import { useSoulmar } from '@/context/soulmar-context';
 import { STAGES, INITIAL_CHANNELS } from '@/lib/constants';
 import { StageId } from '@/types/soulmar';
 import { AppleFitnessRings } from './AppleFitnessRings';
+import { DailyPublicationsChart } from './DailyPublicationsChart';
 import { FichaProgressMilestone } from './FichaProgressMilestone';
 import {
   Lightbulb,
@@ -162,7 +163,10 @@ export function BoardView() {
       {/* 2. Apple Fitness Rings Component */}
       <AppleFitnessRings />
 
-      {/* 3. Four Stage Cards */}
+      {/* 3. Daily Publications Trend Chart (Lima + Lavanda Fusion with interactive drill-down) */}
+      <DailyPublicationsChart />
+
+      {/* 4. Four Stage Cards */}
       <div>
         <div className="flex items-center justify-between mb-3">
           <h3 className="text-xs font-semibold uppercase tracking-wider text-neutral-500">
