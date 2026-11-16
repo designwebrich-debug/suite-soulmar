@@ -19,7 +19,7 @@ function FichaDirectInner({ params }: Props) {
   const { toastMessage } = useSoulmar();
 
   return (
-    <div className="min-h-screen bg-white flex flex-col md:flex-row text-black">
+    <div className="min-h-screen bg-[#F9F9FB] flex flex-col md:flex-row text-black">
       <div className="hidden md:block">
         <Sidebar />
       </div>

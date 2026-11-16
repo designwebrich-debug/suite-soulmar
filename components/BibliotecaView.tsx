@@ -133,7 +133,7 @@ export function BibliotecaView() {
       </div>
 
       {/* Filter and Search Bar */}
-      <div className="card-perla p-4 flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3">
+      <div className="card-perla bg-white p-4 flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3">
         <div className="relative flex-1">
           <Search className="w-4 h-4 text-neutral-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
           <input
@@ -161,7 +161,7 @@ export function BibliotecaView() {
 
       {/* Asset Grid */}
       {filteredAssets.length === 0 ? (
-        <div className="card-perla p-12 text-center text-neutral-400 space-y-2">
+        <div className="card-perla bg-white p-12 text-center text-neutral-400 space-y-2">
           <ImageIcon className="w-8 h-8 mx-auto text-neutral-300" />
           <p className="text-xs">No se encontraron activos con el criterio de búsqueda.</p>
         </div>
@@ -173,7 +173,7 @@ export function BibliotecaView() {
             return (
               <div
                 key={asset.id}
-                className="card-perla p-3 flex flex-col justify-between overflow-hidden group shadow-2xs hover:shadow-xs transition-shadow"
+                className="card-perla bg-white p-3 flex flex-col justify-between overflow-hidden group shadow-2xs hover:shadow-xs transition-shadow"
               >
                 <div>
                   {/* Thumbnail */}

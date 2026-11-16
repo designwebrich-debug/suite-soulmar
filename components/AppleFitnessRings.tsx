@@ -195,7 +195,7 @@ export function AppleFitnessRings() {
         {/* CARD 1: RICH MOSHÉ (Color LIMA #C1FF38) */}
         <div
           onClick={() => setSelectedProfileId(richProfile.id)}
-          className="card-perla p-5 flex flex-col justify-between hover:scale-[1.01] active:scale-[0.99] transition-all cursor-pointer relative overflow-hidden group shadow-2xs hover:shadow-xs"
+          className="card-perla bg-white p-5 flex flex-col justify-between hover:scale-[1.01] active:scale-[0.99] transition-all cursor-pointer relative overflow-hidden group shadow-2xs hover:shadow-xs"
         >
           {/* Subtle top accent line in Lima */}
           <div className="absolute top-0 left-0 right-0 h-1 bg-[#C1FF38]" />
@@ -248,7 +248,7 @@ export function AppleFitnessRings() {
         </div>
 
         {/* CARD 2 (CENTER): COMPARATIVA DE PROGRESO */}
-        <div className="card-perla p-5 flex flex-col justify-between relative overflow-hidden bg-white/90 border border-neutral-200/80 shadow-xs">
+        <div className="card-perla bg-white p-5 flex flex-col justify-between relative overflow-hidden border border-neutral-200/80 shadow-xs">
           {/* Dual gradient accent line (Lima to Lavanda) */}
           <div
             className="absolute top-0 left-0 right-0 h-1"
@@ -291,7 +291,7 @@ export function AppleFitnessRings() {
         {/* CARD 3: DRA. MARIANA CAICEDO (Color LAVANDA #A78BF7) */}
         <div
           onClick={() => setSelectedProfileId(marianaProfile.id)}
-          className="card-perla p-5 flex flex-col justify-between hover:scale-[1.01] active:scale-[0.99] transition-all cursor-pointer relative overflow-hidden group shadow-2xs hover:shadow-xs"
+          className="card-perla bg-white p-5 flex flex-col justify-between hover:scale-[1.01] active:scale-[0.99] transition-all cursor-pointer relative overflow-hidden group shadow-2xs hover:shadow-xs"
         >
           {/* Subtle top accent line in Lavanda */}
           <div className="absolute top-0 left-0 right-0 h-1 bg-[#A78BF7]" />

@@ -65,7 +65,7 @@ export default function RootLayout({
 }>) {
   return (
     <html lang="es" className={`${sfPro.variable} ${poppins.variable} h-full antialiased`}>
-      <body className="min-h-full bg-white text-black font-body flex flex-col">
+      <body className="min-h-full bg-[#F9F9FB] text-black font-body flex flex-col">
         <SoulmarProvider>
           {children}
         </SoulmarProvider>

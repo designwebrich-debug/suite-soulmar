@@ -188,7 +188,7 @@ export function CalendarView() {
       </div>
 
       {/* Date Navigation & Filters Bar */}
-      <div className="card-perla p-4 flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3">
+      <div className="card-perla bg-white p-4 flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3">
         {/* Navigation Arrows & Current Month Display */}
         <div className="flex items-center gap-3">
           <button
@@ -267,7 +267,7 @@ export function CalendarView() {
 
       {/* VIEW 1: MES (MONTH GRID) */}
       {calendarMode === 'mes' && (
-        <div className="card-perla p-5">
+        <div className="card-perla bg-white p-5">
           {/* Day of Week Headers */}
           <div className="grid grid-cols-7 gap-2 mb-2 text-center text-xs font-bold uppercase tracking-wider text-neutral-500">
             {['Lun', 'Mar', 'Mié', 'Jue', 'Vie', 'Sáb', 'Dom'].map((d) => (
@@ -417,7 +417,7 @@ export function CalendarView() {
 
       {/* VIEW 2: AGENDA (CHRONOLOGICAL LIST) */}
       {calendarMode === 'agenda' && (
-        <div className="card-perla p-5 space-y-4">
+        <div className="card-perla bg-white p-5 space-y-4">
           <h3 className="text-xs font-semibold uppercase tracking-wider text-neutral-500">
             Agenda Cronológica
           </h3>
@@ -487,7 +487,7 @@ export function CalendarView() {
 
       {/* VIEW 3: AÑO (YEAR 12 MONTHS MINI MATRIX) */}
       {calendarMode === 'ano' && (
-        <div className="card-perla p-6 space-y-6">
+        <div className="card-perla bg-white p-6 space-y-6">
           <div className="flex items-center justify-between">
             <h3 className="text-xs font-semibold uppercase tracking-wider text-neutral-500">
               Vista Anual · {currentYear}

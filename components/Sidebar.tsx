@@ -104,7 +104,7 @@ export function Sidebar() {
       {/* Bottom Profile & Session Menu */}
       <div className="p-4 border-t border-neutral-100">
         {currentUser ? (
-          <div className="p-2 rounded-2xl bg-[#F6F5F2] flex items-center justify-between gap-3">
+          <div className="p-2.5 rounded-2xl bg-[#F9F9FB] border border-black/[0.06] flex items-center justify-between gap-3 shadow-2xs">
             <button
               onClick={() => setIsProfileModalOpen(true)}
               className="flex items-center gap-2.5 flex-1 text-left overflow-hidden group cursor-pointer"

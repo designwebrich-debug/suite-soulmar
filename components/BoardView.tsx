@@ -182,7 +182,7 @@ export function BoardView() {
               <button
                 key={stageId}
                 onClick={() => handleStageCardClick(stageId)}
-                className={`card-perla p-5 text-left transition-all active:scale-98 cursor-pointer group relative overflow-hidden ${
+                className={`card-perla bg-white p-5 text-left transition-all active:scale-98 cursor-pointer group relative overflow-hidden ${
                   isCurrentFilter ? 'ring-2 ring-black ring-offset-2' : ''
                 }`}
               >
@@ -221,7 +221,7 @@ export function BoardView() {
       </div>
 
       {/* 4. Filter Bar */}
-      <div className="card-perla p-4 space-y-3">
+      <div className="card-perla bg-white p-4 space-y-3">
         <div className="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3">
           {/* Search Input */}
           <div className="relative flex-1">
@@ -231,7 +231,7 @@ export function BoardView() {
               placeholder="Buscar por título, tema o hook..."
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
-              className="w-full pl-9 pr-4 py-2 rounded-xl bg-white border border-neutral-200 text-xs text-black placeholder:text-neutral-400 focus:bg-white transition-colors"
+              className="w-full pl-9 pr-4 py-2 rounded-xl bg-[#F9F9FB] border border-neutral-200 text-xs text-black placeholder:text-neutral-400 focus:bg-white transition-colors"
             />
           </div>
 
@@ -241,7 +241,7 @@ export function BoardView() {
             <select
               value={filterAssignee}
               onChange={(e) => setFilterAssignee(e.target.value)}
-              className="px-3 py-2 rounded-xl bg-white border border-neutral-200 text-xs font-medium text-black cursor-pointer"
+              className="px-3 py-2 rounded-xl bg-[#F9F9FB] border border-neutral-200 text-xs font-medium text-black cursor-pointer"
             >
               <option value="all">Todos los responsables</option>
               {profiles.map((p) => (
@@ -255,7 +255,7 @@ export function BoardView() {
             <select
               value={filterChannel}
               onChange={(e) => setFilterChannel(e.target.value)}
-              className="px-3 py-2 rounded-xl bg-white border border-neutral-200 text-xs font-medium text-black cursor-pointer"
+              className="px-3 py-2 rounded-xl bg-[#F9F9FB] border border-neutral-200 text-xs font-medium text-black cursor-pointer"
             >
               <option value="all">Todos los canales</option>
               {INITIAL_CHANNELS.map((ch) => (
@@ -282,7 +282,7 @@ export function BoardView() {
       {/* 5. Two Columns: Próximas Publicaciones & Tareas Pendientes */}
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
         {/* Próximas publicaciones programadas */}
-        <div className="card-perla p-5 flex flex-col justify-between">
+        <div className="card-perla bg-white p-5 flex flex-col justify-between">
           <div>
             <div className="flex items-center justify-between pb-3 border-b border-black/5">
               <div className="flex items-center gap-2">
@@ -336,7 +336,7 @@ export function BoardView() {
         </div>
 
         {/* Tareas de la semana pendientes */}
-        <div className="card-perla p-5 flex flex-col justify-between">
+        <div className="card-perla bg-white p-5 flex flex-col justify-between">
           <div>
             <div className="flex items-center justify-between pb-3 border-b border-black/5">
               <div className="flex items-center gap-2">

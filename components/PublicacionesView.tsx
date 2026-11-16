@@ -185,7 +185,7 @@ export function PublicacionesView() {
       </div>
 
       {/* Week Selector Bar & Filters */}
-      <div className="card-perla p-4 flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3">
+      <div className="card-perla bg-white p-4 flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3">
         {/* Navigation Weeks */}
         <div className="flex items-center gap-2">
           <button
@@ -251,7 +251,7 @@ export function PublicacionesView() {
 
       {/* Metric Summary Cards */}
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
-        <div className="card-perla p-4 space-y-1">
+        <div className="card-perla bg-white p-4 space-y-1">
           <span className="text-[11px] font-bold uppercase tracking-wider text-neutral-500">
             Piezas únicas
           </span>
@@ -259,7 +259,7 @@ export function PublicacionesView() {
           <p className="text-[10px] text-neutral-400">Contenidos publicados en la semana</p>
         </div>
 
-        <div className="card-perla p-4 space-y-1">
+        <div className="card-perla bg-white p-4 space-y-1">
           <span className="text-[11px] font-bold uppercase tracking-wider text-neutral-500">
             Publicaciones (canales)
           </span>
@@ -267,7 +267,7 @@ export function PublicacionesView() {
           <p className="text-[10px] text-neutral-400">Distribuciones efectivas totales</p>
         </div>
 
-        <div className="card-perla p-4 space-y-1">
+        <div className="card-perla bg-white p-4 space-y-1">
           <span className="text-[11px] font-bold uppercase tracking-wider text-neutral-500">
             Trabajo realizado
           </span>
@@ -275,7 +275,7 @@ export function PublicacionesView() {
           <p className="text-[10px] text-neutral-400">Tareas e hitos cerrados</p>
         </div>
 
-        <div className="card-perla p-4 space-y-1">
+        <div className="card-perla bg-white p-4 space-y-1">
           <span className="text-[11px] font-bold uppercase tracking-wider text-neutral-500">
             Intervenciones empresa
           </span>
@@ -285,7 +285,7 @@ export function PublicacionesView() {
       </div>
 
       {/* Section 1: Publicado (Effective publications) */}
-      <div className="card-perla p-6 space-y-4">
+      <div className="card-perla bg-white p-6 space-y-4">
         <div className="flex items-center justify-between pb-2 border-b border-black/5">
           <div className="flex items-center gap-2">
             <Send className="w-4 h-4 text-black" />
@@ -357,7 +357,7 @@ export function PublicacionesView() {
       </div>
 
       {/* Section 2: Trabajo Realizado (Completed Tasks) */}
-      <div className="card-perla p-6 space-y-4">
+      <div className="card-perla bg-white p-6 space-y-4">
         <div className="flex items-center justify-between pb-2 border-b border-black/5">
           <div className="flex items-center gap-2">
             <CheckCircle2 className="w-4 h-4 text-black" />
@@ -399,7 +399,7 @@ export function PublicacionesView() {
       </div>
 
       {/* Section 3: Intervenciones de Empresa */}
-      <div className="card-perla p-6 space-y-4">
+      <div className="card-perla bg-white p-6 space-y-4">
         <div className="flex items-center justify-between pb-2 border-b border-black/5">
           <div className="flex items-center gap-2">
             <Building2 className="w-4 h-4 text-black" />

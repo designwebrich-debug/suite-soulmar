@@ -28,7 +28,7 @@ export default function SuiteSoulmarApp() {
   // If unauthenticated (e.g. user clicked logout), display the authorized login portal
   if (!currentUser) {
     return (
-      <main className="min-h-screen bg-[#F6F5F2] flex flex-col items-center justify-center p-4">
+      <main className="min-h-screen bg-[#F9F9FB] flex flex-col items-center justify-center p-4">
         <div className="bg-white rounded-3xl max-w-md w-full p-8 shadow-xl text-center space-y-6 border border-black/5 animate-in fade-in zoom-in-95 duration-200">
           <div className="w-16 h-16 rounded-2xl bg-black mx-auto flex items-center justify-center p-3 shadow-md">
             <img
@@ -88,7 +88,7 @@ export default function SuiteSoulmarApp() {
   }
 
   return (
-    <div className="min-h-screen bg-white flex flex-col md:flex-row text-black">
+    <div className="min-h-screen bg-[#F9F9FB] flex flex-col md:flex-row text-black">
       {/* Desktop Sticky Sidebar */}
       <div className="hidden md:block">
         <Sidebar />

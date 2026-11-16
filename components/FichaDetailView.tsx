@@ -123,7 +123,7 @@ export function FichaDetailView({ fichaId }: Props) {
 
   if (!ficha) {
     return (
-      <div className="card-perla p-8 text-center">
+      <div className="card-perla bg-white p-8 text-center">
         <p className="text-sm text-neutral-500 mb-4">La ficha solicitada no existe o fue eliminada.</p>
         <button onClick={closeFicha} className="btn-secondary text-xs">
           <ArrowLeft className="w-4 h-4" />
@@ -325,7 +325,7 @@ export function FichaDetailView({ fichaId }: Props) {
       </div>
 
       {/* Progress Milestone Bar */}
-      <div className="card-perla p-4">
+      <div className="card-perla bg-white p-4">
         <FichaProgressMilestone ficha={ficha} />
       </div>
 
@@ -347,7 +347,7 @@ export function FichaDetailView({ fichaId }: Props) {
         {/* Left Column: Cover & Quick Copy Toolbox */}
         <div className="lg:col-span-5 space-y-6">
           {/* Cover Card */}
-          <div className="card-perla p-5 space-y-4">
+          <div className="card-perla bg-white p-5 space-y-4">
             <div className="flex items-center justify-between">
               <h3 className="text-xs font-semibold uppercase tracking-wider text-neutral-500">
                 Portada Principal
@@ -392,7 +392,7 @@ export function FichaDetailView({ fichaId }: Props) {
           </div>
 
           {/* Quick Copy Toolbox: Title, Hook, Subtitle, Description, Hashtags */}
-          <div className="card-perla p-5 space-y-3">
+          <div className="card-perla bg-white p-5 space-y-3">
             <div className="flex items-center justify-between border-b border-black/5 pb-2">
               <h3 className="text-xs font-semibold uppercase tracking-wider text-neutral-500 flex items-center gap-1.5">
                 <Copy className="w-3.5 h-3.5 text-black" />
@@ -469,7 +469,7 @@ export function FichaDetailView({ fichaId }: Props) {
         {/* Right Column: Workflow Actions & Tabbed Editor */}
         <div className="lg:col-span-7 space-y-6">
           {/* Workflow Stage Actions Card */}
-          <div className="card-perla p-5">
+          <div className="card-perla bg-white p-5">
             <h3 className="text-xs font-semibold uppercase tracking-wider text-neutral-500 mb-3">
               Acciones de Flujo Editorial
             </h3>
@@ -559,7 +559,7 @@ export function FichaDetailView({ fichaId }: Props) {
           </div>
 
           {/* Subtabs: Detalles | Canales de Distribución | Tareas | Comentarios & Notas | Historial */}
-          <div className="card-perla p-6 space-y-5">
+          <div className="card-perla bg-white p-6 space-y-5">
             {/* Tabs Navigation */}
             <div className="flex items-center gap-2 border-b border-black/5 pb-3 overflow-x-auto">
               {[

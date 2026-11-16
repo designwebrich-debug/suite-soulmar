@@ -79,7 +79,7 @@ export function FichasListView() {
       </div>
 
       {/* Filter Surface */}
-      <div className="card-perla p-4 space-y-3">
+      <div className="card-perla bg-white p-4 space-y-3">
         {/* Stage Filter Chips */}
         <div className="flex items-center gap-2 overflow-x-auto pb-1">
           <button
@@ -87,7 +87,7 @@ export function FichasListView() {
             className={`px-3 py-1.5 rounded-full text-xs font-semibold whitespace-nowrap transition-colors cursor-pointer ${
               filterStage === 'all'
                 ? 'bg-black text-white'
-                : 'bg-white text-neutral-600 hover:text-black hover:bg-neutral-100'
+                : 'bg-[#F9F9FB] text-neutral-600 hover:text-black hover:bg-neutral-100'
             }`}
           >
             Todas ({fichas.length})
@@ -127,7 +127,7 @@ export function FichasListView() {
               placeholder="Buscar por título, tema, gancho o copy..."
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
-              className="w-full pl-9 pr-4 py-2 rounded-xl bg-white border border-neutral-200 text-xs text-black placeholder:text-neutral-400"
+              className="w-full pl-9 pr-4 py-2 rounded-xl bg-[#F9F9FB] border border-neutral-200 text-xs text-black placeholder:text-neutral-400"
             />
           </div>
 
@@ -135,7 +135,7 @@ export function FichasListView() {
             <select
               value={filterAssignee}
               onChange={(e) => setFilterAssignee(e.target.value)}
-              className="px-3 py-2 rounded-xl bg-white border border-neutral-200 text-xs text-black cursor-pointer"
+              className="px-3 py-2 rounded-xl bg-[#F9F9FB] border border-neutral-200 text-xs text-black cursor-pointer"
             >
               <option value="all">Cualquier responsable</option>
               {profiles.map((p) => (
@@ -148,7 +148,7 @@ export function FichasListView() {
             <select
               value={filterChannel}
               onChange={(e) => setFilterChannel(e.target.value)}
-              className="px-3 py-2 rounded-xl bg-white border border-neutral-200 text-xs text-black cursor-pointer"
+              className="px-3 py-2 rounded-xl bg-[#F9F9FB] border border-neutral-200 text-xs text-black cursor-pointer"
             >
               <option value="all">Cualquier canal</option>
               {INITIAL_CHANNELS.map((ch) => (
@@ -174,7 +174,7 @@ export function FichasListView() {
 
       {/* Grid of Ficha Cards */}
       {filteredFichas.length === 0 ? (
-        <div className="card-perla p-12 text-center text-neutral-400 space-y-2">
+        <div className="card-perla bg-white p-12 text-center text-neutral-400 space-y-2">
           <Layers className="w-8 h-8 mx-auto text-neutral-300" />
           <p className="text-xs">No se encontraron fichas con los filtros actuales.</p>
           <button onClick={clearFilters} className="btn-secondary text-xs mt-2">
@@ -198,7 +198,7 @@ export function FichasListView() {
               <div
                 key={ficha.id}
                 onClick={() => openFicha(ficha.id)}
-                className="card-perla p-4 flex flex-col justify-between hover:scale-[1.01] active:scale-99 transition-all cursor-pointer group space-y-3"
+                className="card-perla bg-white p-4 flex flex-col justify-between hover:scale-[1.01] active:scale-99 transition-all cursor-pointer group space-y-3"
               >
                 <div>
                   {/* Top Header: Cover preview + Stage & Format */}
