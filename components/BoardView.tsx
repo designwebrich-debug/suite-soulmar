@@ -118,33 +118,38 @@ export function BoardView() {
 
   return (
     <div className="space-y-8 animate-in fade-in duration-200">
-      {/* 1. Header: Estudio Editorial con DEGRADE.png */}
-      <div className="relative rounded-3xl overflow-hidden shadow-sm p-6 sm:p-8 text-black flex flex-col justify-between min-h-[160px] bg-neutral-100">
-        {/* Approved background gradient image */}
-        <div
-          className="absolute inset-0 bg-cover bg-center opacity-90 transition-opacity"
-          style={{ backgroundImage: `url('/assets/DEGRADE.png')` }}
-        />
-        {/* Subtle white veil to guarantee crisp Apple administrative contrast */}
-        <div className="absolute inset-0 bg-white/40 backdrop-blur-[2px]" />
-
+      {/* 1. Header: Estudio Editorial con degradado oficial (azul arriba, lavanda abajo derecha) */}
+      <div
+        className="relative rounded-3xl overflow-hidden shadow-lg p-6 sm:p-8 text-white flex flex-col justify-between min-h-[170px]"
+        style={{
+          backgroundColor: '#08090E',
+          backgroundImage: `
+            radial-gradient(ellipse 65% 100% at 50% -30%, rgba(10, 110, 255, 0.9) 0%, rgba(6, 126, 252, 0) 70%),
+            radial-gradient(ellipse 55% 90% at 92% 125%, rgba(167, 139, 247, 0.85) 0%, rgba(167, 139, 247, 0) 65%),
+            url('/assets/banner-degrade.jpg')
+          `,
+          backgroundSize: '100% 100%, 100% 100%, cover',
+          backgroundPosition: 'top center, bottom right, center',
+          backgroundRepeat: 'no-repeat',
+        }}
+      >
         <div className="relative z-10 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
           <div>
-            <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-black/10 backdrop-blur-md text-[11px] font-bold uppercase tracking-wider text-black mb-2">
-              <Sparkles className="w-3.5 h-3.5" />
+            <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-white/15 backdrop-blur-md text-[11px] font-bold uppercase tracking-wider text-white border border-white/20 mb-2.5">
+              <Sparkles className="w-3.5 h-3.5 text-blue-200" />
               Estudio Editorial · Soulmar
             </div>
-            <h2 className="text-2xl sm:text-3xl font-bold tracking-tight text-black">
+            <h2 className="text-2xl sm:text-3xl font-bold tracking-tight text-white font-title">
               Centro de Producción y Estrategia
             </h2>
-            <p className="text-xs sm:text-sm text-neutral-800 font-medium max-w-xl mt-1">
+            <p className="text-xs sm:text-sm text-white/85 font-normal max-w-xl mt-1.5 font-body">
               Captura ideas, coordina piezas con Dra. Mariana Caicedo y Rich Moshe, y documenta resultados semanales.
             </p>
           </div>
 
           <button
             onClick={() => setIsQuickCaptureOpen(true)}
-            className="btn-primary text-xs py-2.5 px-5 shadow-md hover:scale-102 transition-transform cursor-pointer shrink-0"
+            className="bg-white text-black hover:bg-neutral-100 font-semibold text-xs py-2.5 px-5 rounded-full shadow-lg hover:scale-102 transition-all cursor-pointer shrink-0 font-body"
           >
             Capturar nueva idea
           </button>

@@ -1,12 +1,53 @@
 import type { Metadata } from "next";
-import { DM_Sans } from "next/font/google";
+import localFont from "next/font/local";
+import { Poppins } from "next/font/google";
 import "./globals.css";
 import { SoulmarProvider } from "@/context/soulmar-context";
 
-const dmSans = DM_Sans({
+// SF Pro de Apple for Titles
+const sfPro = localFont({
+  src: [
+    {
+      path: "../public/fonts/SF-Pro-Display-Regular.otf",
+      weight: "400",
+      style: "normal",
+    },
+    {
+      path: "../public/fonts/SF-Pro-Display-Medium.otf",
+      weight: "500",
+      style: "normal",
+    },
+    {
+      path: "../public/fonts/SF-Pro-Display-Semibold.otf",
+      weight: "600",
+      style: "normal",
+    },
+    {
+      path: "../public/fonts/SF-Pro-Display-Bold.otf",
+      weight: "700",
+      style: "normal",
+    },
+    {
+      path: "../public/fonts/SF-Pro-Display-Heavy.otf",
+      weight: "800",
+      style: "normal",
+    },
+    {
+      path: "../public/fonts/SF-Pro-Display-Black.otf",
+      weight: "900",
+      style: "normal",
+    },
+  ],
+  variable: "--font-sf-pro",
+  display: "swap",
+});
+
+// Poppins family for Body Text
+const poppins = Poppins({
   subsets: ["latin"],
-  variable: "--font-dm-sans",
-  weight: ["400", "500", "600", "700"],
+  weight: ["300", "400", "500", "600", "700"],
+  variable: "--font-poppins",
+  display: "swap",
 });
 
 export const metadata: Metadata = {
@@ -23,8 +64,8 @@ export default function RootLayout({
   children: React.ReactNode;
 }>) {
   return (
-    <html lang="es" className={`${dmSans.variable} h-full antialiased`}>
-      <body className="min-h-full bg-white text-black font-sans flex flex-col">
+    <html lang="es" className={`${sfPro.variable} ${poppins.variable} h-full antialiased`}>
+      <body className="min-h-full bg-white text-black font-body flex flex-col">
         <SoulmarProvider>
           {children}
         </SoulmarProvider>
