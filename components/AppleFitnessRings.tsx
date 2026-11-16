@@ -61,14 +61,14 @@ function SingleProgressRing({
 function ComparativeDualRing({
   richPercent,
   marianaPercent,
-  size = 96,
+  size = 144,
 }: {
   richPercent: number;
   marianaPercent: number;
   size?: number;
 }) {
-  const strokeWidth = 7;
-  const outerRadius = 40; // Rich (Lima)
+  const strokeWidth = 9;
+  const outerRadius = 41; // Rich (Lima)
   const innerRadius = 28; // Mariana (Lavanda)
 
   const outerCircumference = 2 * Math.PI * outerRadius;
@@ -80,7 +80,7 @@ function ComparativeDualRing({
   const globalAvg = Math.round((richPercent + marianaPercent) / 2);
 
   return (
-    <div className="relative flex items-center justify-center shrink-0" style={{ width: size, height: size }}>
+    <div className="relative flex items-center justify-center shrink-0 my-auto" style={{ width: size, height: size }}>
       <svg className="w-full h-full -rotate-90" viewBox="0 0 100 100">
         {/* Outer Ring Background (Lima #C1FF38) */}
         <circle
@@ -132,10 +132,10 @@ function ComparativeDualRing({
       </svg>
 
       <div className="absolute inset-0 flex flex-col items-center justify-center pointer-events-none text-center">
-        <span className="text-[9px] uppercase font-bold tracking-wider text-neutral-400">
+        <span className="text-[10px] uppercase font-bold tracking-widest text-neutral-400">
           Global
         </span>
-        <span className="text-sm font-bold text-black font-mono leading-none">
+        <span className="text-2xl font-bold text-black font-mono leading-none mt-0.5">
           {globalAvg}%
         </span>
       </div>
@@ -257,52 +257,34 @@ export function AppleFitnessRings() {
             }}
           />
 
-          <div>
-            {/* Header */}
-            <div className="flex items-center justify-between mb-3 pb-2 border-b border-black/5">
-              <div className="flex items-center gap-1.5">
-                <BarChart2 className="w-4 h-4 text-black" />
-                <span className="text-xs font-bold uppercase tracking-wider text-black">
-                  Comparativa Semanal
-                </span>
-              </div>
-              <span className="text-[10px] font-mono text-neutral-400">
-                {formatWeekRange(currentMonday)}
+          {/* Header */}
+          <div className="flex items-center justify-between mb-2 pb-2 border-b border-black/5">
+            <div className="flex items-center gap-1.5">
+              <BarChart2 className="w-4 h-4 text-black" />
+              <span className="text-xs font-bold uppercase tracking-wider text-black">
+                Comparativa Semanal
               </span>
             </div>
-
-            {/* Central Dual Ring */}
-            <div className="flex flex-col items-center justify-center py-2">
-              <ComparativeDualRing
-                richPercent={richPercent}
-                marianaPercent={marianaPercent}
-              />
-            </div>
-
-            {/* Comparative Breakdown */}
-            <div className="space-y-1.5 mt-2">
-              {/* Rich (Lima) */}
-              <div className="flex items-center justify-between text-xs px-2.5 py-1 rounded-lg bg-neutral-50 border border-neutral-100">
-                <div className="flex items-center gap-2">
-                  <span className="w-2.5 h-2.5 rounded-full bg-[#C1FF38] border border-black/20" />
-                  <span className="font-semibold text-neutral-800">Rich Moshe</span>
-                </div>
-                <span className="font-mono font-bold text-black">{richPercent}% ({richCompleted}/{richTotal})</span>
-              </div>
-
-              {/* Mariana (Lavanda) */}
-              <div className="flex items-center justify-between text-xs px-2.5 py-1 rounded-lg bg-neutral-50 border border-neutral-100">
-                <div className="flex items-center gap-2">
-                  <span className="w-2.5 h-2.5 rounded-full bg-[#A78BF7] border border-black/20" />
-                  <span className="font-semibold text-neutral-800">Dra. Mariana</span>
-                </div>
-                <span className="font-mono font-bold text-black">{marianaPercent}% ({marianaCompleted}/{marianaTotal})</span>
-              </div>
-            </div>
+            <span className="text-[10px] font-mono text-neutral-400">
+              {formatWeekRange(currentMonday)}
+            </span>
           </div>
 
-          <div className="text-[11px] text-neutral-400 text-center pt-3 border-t border-black/5">
-            Total equipo: <strong className="text-black font-mono">{richCompleted + marianaCompleted}</strong> de <strong className="text-black font-mono">{richTotal + marianaTotal}</strong> tareas cerradas
+          {/* Central Big Dual Ring - Destacado en toda la caja */}
+          <div className="flex-1 flex flex-col items-center justify-center py-4">
+            <ComparativeDualRing
+              richPercent={richPercent}
+              marianaPercent={marianaPercent}
+            />
+          </div>
+
+          {/* Footer: Resumen de tareas del equipo */}
+          <div className="text-xs text-neutral-600 font-medium text-center pt-3 border-t border-black/5 flex items-center justify-center gap-1.5">
+            <span>Total equipo:</span>
+            <strong className="text-black font-mono text-sm">{richCompleted + marianaCompleted}</strong>
+            <span>de</span>
+            <strong className="text-black font-mono text-sm">{richTotal + marianaTotal}</strong>
+            <span>tareas cerradas</span>
           </div>
         </div>
 
