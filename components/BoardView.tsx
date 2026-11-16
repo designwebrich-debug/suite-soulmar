@@ -193,7 +193,7 @@ export function BoardView() {
                 <div className="flex items-center justify-between mb-3">
                   <div
                     className="w-10 h-10 rounded-2xl flex items-center justify-center transition-transform group-hover:scale-105"
-                    style={{ backgroundColor: stage.color, color: stage.textColor }}
+                    style={{ backgroundColor: stage.color, color: stage.iconColor || stage.textColor }}
                   >
                     <Icon className="w-5 h-5" />
                   </div>

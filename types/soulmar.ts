@@ -17,6 +17,7 @@ export interface StageConfig {
   color: string;
   badgeBg: string;
   textColor: string;
+  iconColor?: string;
   iconName: string;
   progressPercent: number;
 }

@@ -23,9 +23,10 @@ export const STAGES: Record<StageId, StageConfig> = {
   planificacion: {
     id: 'planificacion',
     name: 'Planificación',
-    color: '#8DA9C3', // Azul niebla
-    badgeBg: '#EDF3F8',
-    textColor: '#1A365D',
+    color: '#067EFC', // Azul Eléctrico
+    badgeBg: '#E6F2FF',
+    textColor: '#0058B8',
+    iconColor: '#FFFFFF', // Icono blanco
     iconName: 'Lightbulb',
     progressPercent: 25,
   },
@@ -35,15 +36,17 @@ export const STAGES: Record<StageId, StageConfig> = {
     color: '#FFC876', // Ámbar
     badgeBg: '#FEF6E9',
     textColor: '#7C2D12',
+    iconColor: '#131314', // Icono negro
     iconName: 'PenTool',
     progressPercent: 50,
   },
   revision: {
     id: 'revision',
     name: 'Revisión',
-    color: '#C9CAA4', // Salvia
-    badgeBg: '#F5F5ED',
-    textColor: '#2D3748',
+    color: '#C1FF38', // Lima
+    badgeBg: '#F4FEE4',
+    textColor: '#3D5900',
+    iconColor: '#131314', // Icono negro
     iconName: 'CheckSquare',
     progressPercent: 75,
   },
@@ -53,6 +56,7 @@ export const STAGES: Record<StageId, StageConfig> = {
     color: '#A78BF7', // Lavanda
     badgeBg: '#F3EEFD',
     textColor: '#4C1D95',
+    iconColor: '#FFFFFF', // Icono blanco
     iconName: 'Send',
     progressPercent: 100,
   },
