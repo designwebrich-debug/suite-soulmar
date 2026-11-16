@@ -15,8 +15,8 @@ interface SingleRingProps {
 function SingleProgressRing({
   percent,
   color,
-  size = 116,
-  strokeWidth = 7,
+  size = 120,
+  strokeWidth = 10,
 }: SingleRingProps) {
   const radius = (size - strokeWidth) / 2;
   const circumference = 2 * Math.PI * radius;
@@ -33,7 +33,7 @@ function SingleProgressRing({
           fill="none"
           stroke={color}
           strokeWidth={strokeWidth}
-          opacity="0.18"
+          opacity="0.2"
         />
         {/* Progress Arc */}
         <circle
@@ -49,9 +49,9 @@ function SingleProgressRing({
           className="transition-all duration-700 ease-out"
         />
       </svg>
-      {/* Centered Percentage with ample breathing room */}
+      {/* Centered Percentage with refined weight */}
       <div className="absolute inset-0 flex flex-col items-center justify-center pointer-events-none">
-        <span className="text-2xl font-bold text-black font-mono tracking-tight leading-none">
+        <span className="text-xl sm:text-2xl font-semibold text-neutral-800 font-mono tracking-tight leading-none">
           {percent}%
         </span>
       </div>
@@ -62,15 +62,15 @@ function SingleProgressRing({
 function ComparativeDualRing({
   richPercent,
   marianaPercent,
-  size = 168,
+  size = 202,
 }: {
   richPercent: number;
   marianaPercent: number;
   size?: number;
 }) {
-  const strokeWidth = 8.5;
-  const outerRadius = 68; // Rich (Lima)
-  const innerRadius = 51; // Mariana (Lavanda)
+  const strokeWidth = 13;
+  const outerRadius = 86; // Rich (Lima)
+  const innerRadius = 64; // Mariana (Lavanda)
 
   const outerCircumference = 2 * Math.PI * outerRadius;
   const outerOffset = outerCircumference - (richPercent / 100) * outerCircumference;
@@ -82,21 +82,21 @@ function ComparativeDualRing({
 
   return (
     <div className="relative flex items-center justify-center shrink-0 my-auto" style={{ width: size, height: size }}>
-      <svg className="w-full h-full -rotate-90" viewBox="0 0 160 160">
+      <svg className="w-full h-full -rotate-90" viewBox="0 0 200 200">
         {/* Outer Ring Background (Lima #C1FF38) */}
         <circle
-          cx="80"
-          cy="80"
+          cx="100"
+          cy="100"
           r={outerRadius}
           fill="none"
           stroke="#C1FF38"
           strokeWidth={strokeWidth}
-          opacity="0.2"
+          opacity="0.22"
         />
         {/* Outer Ring Arc (Lima - Rich Moshe) */}
         <circle
-          cx="80"
-          cy="80"
+          cx="100"
+          cy="100"
           r={outerRadius}
           fill="none"
           stroke="#C1FF38"
@@ -109,18 +109,18 @@ function ComparativeDualRing({
 
         {/* Inner Ring Background (Lavanda #A78BF7) */}
         <circle
-          cx="80"
-          cy="80"
+          cx="100"
+          cy="100"
           r={innerRadius}
           fill="none"
           stroke="#A78BF7"
           strokeWidth={strokeWidth}
-          opacity="0.2"
+          opacity="0.22"
         />
         {/* Inner Ring Arc (Lavanda - Dra. Mariana) */}
         <circle
-          cx="80"
-          cy="80"
+          cx="100"
+          cy="100"
           r={innerRadius}
           fill="none"
           stroke="#A78BF7"
@@ -132,12 +132,12 @@ function ComparativeDualRing({
         />
       </svg>
 
-      {/* Centered Global Percentage with generous breathing room (clear diameter > 93px) */}
+      {/* Centered Global Percentage with refined size, bold not negrilla tosca */}
       <div className="absolute inset-0 flex flex-col items-center justify-center pointer-events-none text-center">
-        <span className="text-[10px] uppercase font-bold tracking-widest text-neutral-400">
+        <span className="text-[10px] uppercase font-medium tracking-widest text-neutral-400">
           Global
         </span>
-        <span className="text-2xl sm:text-3xl font-bold text-black font-mono tracking-tight leading-none mt-1">
+        <span className="text-xl sm:text-2xl font-semibold text-neutral-800 font-mono tracking-tight leading-none mt-1">
           {globalAvg}%
         </span>
       </div>
@@ -200,31 +200,26 @@ export function AppleFitnessRings() {
           className="card-perla bg-white p-6 flex flex-col justify-between hover:scale-[1.01] active:scale-[0.99] transition-all cursor-pointer relative overflow-hidden group shadow-2xs hover:shadow-xs"
         >
           <div>
-            {/* Header: Foto a la izquierda, nombre y rol alineados a la izquierda */}
-            <div className="flex items-center gap-3 pb-3 border-b border-black/5">
+            {/* Header: Foto a la izquierda, nombre y rol al lado, todo el grupo 100% centrado a la caja (sin líneas separadoras ni píldora LIMA) */}
+            <div className="flex items-center justify-center gap-3.5">
               <img
                 src={richProfile.avatarUrl}
                 alt={richProfile.name}
-                className="w-11 h-11 rounded-full object-cover border border-black/10 bg-white shadow-2xs shrink-0"
+                className="w-12 h-12 rounded-full object-cover border border-black/10 bg-white shadow-2xs shrink-0"
               />
-              <div className="text-left min-w-0">
-                <h4 className="font-bold text-sm text-black group-hover:underline truncate">
+              <div className="text-left">
+                <h4 className="font-bold text-base text-black group-hover:underline leading-tight">
                   {richProfile.name}
                 </h4>
-                <div className="flex items-center gap-2 mt-0.5">
-                  <span className="text-xs text-neutral-500 font-medium">
-                    {richProfile.roleTitle}
-                  </span>
-                  <span className="px-2 py-0.5 rounded-full text-[9px] font-bold uppercase tracking-wider bg-[#C1FF38] text-[#131314] shadow-2xs shrink-0">
-                    Lima
-                  </span>
-                </div>
+                <span className="text-xs text-neutral-400 font-medium block mt-0.5">
+                  {richProfile.roleTitle}
+                </span>
               </div>
             </div>
 
-            {/* Circle & Metrics - Centrado con amplio respiro */}
+            {/* Circle & Metrics - Centrado */}
             <div className="flex flex-col items-center justify-center my-4 text-center">
-              <SingleProgressRing percent={richPercent} color="#C1FF38" size={116} strokeWidth={7} />
+              <SingleProgressRing percent={richPercent} color="#C1FF38" size={120} strokeWidth={10} />
               <div className="mt-3.5 space-y-0.5">
                 <div className="text-xl font-bold font-mono text-black">
                   {richCompleted} <span className="text-xs font-normal text-neutral-400">de {richTotal}</span>
@@ -239,38 +234,45 @@ export function AppleFitnessRings() {
             </div>
           </div>
 
-          <div className="pt-3 border-t border-black/5 flex items-center justify-center gap-1.5 text-xs font-semibold text-neutral-500 group-hover:text-black transition-colors">
-            <span>Auditar tareas</span>
-            <ArrowRight className="w-3.5 h-3.5 group-hover:translate-x-0.5 transition-transform" />
+          {/* Botón Auditar tareas sutil en verde lima sin línea separadora */}
+          <div className="flex justify-center pt-2">
+            <button
+              onClick={(e) => {
+                e.stopPropagation();
+                setSelectedProfileId(richProfile.id);
+              }}
+              className="px-5 py-2 rounded-full text-xs font-semibold bg-[#C1FF38] text-[#131314] hover:brightness-105 active:scale-95 transition-all flex items-center gap-1.5 shadow-2xs cursor-pointer"
+            >
+              <span>Auditar tareas</span>
+              <ArrowRight className="w-3.5 h-3.5 text-[#131314]" />
+            </button>
           </div>
         </div>
 
         {/* CARD 2 (CENTER): COMPARATIVA DE PROGRESO */}
         <div className="card-perla bg-white p-6 flex flex-col justify-between relative overflow-hidden border border-neutral-200/80 shadow-xs">
-          {/* Header */}
-          <div className="flex items-center justify-between pb-3 border-b border-black/5">
-            <div className="flex items-center gap-1.5">
+          {/* Header 100% centrado con fecha alineada y centrada abajo (sin separadores) */}
+          <div className="flex flex-col items-center justify-center text-center">
+            <div className="flex items-center justify-center gap-1.5 text-xs font-bold uppercase tracking-wider text-black">
               <BarChart2 className="w-4 h-4 text-black" />
-              <span className="text-xs font-bold uppercase tracking-wider text-black">
-                Comparativa Semanal
-              </span>
+              <span>Comparativa Semanal</span>
             </div>
-            <span className="text-[10px] font-mono text-neutral-400">
+            <span className="text-[11px] font-mono text-neutral-400 mt-0.5">
               {formatWeekRange(currentMonday)}
             </span>
           </div>
 
-          {/* Central Big Dual Ring - Destacado en toda la caja con aire y respiro */}
-          <div className="flex-1 flex flex-col items-center justify-center my-3 text-center">
+          {/* Círculo Dual agrandado 40% con mayor peso visual y porcentaje suave sin chocar */}
+          <div className="flex-1 flex flex-col items-center justify-center my-2 text-center">
             <ComparativeDualRing
               richPercent={richPercent}
               marianaPercent={marianaPercent}
-              size={168}
+              size={202}
             />
           </div>
 
-          {/* Footer: Resumen de tareas del equipo */}
-          <div className="pt-3 border-t border-black/5 text-xs text-neutral-600 font-medium text-center flex items-center justify-center gap-1.5">
+          {/* Footer: Resumen sin línea separadora */}
+          <div className="text-xs text-neutral-600 font-medium text-center flex items-center justify-center gap-1.5 pt-2">
             <span>Total equipo:</span>
             <strong className="text-black font-mono text-sm">{richCompleted + marianaCompleted}</strong>
             <span>de</span>
@@ -285,31 +287,26 @@ export function AppleFitnessRings() {
           className="card-perla bg-white p-6 flex flex-col justify-between hover:scale-[1.01] active:scale-[0.99] transition-all cursor-pointer relative overflow-hidden group shadow-2xs hover:shadow-xs"
         >
           <div>
-            {/* Header: Foto a la izquierda, nombre y rol alineados a la izquierda */}
-            <div className="flex items-center gap-3 pb-3 border-b border-black/5">
+            {/* Header: Foto a la izquierda, nombre y rol al lado, todo el grupo 100% centrado a la caja (sin líneas separadoras ni píldora LAVANDA) */}
+            <div className="flex items-center justify-center gap-3.5">
               <img
                 src={marianaProfile.avatarUrl}
                 alt="Dra. Mariana"
-                className="w-11 h-11 rounded-full object-cover border border-black/10 bg-white shadow-2xs shrink-0"
+                className="w-12 h-12 rounded-full object-cover border border-black/10 bg-white shadow-2xs shrink-0"
               />
-              <div className="text-left min-w-0">
-                <h4 className="font-bold text-sm text-black group-hover:underline truncate">
+              <div className="text-left">
+                <h4 className="font-bold text-base text-black group-hover:underline leading-tight">
                   Dra. Mariana
                 </h4>
-                <div className="flex items-center gap-2 mt-0.5">
-                  <span className="text-xs text-neutral-500 font-medium">
-                    {marianaProfile.roleTitle}
-                  </span>
-                  <span className="px-2 py-0.5 rounded-full text-[9px] font-bold uppercase tracking-wider bg-[#A78BF7] text-white shadow-2xs shrink-0">
-                    Lavanda
-                  </span>
-                </div>
+                <span className="text-xs text-neutral-400 font-medium block mt-0.5">
+                  {marianaProfile.roleTitle}
+                </span>
               </div>
             </div>
 
-            {/* Circle & Metrics - Centrado con amplio respiro */}
+            {/* Circle & Metrics - Centrado */}
             <div className="flex flex-col items-center justify-center my-4 text-center">
-              <SingleProgressRing percent={marianaPercent} color="#A78BF7" size={116} strokeWidth={7} />
+              <SingleProgressRing percent={marianaPercent} color="#A78BF7" size={120} strokeWidth={10} />
               <div className="mt-3.5 space-y-0.5">
                 <div className="text-xl font-bold font-mono text-black">
                   {marianaCompleted} <span className="text-xs font-normal text-neutral-400">de {marianaTotal}</span>
@@ -324,9 +321,18 @@ export function AppleFitnessRings() {
             </div>
           </div>
 
-          <div className="pt-3 border-t border-black/5 flex items-center justify-center gap-1.5 text-xs font-semibold text-neutral-500 group-hover:text-black transition-colors">
-            <span>Auditar tareas</span>
-            <ArrowRight className="w-3.5 h-3.5 group-hover:translate-x-0.5 transition-transform" />
+          {/* Botón Auditar tareas sutil en lavanda sin línea separadora */}
+          <div className="flex justify-center pt-2">
+            <button
+              onClick={(e) => {
+                e.stopPropagation();
+                setSelectedProfileId(marianaProfile.id);
+              }}
+              className="px-5 py-2 rounded-full text-xs font-semibold bg-[#A78BF7] text-white hover:brightness-105 active:scale-95 transition-all flex items-center gap-1.5 shadow-2xs cursor-pointer"
+            >
+              <span>Auditar tareas</span>
+              <ArrowRight className="w-3.5 h-3.5 text-white" />
+            </button>
           </div>
         </div>
       </div>
