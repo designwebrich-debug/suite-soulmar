@@ -1,0 +1,769 @@
+'use client';
+
+import React, { createContext, useContext, useState, useEffect, useMemo, useCallback } from 'react';
+import {
+  UserProfile,
+  EditorialFicha,
+  WeeklyTask,
+  CompanyIntervention,
+  ActivityEvent,
+  Asset,
+  FichaComment,
+  ChannelItem,
+  StageId,
+  ChannelDistribution,
+} from '@/types/soulmar';
+import { OFFICIAL_PROFILES, INITIAL_CHANNELS } from '@/lib/constants';
+import {
+  SEED_ASSETS,
+  SEED_FICHAS,
+  SEED_TASKS,
+  SEED_INTERVENTIONS,
+  SEED_HISTORY,
+} from '@/lib/mock-data';
+import { getBogotaDateString, getWeekMonday, isDateInWeek } from '@/lib/date-utils';
+
+const STORAGE_KEY = 'suite_soulmar_v1_store';
+
+interface SoulmarContextType {
+  // Session & Profiles
+  currentUser: UserProfile | null;
+  profiles: UserProfile[];
+  switchUser: (profileId: string) => void;
+  loginAs: (profileId: string) => void;
+  logout: () => void;
+  updateProfile: (profileId: string, updates: { name?: string; roleTitle?: string; avatarUrl?: string }) => void;
+
+  // Navigation
+  activeTab: 'tablero' | 'calendario' | 'fichas' | 'biblioteca' | 'publicaciones';
+  setActiveTab: (tab: 'tablero' | 'calendario' | 'fichas' | 'biblioteca' | 'publicaciones') => void;
+  selectedFichaId: string | null;
+  openFicha: (id: string) => void;
+  closeFicha: () => void;
+
+  // Filters
+  filterStage: StageId | 'all';
+  setFilterStage: (stage: StageId | 'all') => void;
+  filterChannel: string | 'all';
+  setFilterChannel: (channel: string | 'all') => void;
+  filterAssignee: string | 'all';
+  setFilterAssignee: (assignee: string | 'all') => void;
+  searchQuery: string;
+  setSearchQuery: (query: string) => void;
+  clearFilters: () => void;
+
+  // Modals
+  isQuickCaptureOpen: boolean;
+  setIsQuickCaptureOpen: (open: boolean) => void;
+  isInterventionModalOpen: boolean;
+  setIsInterventionModalOpen: (open: boolean) => void;
+  isProfileModalOpen: boolean;
+  setIsProfileModalOpen: (open: boolean) => void;
+
+  // Data
+  fichas: EditorialFicha[];
+  assets: Asset[];
+  tasks: WeeklyTask[];
+  interventions: CompanyIntervention[];
+  history: ActivityEvent[];
+  comments: FichaComment[];
+  channelsCatalog: ChannelItem[];
+
+  // Ficha operations
+  createQuickFicha: (data: { title?: string; originalIdea?: string; format?: string; coverAssetUrl?: string }) => EditorialFicha;
+  updateFicha: (id: string, updates: Partial<EditorialFicha>, expectedVersion?: number) => { success: boolean; conflict?: boolean };
+  changeFichaStage: (fichaId: string, newStage: StageId, note?: string) => void;
+  updateChannelSchedule: (fichaId: string, channelId: string, schedule: { scheduledDate: string; scheduledTime?: string }) => void;
+  registerChannelPublication: (fichaId: string, channelId: string, data: { publishedDate: string; publishedUrl?: string }) => void;
+  cancelChannel: (fichaId: string, channelId: string, reason: string) => void;
+  
+  // Task operations
+  createTask: (data: Omit<WeeklyTask, 'id' | 'createdAt' | 'status'>) => void;
+  toggleTaskStatus: (taskId: string) => void;
+  cancelTask: (taskId: string, reason: string) => void;
+  rolloverTask: (taskId: string) => void;
+
+  // Interventions operations
+  createIntervention: (data: Omit<CompanyIntervention, 'id' | 'createdAt'>) => CompanyIntervention;
+
+  // Asset operations
+  addAsset: (asset: Omit<Asset, 'id' | 'createdAt' | 'referencedFichaIds'> & { referencedFichaIds?: string[] }) => Asset;
+  unlinkAssetFromFicha: (assetId: string, fichaId: string) => void;
+  deleteAsset: (assetId: string) => { success: boolean; error?: string };
+
+  // Comments
+  addComment: (fichaId: string, text: string, type: 'comentario' | 'solicitud_cambio' | 'aprobacion') => void;
+
+  // Reset
+  resetToSeedData: () => void;
+
+  // Feedback Toast
+  toastMessage: string | null;
+  showToast: (msg: string) => void;
+}
+
+const SoulmarContext = createContext<SoulmarContextType | null>(null);
+
+export function SoulmarProvider({ children }: { children: React.ReactNode }) {
+  // Profiles
+  const [profiles, setProfiles] = useState<UserProfile[]>(OFFICIAL_PROFILES);
+  const [currentUser, setCurrentUser] = useState<UserProfile | null>(OFFICIAL_PROFILES[0]); // default to Rich Moshe
+
+  // Navigation
+  const [activeTab, setActiveTab] = useState<'tablero' | 'calendario' | 'fichas' | 'biblioteca' | 'publicaciones'>('tablero');
+  const [selectedFichaId, setSelectedFichaId] = useState<string | null>(null);
+
+  // Filters
+  const [filterStage, setFilterStage] = useState<StageId | 'all'>('all');
+  const [filterChannel, setFilterChannel] = useState<string | 'all'>('all');
+  const [filterAssignee, setFilterAssignee] = useState<string | 'all'>('all');
+  const [searchQuery, setSearchQuery] = useState<string>('');
+
+  // Modals
+  const [isQuickCaptureOpen, setIsQuickCaptureOpen] = useState(false);
+  const [isInterventionModalOpen, setIsInterventionModalOpen] = useState(false);
+  const [isProfileModalOpen, setIsProfileModalOpen] = useState(false);
+
+  // Data Collections
+  const [fichas, setFichas] = useState<EditorialFicha[]>(SEED_FICHAS);
+  const [assets, setAssets] = useState<Asset[]>(SEED_ASSETS);
+  const [tasks, setTasks] = useState<WeeklyTask[]>(SEED_TASKS);
+  const [interventions, setInterventions] = useState<CompanyIntervention[]>(SEED_INTERVENTIONS);
+  const [history, setHistory] = useState<ActivityEvent[]>(SEED_HISTORY);
+  const [comments, setComments] = useState<FichaComment[]>([]);
+  const [channelsCatalog] = useState<ChannelItem[]>(INITIAL_CHANNELS);
+
+  // Toast
+  const [toastMessage, setToastMessage] = useState<string | null>(null);
+
+  const showToast = useCallback((msg: string) => {
+    setToastMessage(msg);
+    setTimeout(() => {
+      setToastMessage((prev) => (prev === msg ? null : prev));
+    }, 3000);
+  }, []);
+
+  // Hydration from LocalStorage
+  const [isHydrated, setIsHydrated] = useState(false);
+
+  useEffect(() => {
+    try {
+      const stored = localStorage.getItem(STORAGE_KEY);
+      if (stored) {
+        const parsed = JSON.parse(stored);
+        if (parsed.fichas) setFichas(parsed.fichas);
+        if (parsed.assets) setAssets(parsed.assets);
+        if (parsed.tasks) setTasks(parsed.tasks);
+        if (parsed.interventions) setInterventions(parsed.interventions);
+        if (parsed.history) setHistory(parsed.history);
+        if (parsed.comments) setComments(parsed.comments);
+        if (parsed.profiles) setProfiles(parsed.profiles);
+        if (parsed.currentUserId) {
+          const found = parsed.profiles?.find((p: UserProfile) => p.id === parsed.currentUserId) 
+            || OFFICIAL_PROFILES.find((p) => p.id === parsed.currentUserId) 
+            || OFFICIAL_PROFILES[0];
+          setCurrentUser(found);
+        }
+      }
+    } catch (e) {
+      console.warn('Could not read from localStorage:', e);
+    }
+    setIsHydrated(true);
+  }, []);
+
+  // Save to LocalStorage on changes
+  useEffect(() => {
+    if (!isHydrated) return;
+    try {
+      const payload = {
+        fichas,
+        assets,
+        tasks,
+        interventions,
+        history,
+        comments,
+        profiles,
+        currentUserId: currentUser?.id || null,
+      };
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(payload));
+    } catch (e) {
+      console.warn('Could not save to localStorage:', e);
+    }
+  }, [fichas, assets, tasks, interventions, history, comments, profiles, currentUser, isHydrated]);
+
+  // Log audit event helper
+  const logEvent = useCallback((action: string, targetType: ActivityEvent['targetType'], targetId: string, details: string, metadata?: Record<string, unknown>) => {
+    const newEvent: ActivityEvent = {
+      id: `event-${Date.now()}-${Math.random().toString(36).substring(2, 7)}`,
+      timestamp: new Date().toISOString(),
+      authorId: currentUser?.id || 'sistema',
+      authorName: currentUser?.name || 'Sistema',
+      targetType,
+      targetId,
+      action,
+      details,
+      metadata,
+    };
+    setHistory((prev) => [newEvent, ...prev]);
+  }, [currentUser]);
+
+  // Auth & Profile actions
+  const switchUser = useCallback((profileId: string) => {
+    const user = profiles.find((p) => p.id === profileId) || null;
+    if (user) {
+      setCurrentUser(user);
+      showToast(`Sesión activa: ${user.name}`);
+      logEvent('Cambio de usuario activo', 'perfil', user.id, `Sesión cambiada a ${user.name}`);
+    }
+  }, [profiles, logEvent, showToast]);
+
+  const loginAs = useCallback((profileId: string) => {
+    switchUser(profileId);
+  }, [switchUser]);
+
+  const logout = useCallback(() => {
+    setCurrentUser(null);
+    showToast('Sesión cerrada');
+  }, [showToast]);
+
+  const updateProfile = useCallback((profileId: string, updates: { name?: string; roleTitle?: string; avatarUrl?: string }) => {
+    setProfiles((prev) =>
+      prev.map((p) => {
+        if (p.id !== profileId) return p;
+        // Protected: systemRole is NEVER overwritten!
+        const updated: UserProfile = {
+          ...p,
+          name: updates.name?.trim() || p.name,
+          roleTitle: updates.roleTitle?.trim() || p.roleTitle,
+          avatarUrl: updates.avatarUrl?.trim() || p.avatarUrl,
+        };
+        if (currentUser?.id === profileId) {
+          setCurrentUser(updated);
+        }
+        return updated;
+      })
+    );
+    showToast('Perfil actualizado');
+    logEvent('Perfil actualizado', 'perfil', profileId, `Datos visibles actualizados para ${updates.name || profileId}`);
+  }, [currentUser, logEvent, showToast]);
+
+  // Navigation actions
+  const openFicha = useCallback((id: string) => {
+    setSelectedFichaId(id);
+  }, []);
+
+  const closeFicha = useCallback(() => {
+    setSelectedFichaId(null);
+  }, []);
+
+  const clearFilters = useCallback(() => {
+    setFilterStage('all');
+    setFilterChannel('all');
+    setFilterAssignee('all');
+    setSearchQuery('');
+  }, []);
+
+  // Quick Capture Ficha ("Nueva idea")
+  const createQuickFicha = useCallback((data: { title?: string; originalIdea?: string; format?: string; coverAssetUrl?: string }) => {
+    const rawTitle = data.title?.trim();
+    const finalTitle = rawTitle && rawTitle.length > 0 ? rawTitle : 'Idea sin título';
+    const newId = finalTitle
+      .toLowerCase()
+      .normalize('NFD')
+      .replace(/[\u0300-\u036f]/g, '')
+      .replace(/[^a-z0-9]+/g, '-')
+      .replace(/(^-|-$)+/g, '') || `idea-${Date.now()}`;
+
+    // Ensure unique id
+    let uniqueId = newId;
+    let counter = 1;
+    while (fichas.some((f) => f.id === uniqueId)) {
+      uniqueId = `${newId}-${counter++}`;
+    }
+
+    const newFicha: EditorialFicha = {
+      id: uniqueId,
+      title: finalTitle,
+      topic: '',
+      originalIdea: data.originalIdea || '',
+      hook: '',
+      subtitle: '',
+      description: '',
+      hashtags: ['#Soulmar'],
+      format: data.format || 'Reel',
+      assigneeId: currentUser?.id || 'rich-moshe',
+      reviewerId: currentUser?.id === 'rich-moshe' ? 'mariana-caicedo' : 'rich-moshe',
+      collaboratorIds: [],
+      mainCoverUrl: data.coverAssetUrl || undefined,
+      variantAssetIds: [],
+      attachedAssetIds: [],
+      stage: 'planificacion',
+      channels: {
+        instagram: { channelId: 'instagram', status: 'pendiente' },
+      },
+      version: 1,
+      createdAt: new Date().toISOString(),
+      updatedAt: new Date().toISOString(),
+    };
+
+    setFichas((prev) => [newFicha, ...prev]);
+    logEvent('Idea capturada', 'ficha', newFicha.id, `Ficha "${finalTitle}" creada en Planificación`);
+    showToast(`"${finalTitle}" guardada en Planificación`);
+    setSelectedFichaId(newFicha.id);
+    return newFicha;
+  }, [currentUser, fichas, logEvent, showToast]);
+
+  // Update Ficha with optimistic locking
+  const updateFicha = useCallback((id: string, updates: Partial<EditorialFicha>, expectedVersion?: number) => {
+    let hasConflict = false;
+    setFichas((prev) =>
+      prev.map((f) => {
+        if (f.id !== id) return f;
+        if (expectedVersion !== undefined && f.version !== expectedVersion) {
+          hasConflict = true;
+          return f;
+        }
+        const updated: EditorialFicha = {
+          ...f,
+          ...updates,
+          version: f.version + 1,
+          updatedAt: new Date().toISOString(),
+        };
+        return updated;
+      })
+    );
+
+    if (hasConflict) {
+      showToast('⚠️ Conflicto detectado: la ficha fue modificada en otra sesión.');
+      return { success: false, conflict: true };
+    }
+
+    logEvent('Ficha editada', 'ficha', id, `Modificaciones guardadas en ficha`);
+    showToast('Ficha guardada');
+    return { success: true };
+  }, [logEvent, showToast]);
+
+  // Change Stage
+  const changeFichaStage = useCallback((fichaId: string, newStage: StageId, note?: string) => {
+    setFichas((prev) =>
+      prev.map((f) => {
+        if (f.id !== fichaId) return f;
+        return {
+          ...f,
+          stage: newStage,
+          changeRequestNote: note !== undefined ? note : f.changeRequestNote,
+          version: f.version + 1,
+          updatedAt: new Date().toISOString(),
+        };
+      })
+    );
+
+    const actionText =
+      newStage === 'produccion' && note
+        ? `Ajustes solicitados: "${note}". Devuelta a Producción`
+        : newStage === 'revision'
+        ? 'Enviada a Revisión'
+        : newStage === 'produccion'
+        ? 'Movida a Producción'
+        : newStage === 'publicada'
+        ? 'Cerrada como Publicada'
+        : `Etapa cambiada a ${newStage}`;
+
+    logEvent(`Cambio de etapa: ${newStage}`, 'ficha', fichaId, actionText);
+    showToast(actionText);
+  }, [logEvent, showToast]);
+
+  // Update channel schedule
+  const updateChannelSchedule = useCallback((fichaId: string, channelId: string, schedule: { scheduledDate: string; scheduledTime?: string }) => {
+    setFichas((prev) =>
+      prev.map((f) => {
+        if (f.id !== fichaId) return f;
+        const currentChannel = f.channels[channelId] || { channelId, status: 'pendiente' };
+        const updatedChannel: ChannelDistribution = {
+          ...currentChannel,
+          scheduledDate: schedule.scheduledDate,
+          scheduledTime: schedule.scheduledTime || currentChannel.scheduledTime || '12:00',
+          status: currentChannel.status === 'publicada' ? 'publicada' : 'programada',
+        };
+
+        return {
+          ...f,
+          channels: {
+            ...f.channels,
+            [channelId]: updatedChannel,
+          },
+          version: f.version + 1,
+          updatedAt: new Date().toISOString(),
+        };
+      })
+    );
+
+    logEvent('Canal programado', 'canal', `${fichaId}-${channelId}`, `${channelId.toUpperCase()} programado para el ${schedule.scheduledDate} a las ${schedule.scheduledTime || '12:00'}`);
+    showToast(`${channelId.toUpperCase()} programado en calendario`);
+  }, [logEvent, showToast]);
+
+  // Register Channel Publication
+  const registerChannelPublication = useCallback((fichaId: string, channelId: string, data: { publishedDate: string; publishedUrl?: string }) => {
+    setFichas((prev) =>
+      prev.map((f) => {
+        if (f.id !== fichaId) return f;
+        const currentChannel = f.channels[channelId] || { channelId, status: 'pendiente' };
+
+        // Deduplication: if already published with same date, update url if provided
+        const updatedChannel: ChannelDistribution = {
+          ...currentChannel,
+          status: 'publicada',
+          publishedDate: data.publishedDate,
+          publishedAt: new Date().toISOString(),
+          publishedBy: currentUser?.id || 'rich-moshe',
+          publishedUrl: data.publishedUrl || currentChannel.publishedUrl,
+        };
+
+        const updatedChannels = {
+          ...f.channels,
+          [channelId]: updatedChannel,
+        };
+
+        // Check if ALL active channels (status != 'cancelada') are now published
+        const activeChannels = Object.values(updatedChannels).filter((c) => c.status !== 'cancelada');
+        const allPublished = activeChannels.length > 0 && activeChannels.every((c) => c.status === 'publicada');
+
+        const newStage = allPublished ? 'publicada' : f.stage;
+
+        return {
+          ...f,
+          channels: updatedChannels,
+          stage: newStage,
+          version: f.version + 1,
+          updatedAt: new Date().toISOString(),
+        };
+      })
+    );
+
+    logEvent('Publicación registrada', 'canal', `${fichaId}-${channelId}`, `Publicación efectiva en ${channelId.toUpperCase()} el ${data.publishedDate}`, { url: data.publishedUrl });
+    showToast(`Publicación registrada en ${channelId.toUpperCase()}`);
+  }, [currentUser, logEvent, showToast]);
+
+  // Cancel channel
+  const cancelChannel = useCallback((fichaId: string, channelId: string, reason: string) => {
+    setFichas((prev) =>
+      prev.map((f) => {
+        if (f.id !== fichaId) return f;
+        const currentChannel = f.channels[channelId];
+        if (!currentChannel) return f;
+
+        const updatedChannel: ChannelDistribution = {
+          ...currentChannel,
+          status: 'cancelada',
+          cancelledAt: new Date().toISOString(),
+          cancelledReason: reason,
+        };
+
+        const updatedChannels = {
+          ...f.channels,
+          [channelId]: updatedChannel,
+        };
+
+        // Recalculate piece closure considering only remaining active channels
+        const activeChannels = Object.values(updatedChannels).filter((c) => c.status !== 'cancelada');
+        const allPublished = activeChannels.length > 0 && activeChannels.every((c) => c.status === 'publicada');
+
+        return {
+          ...f,
+          channels: updatedChannels,
+          stage: allPublished ? 'publicada' : f.stage,
+          version: f.version + 1,
+          updatedAt: new Date().toISOString(),
+        };
+      })
+    );
+
+    logEvent('Canal cancelado', 'canal', `${fichaId}-${channelId}`, `Canal ${channelId} cancelado: ${reason}`);
+    showToast(`Canal ${channelId.toUpperCase()} cancelado`);
+  }, [logEvent, showToast]);
+
+  // Task operations
+  const createTask = useCallback((data: Omit<WeeklyTask, 'id' | 'createdAt' | 'status'>) => {
+    const newTask: WeeklyTask = {
+      ...data,
+      id: `task-${Date.now()}-${Math.random().toString(36).substring(2, 6)}`,
+      status: 'pendiente',
+      createdAt: new Date().toISOString(),
+    };
+    setTasks((prev) => [newTask, ...prev]);
+    logEvent('Tarea creada', 'tarea', newTask.id, `Tarea: "${newTask.title}" asignada a ${newTask.assigneeId}`);
+    showToast('Tarea creada');
+  }, [logEvent, showToast]);
+
+  const toggleTaskStatus = useCallback((taskId: string) => {
+    setTasks((prev) =>
+      prev.map((t) => {
+        if (t.id !== taskId) return t;
+        const isCurrentlyCompleted = t.status === 'completada';
+        const newStatus = isCurrentlyCompleted ? 'pendiente' : 'completada';
+        return {
+          ...t,
+          status: newStatus,
+          completedAt: newStatus === 'completada' ? new Date().toISOString() : undefined,
+        };
+      })
+    );
+    showToast('Estado de tarea actualizado');
+  }, [showToast]);
+
+  const cancelTask = useCallback((taskId: string, reason: string) => {
+    setTasks((prev) =>
+      prev.map((t) => {
+        if (t.id !== taskId) return t;
+        return {
+          ...t,
+          status: 'cancelada',
+          cancelledAt: new Date().toISOString(),
+          cancelReason: reason,
+        };
+      })
+    );
+    logEvent('Tarea cancelada', 'tarea', taskId, `Tarea cancelada: ${reason}`);
+    showToast('Tarea cancelada');
+  }, [logEvent, showToast]);
+
+  const rolloverTask = useCallback((taskId: string) => {
+    const currentMonday = getWeekMonday();
+    setTasks((prev) =>
+      prev.map((t) => {
+        if (t.id !== taskId) return t;
+        return {
+          ...t,
+          dueDate: currentMonday,
+          isRolledOverToCurrentWeek: true,
+        };
+      })
+    );
+    showToast('Tarea incorporada a la semana actual');
+  }, [showToast]);
+
+  // Interventions
+  const createIntervention = useCallback((data: Omit<CompanyIntervention, 'id' | 'createdAt'>) => {
+    const newIntervention: CompanyIntervention = {
+      ...data,
+      id: `intervention-${Date.now()}-${Math.random().toString(36).substring(2, 6)}`,
+      createdAt: new Date().toISOString(),
+    };
+    setInterventions((prev) => [newIntervention, ...prev]);
+    logEvent('Intervención registrada', 'intervencion', newIntervention.id, `${newIntervention.category}: ${newIntervention.title}`);
+    showToast('Intervención de empresa registrada');
+    return newIntervention;
+  }, [logEvent, showToast]);
+
+  // Asset operations
+  const addAsset = useCallback((asset: Omit<Asset, 'id' | 'createdAt' | 'referencedFichaIds'> & { referencedFichaIds?: string[] }) => {
+    const newAsset: Asset = {
+      ...asset,
+      id: `asset-${Date.now()}-${Math.random().toString(36).substring(2, 6)}`,
+      referencedFichaIds: asset.referencedFichaIds || [],
+      createdAt: new Date().toISOString(),
+    };
+    setAssets((prev) => [newAsset, ...prev]);
+    logEvent('Activo añadido', 'ficha', newAsset.id, `Nuevo activo en biblioteca: ${newAsset.name}`);
+    showToast('Activo guardado en biblioteca');
+    return newAsset;
+  }, [logEvent, showToast]);
+
+  const unlinkAssetFromFicha = useCallback((assetId: string, fichaId: string) => {
+    setAssets((prev) =>
+      prev.map((a) => {
+        if (a.id !== assetId) return a;
+        return {
+          ...a,
+          referencedFichaIds: a.referencedFichaIds.filter((id) => id !== fichaId),
+        };
+      })
+    );
+    setFichas((prev) =>
+      prev.map((f) => {
+        if (f.id !== fichaId) return f;
+        return {
+          ...f,
+          mainCoverAssetId: f.mainCoverAssetId === assetId ? undefined : f.mainCoverAssetId,
+          variantAssetIds: f.variantAssetIds.filter((id) => id !== assetId),
+          attachedAssetIds: f.attachedAssetIds.filter((id) => id !== assetId),
+        };
+      })
+    );
+    showToast('Activo desvinculado de la ficha');
+  }, [showToast]);
+
+  const deleteAsset = useCallback((assetId: string) => {
+    const target = assets.find((a) => a.id === assetId);
+    if (!target) return { success: false, error: 'Activo no encontrado' };
+
+    // Check if referenced in any ficha
+    if (target.referencedFichaIds.length > 0) {
+      const names = target.referencedFichaIds.join(', ');
+      return {
+        success: false,
+        error: `No se puede eliminar: el activo está en uso en las fichas: ${names}. Desvincula primero esas fichas.`,
+      };
+    }
+
+    setAssets((prev) => prev.filter((a) => a.id !== assetId));
+    showToast('Activo eliminado de biblioteca');
+    return { success: true };
+  }, [assets, showToast]);
+
+  // Comments & change requests
+  const addComment = useCallback((fichaId: string, text: string, type: 'comentario' | 'solicitud_cambio' | 'aprobacion') => {
+    const newComment: FichaComment = {
+      id: `comment-${Date.now()}-${Math.random().toString(36).substring(2, 6)}`,
+      fichaId,
+      authorId: currentUser?.id || 'rich-moshe',
+      authorName: currentUser?.name || 'Rich Moshe',
+      text: text.trim(),
+      type,
+      createdAt: new Date().toISOString(),
+    };
+    setComments((prev) => [newComment, ...prev]);
+    logEvent(
+      type === 'solicitud_cambio' ? 'Cambios solicitados' : type === 'aprobacion' ? 'Ficha aprobada' : 'Comentario añadido',
+      'ficha',
+      fichaId,
+      text
+    );
+  }, [currentUser, logEvent]);
+
+  // Reset to seed data
+  const resetToSeedData = useCallback(() => {
+    setFichas(SEED_FICHAS);
+    setAssets(SEED_ASSETS);
+    setTasks(SEED_TASKS);
+    setInterventions(SEED_INTERVENTIONS);
+    setHistory(SEED_HISTORY);
+    setProfiles(OFFICIAL_PROFILES);
+    setComments([]);
+    setCurrentUser(OFFICIAL_PROFILES[0]);
+    localStorage.removeItem(STORAGE_KEY);
+    showToast('Datos reiniciados al estado base de Soulmar');
+  }, [showToast]);
+
+  const value = useMemo(
+    () => ({
+      currentUser,
+      profiles,
+      switchUser,
+      loginAs,
+      logout,
+      updateProfile,
+
+      activeTab,
+      setActiveTab,
+      selectedFichaId,
+      openFicha,
+      closeFicha,
+
+      filterStage,
+      setFilterStage,
+      filterChannel,
+      setFilterChannel,
+      filterAssignee,
+      setFilterAssignee,
+      searchQuery,
+      setSearchQuery,
+      clearFilters,
+
+      isQuickCaptureOpen,
+      setIsQuickCaptureOpen,
+      isInterventionModalOpen,
+      setIsInterventionModalOpen,
+      isProfileModalOpen,
+      setIsProfileModalOpen,
+
+      fichas,
+      assets,
+      tasks,
+      interventions,
+      history,
+      comments,
+      channelsCatalog,
+
+      createQuickFicha,
+      updateFicha,
+      changeFichaStage,
+      updateChannelSchedule,
+      registerChannelPublication,
+      cancelChannel,
+
+      createTask,
+      toggleTaskStatus,
+      cancelTask,
+      rolloverTask,
+
+      createIntervention,
+
+      addAsset,
+      unlinkAssetFromFicha,
+      deleteAsset,
+
+      addComment,
+
+      resetToSeedData,
+
+      toastMessage,
+      showToast,
+    }),
+    [
+      currentUser,
+      profiles,
+      switchUser,
+      loginAs,
+      logout,
+      updateProfile,
+      activeTab,
+      selectedFichaId,
+      openFicha,
+      closeFicha,
+      filterStage,
+      filterChannel,
+      filterAssignee,
+      searchQuery,
+      clearFilters,
+      isQuickCaptureOpen,
+      isInterventionModalOpen,
+      isProfileModalOpen,
+      fichas,
+      assets,
+      tasks,
+      interventions,
+      history,
+      comments,
+      channelsCatalog,
+      createQuickFicha,
+      updateFicha,
+      changeFichaStage,
+      updateChannelSchedule,
+      registerChannelPublication,
+      cancelChannel,
+      createTask,
+      toggleTaskStatus,
+      cancelTask,
+      rolloverTask,
+      createIntervention,
+      addAsset,
+      unlinkAssetFromFicha,
+      deleteAsset,
+      addComment,
+      resetToSeedData,
+      toastMessage,
+      showToast,
+    ]
+  );
+
+  return <SoulmarContext.Provider value={value}>{children}</SoulmarContext.Provider>;
+}
+
+export function useSoulmar() {
+  const context = useContext(SoulmarContext);
+  if (!context) {
+    throw new Error('useSoulmar must be used within a SoulmarProvider');
+  }
+  return context;
+}

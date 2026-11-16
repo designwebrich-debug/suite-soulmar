@@ -1,0 +1,145 @@
+export type SystemRole = 'admin' | 'doctor';
+
+export interface UserProfile {
+  id: string; // 'rich-moshe' | 'mariana-caicedo'
+  name: string; // 'Rich Moshe' | 'Dra. Mariana Caicedo'
+  email: string;
+  roleTitle: string; // Visible editable label: 'Administrador', 'Doctora', etc.
+  systemRole: SystemRole; // Protected system role
+  avatarUrl: string;
+}
+
+export type StageId = 'planificacion' | 'produccion' | 'revision' | 'publicada';
+
+export interface StageConfig {
+  id: StageId;
+  name: string;
+  color: string;
+  badgeBg: string;
+  textColor: string;
+  iconName: string;
+  progressPercent: number;
+}
+
+export type ChannelId = 'instagram' | 'tiktok' | 'youtube' | 'linkedin' | 'facebook' | 'web' | string;
+
+export interface ChannelItem {
+  id: ChannelId;
+  name: string;
+  icon: string;
+  color: string;
+}
+
+export type ChannelStatus = 'pendiente' | 'programada' | 'publicada' | 'cancelada';
+
+export interface ChannelDistribution {
+  channelId: ChannelId;
+  status: ChannelStatus;
+  scheduledDate?: string; // YYYY-MM-DD in America/Bogota
+  scheduledTime?: string; // HH:mm
+  publishedAt?: string; // ISO UTC
+  publishedDate?: string; // YYYY-MM-DD
+  publishedBy?: string; // profileId
+  publishedUrl?: string;
+  cancelledAt?: string;
+  cancelledReason?: string;
+  customCopy?: string;
+  customHashtags?: string[];
+  customCoverUrl?: string;
+}
+
+export interface Asset {
+  id: string;
+  name: string;
+  url: string;
+  type: 'portada_principal' | 'variante' | 'imagen' | 'archivo';
+  fileSize?: number;
+  mimeType?: string;
+  createdAt: string;
+  referencedFichaIds: string[];
+}
+
+export interface EditorialFicha {
+  id: string;
+  title: string;
+  topic: string; // Tema
+  originalIdea: string; // Notas creativas / idea original
+  hook: string; // Gancho
+  subtitle: string;
+  description: string; // Copy principal
+  hashtags: string[];
+  format: 'Reel' | 'Short' | 'Carrusel' | 'Historia' | 'Artículo' | 'Banner' | string;
+  assigneeId: string; // Responsable
+  reviewerId: string; // Revisor
+  collaboratorIds: string[];
+  mainCoverAssetId?: string;
+  mainCoverUrl?: string;
+  variantAssetIds: string[];
+  attachedAssetIds: string[];
+  stage: StageId;
+  channels: Record<string, ChannelDistribution>;
+  internalDueDate?: string; // YYYY-MM-DD
+  version: number; // For optimistic locking / concurrent edit protection
+  createdAt: string;
+  updatedAt: string;
+  changeRequestNote?: string;
+}
+
+export type TaskStatus = 'pendiente' | 'completada' | 'cancelada';
+
+export interface WeeklyTask {
+  id: string;
+  title: string;
+  assigneeId: string; // profile id
+  dueDate: string; // YYYY-MM-DD in America/Bogota
+  status: TaskStatus;
+  completedAt?: string; // ISO UTC
+  cancelledAt?: string;
+  cancelReason?: string;
+  fichaId?: string;
+  interventionId?: string;
+  isRolledOverToCurrentWeek?: boolean;
+  createdAt: string;
+}
+
+export interface CompanyIntervention {
+  id: string;
+  title: string;
+  category: 'Web' | 'Redes' | 'Diseño' | 'Corporativo' | 'Contenido' | string;
+  date: string; // YYYY-MM-DD in America/Bogota
+  assigneeId: string;
+  summary: string;
+  evidenceUrl?: string;
+  fichaId?: string;
+  createdAt: string;
+}
+
+export interface ActivityEvent {
+  id: string;
+  timestamp: string; // ISO
+  authorId: string;
+  authorName: string;
+  targetType: 'ficha' | 'tarea' | 'intervencion' | 'canal' | 'perfil';
+  targetId: string;
+  action: string;
+  details: string;
+  metadata?: Record<string, unknown>;
+}
+
+export interface FichaComment {
+  id: string;
+  fichaId: string;
+  authorId: string;
+  authorName: string;
+  text: string;
+  type: 'comentario' | 'solicitud_cambio' | 'aprobacion';
+  createdAt: string;
+}
+
+export interface WeeklySummaryStats {
+  uniquePieces: number;
+  totalChannelPublications: number;
+  completedTasks: number;
+  totalTasks: number;
+  interventionsCount: number;
+}

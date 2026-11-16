@@ -1,0 +1,386 @@
+'use client';
+
+import React from 'react';
+import { useSoulmar } from '@/context/soulmar-context';
+import { STAGES, INITIAL_CHANNELS } from '@/lib/constants';
+import { StageId } from '@/types/soulmar';
+import { AppleFitnessRings } from './AppleFitnessRings';
+import { FichaProgressMilestone } from './FichaProgressMilestone';
+import {
+  Lightbulb,
+  PenTool,
+  CheckSquare,
+  Send,
+  Calendar,
+  CheckCircle2,
+  Circle,
+  Filter,
+  Search,
+  X,
+  ArrowRight,
+  Clock,
+  Sparkles,
+} from 'lucide-react';
+import { getWeekMonday, isDateInWeek, formatShortDate } from '@/lib/date-utils';
+
+export function BoardView() {
+  const {
+    fichas,
+    tasks,
+    profiles,
+    setActiveTab,
+    setFilterStage,
+    filterStage,
+    filterChannel,
+    setFilterChannel,
+    filterAssignee,
+    setFilterAssignee,
+    searchQuery,
+    setSearchQuery,
+    clearFilters,
+    openFicha,
+    toggleTaskStatus,
+    setIsQuickCaptureOpen,
+  } = useSoulmar();
+
+  const currentMonday = getWeekMonday();
+
+  // Filtered fichas according to global filters
+  const filteredFichas = fichas.filter((f) => {
+    if (filterStage !== 'all' && f.stage !== filterStage) return false;
+    if (filterChannel !== 'all' && !f.channels[filterChannel]) return false;
+    if (filterAssignee !== 'all' && f.assigneeId !== filterAssignee) return false;
+    if (searchQuery.trim()) {
+      const q = searchQuery.toLowerCase();
+      const matchTitle = f.title.toLowerCase().includes(q);
+      const matchTopic = f.topic.toLowerCase().includes(q);
+      const matchDesc = f.description.toLowerCase().includes(q);
+      if (!matchTitle && !matchTopic && !matchDesc) return false;
+    }
+    return true;
+  });
+
+  // Stage card counts
+  const stageCounts: Record<StageId, number> = {
+    planificacion: fichas.filter((f) => f.stage === 'planificacion').length,
+    produccion: fichas.filter((f) => f.stage === 'produccion').length,
+    revision: fichas.filter((f) => f.stage === 'revision').length,
+    publicada: fichas.filter((f) => f.stage === 'publicada').length,
+  };
+
+  const handleStageCardClick = (stageId: StageId) => {
+    setFilterStage(stageId);
+    setActiveTab('fichas');
+  };
+
+  // Upcoming scheduled channel publications
+  const upcomingSchedule: Array<{
+    fichaId: string;
+    title: string;
+    channelId: string;
+    date: string;
+    time?: string;
+    stage: StageId;
+  }> = [];
+
+  fichas.forEach((f) => {
+    Object.values(f.channels).forEach((ch) => {
+      if (ch.status === 'programada' && ch.scheduledDate) {
+        upcomingSchedule.push({
+          fichaId: f.id,
+          title: f.title,
+          channelId: ch.channelId,
+          date: ch.scheduledDate,
+          time: ch.scheduledTime,
+          stage: f.stage,
+        });
+      }
+    });
+  });
+
+  upcomingSchedule.sort((a, b) => a.date.localeCompare(b.date));
+
+  // Pending tasks for the week
+  const pendingWeekTasks = tasks.filter((t) => {
+    if (t.status !== 'pendiente') return false;
+    return isDateInWeek(t.dueDate, currentMonday) || t.isRolledOverToCurrentWeek;
+  });
+
+  const hasActiveFilters =
+    filterStage !== 'all' || filterChannel !== 'all' || filterAssignee !== 'all' || searchQuery.trim() !== '';
+
+  const stageIcons = {
+    planificacion: Lightbulb,
+    produccion: PenTool,
+    revision: CheckSquare,
+    publicada: Send,
+  };
+
+  return (
+    <div className="space-y-8 animate-in fade-in duration-200">
+      {/* 1. Header: Estudio Editorial con DEGRADE.png */}
+      <div className="relative rounded-3xl overflow-hidden shadow-sm p-6 sm:p-8 text-black flex flex-col justify-between min-h-[160px] bg-neutral-100">
+        {/* Approved background gradient image */}
+        <div
+          className="absolute inset-0 bg-cover bg-center opacity-90 transition-opacity"
+          style={{ backgroundImage: `url('/assets/DEGRADE.png')` }}
+        />
+        {/* Subtle white veil to guarantee crisp Apple administrative contrast */}
+        <div className="absolute inset-0 bg-white/40 backdrop-blur-[2px]" />
+
+        <div className="relative z-10 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
+          <div>
+            <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-black/10 backdrop-blur-md text-[11px] font-bold uppercase tracking-wider text-black mb-2">
+              <Sparkles className="w-3.5 h-3.5" />
+              Estudio Editorial · Soulmar
+            </div>
+            <h2 className="text-2xl sm:text-3xl font-bold tracking-tight text-black">
+              Centro de Producción y Estrategia
+            </h2>
+            <p className="text-xs sm:text-sm text-neutral-800 font-medium max-w-xl mt-1">
+              Captura ideas, coordina piezas con Dra. Mariana Caicedo y Rich Moshe, y documenta resultados semanales.
+            </p>
+          </div>
+
+          <button
+            onClick={() => setIsQuickCaptureOpen(true)}
+            className="btn-primary text-xs py-2.5 px-5 shadow-md hover:scale-102 transition-transform cursor-pointer shrink-0"
+          >
+            Capturar nueva idea
+          </button>
+        </div>
+      </div>
+
+      {/* 2. Apple Fitness Rings Component */}
+      <AppleFitnessRings />
+
+      {/* 3. Four Stage Cards */}
+      <div>
+        <div className="flex items-center justify-between mb-3">
+          <h3 className="text-xs font-semibold uppercase tracking-wider text-neutral-500">
+            Flujo Editorial (Etapas Activas)
+          </h3>
+          <span className="text-xs text-neutral-400">Pulsa para filtrar en Fichas</span>
+        </div>
+
+        <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
+          {(Object.keys(STAGES) as StageId[]).map((stageId) => {
+            const stage = STAGES[stageId];
+            const Icon = stageIcons[stageId];
+            const count = stageCounts[stageId];
+            const isCurrentFilter = filterStage === stageId;
+
+            return (
+              <button
+                key={stageId}
+                onClick={() => handleStageCardClick(stageId)}
+                className={`card-perla p-5 text-left transition-all active:scale-98 cursor-pointer group relative overflow-hidden ${
+                  isCurrentFilter ? 'ring-2 ring-black ring-offset-2' : ''
+                }`}
+              >
+                {/* Stage colored subtle accent line */}
+                <div
+                  className="absolute top-0 left-0 right-0 h-1"
+                  style={{ backgroundColor: stage.color }}
+                />
+
+                <div className="flex items-center justify-between mb-3">
+                  <div
+                    className="w-10 h-10 rounded-2xl flex items-center justify-center transition-transform group-hover:scale-105"
+                    style={{ backgroundColor: stage.color, color: stage.textColor }}
+                  >
+                    <Icon className="w-5 h-5" />
+                  </div>
+                  <span className="text-2xl font-bold text-black font-mono">
+                    {count}
+                  </span>
+                </div>
+
+                <div className="font-semibold text-sm text-black flex items-center justify-between">
+                  <span>{stage.name}</span>
+                  <ArrowRight className="w-4 h-4 text-neutral-400 opacity-0 group-hover:opacity-100 transition-opacity" />
+                </div>
+                <div className="text-[11px] text-neutral-500 mt-0.5">
+                  {stageId === 'planificacion' && 'Captura y tema base'}
+                  {stageId === 'produccion' && 'Diseño y grabación'}
+                  {stageId === 'revision' && 'Aprobación y notas'}
+                  {stageId === 'publicada' && 'Distribución cerrada'}
+                </div>
+              </button>
+            );
+          })}
+        </div>
+      </div>
+
+      {/* 4. Filter Bar */}
+      <div className="card-perla p-4 space-y-3">
+        <div className="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3">
+          {/* Search Input */}
+          <div className="relative flex-1">
+            <Search className="w-4 h-4 text-neutral-400 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+            <input
+              type="text"
+              placeholder="Buscar por título, tema o hook..."
+              value={searchQuery}
+              onChange={(e) => setSearchQuery(e.target.value)}
+              className="w-full pl-9 pr-4 py-2 rounded-xl bg-white border border-neutral-200 text-xs text-black placeholder:text-neutral-400 focus:bg-white transition-colors"
+            />
+          </div>
+
+          {/* Quick Selectors */}
+          <div className="flex items-center gap-2 overflow-x-auto pb-1 sm:pb-0">
+            {/* Responsable */}
+            <select
+              value={filterAssignee}
+              onChange={(e) => setFilterAssignee(e.target.value)}
+              className="px-3 py-2 rounded-xl bg-white border border-neutral-200 text-xs font-medium text-black cursor-pointer"
+            >
+              <option value="all">Todos los responsables</option>
+              {profiles.map((p) => (
+                <option key={p.id} value={p.id}>
+                  {p.name} ({p.roleTitle})
+                </option>
+              ))}
+            </select>
+
+            {/* Canal */}
+            <select
+              value={filterChannel}
+              onChange={(e) => setFilterChannel(e.target.value)}
+              className="px-3 py-2 rounded-xl bg-white border border-neutral-200 text-xs font-medium text-black cursor-pointer"
+            >
+              <option value="all">Todos los canales</option>
+              {INITIAL_CHANNELS.map((ch) => (
+                <option key={ch.id} value={ch.id}>
+                  {ch.name}
+                </option>
+              ))}
+            </select>
+
+            {/* Clear Filters Button */}
+            {hasActiveFilters && (
+              <button
+                onClick={clearFilters}
+                className="px-3 py-2 rounded-xl bg-neutral-200 text-neutral-700 hover:text-black hover:bg-neutral-300 text-xs font-medium flex items-center gap-1 cursor-pointer transition-colors"
+              >
+                <X className="w-3.5 h-3.5" />
+                <span>Limpiar</span>
+              </button>
+            )}
+          </div>
+        </div>
+      </div>
+
+      {/* 5. Two Columns: Próximas Publicaciones & Tareas Pendientes */}
+      <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+        {/* Próximas publicaciones programadas */}
+        <div className="card-perla p-5 flex flex-col justify-between">
+          <div>
+            <div className="flex items-center justify-between pb-3 border-b border-black/5">
+              <div className="flex items-center gap-2">
+                <Calendar className="w-4 h-4 text-black" />
+                <h4 className="font-semibold text-sm text-black">Próximas publicaciones en calendario</h4>
+              </div>
+              <button
+                onClick={() => setActiveTab('calendario')}
+                className="text-xs text-neutral-600 hover:text-black font-semibold flex items-center gap-1 cursor-pointer"
+              >
+                Ver calendario
+                <ArrowRight className="w-3 h-3" />
+              </button>
+            </div>
+
+            <div className="divide-y divide-black/5 mt-2">
+              {upcomingSchedule.length === 0 ? (
+                <div className="py-8 text-center text-xs text-neutral-400">
+                  No hay publicaciones programadas pendientes en el calendario.
+                </div>
+              ) : (
+                upcomingSchedule.slice(0, 5).map((item, idx) => (
+                  <div
+                    key={`${item.fichaId}-${item.channelId}-${idx}`}
+                    onClick={() => openFicha(item.fichaId)}
+                    className="py-3 flex items-center justify-between gap-3 hover:bg-black/[0.02] px-2 rounded-lg cursor-pointer transition-colors"
+                  >
+                    <div className="overflow-hidden">
+                      <div className="text-xs font-semibold text-black truncate">{item.title}</div>
+                      <div className="text-[11px] text-neutral-500 flex items-center gap-2 mt-0.5">
+                        <span className="uppercase font-bold text-neutral-700">{item.channelId}</span>
+                        <span>·</span>
+                        <span>{formatShortDate(item.date)}</span>
+                        {item.time && <span>({item.time})</span>}
+                      </div>
+                    </div>
+                    <span
+                      className="px-2 py-0.5 rounded-full text-[10px] font-semibold uppercase shrink-0"
+                      style={{
+                        backgroundColor: STAGES[item.stage].badgeBg,
+                        color: STAGES[item.stage].textColor,
+                      }}
+                    >
+                      {STAGES[item.stage].name}
+                    </span>
+                  </div>
+                ))
+              )}
+            </div>
+          </div>
+        </div>
+
+        {/* Tareas de la semana pendientes */}
+        <div className="card-perla p-5 flex flex-col justify-between">
+          <div>
+            <div className="flex items-center justify-between pb-3 border-b border-black/5">
+              <div className="flex items-center gap-2">
+                <CheckSquare className="w-4 h-4 text-black" />
+                <h4 className="font-semibold text-sm text-black">Tareas pendientes de la semana</h4>
+              </div>
+              <span className="text-xs font-mono text-neutral-500">
+                {pendingWeekTasks.length} pendientes
+              </span>
+            </div>
+
+            <div className="divide-y divide-black/5 mt-2">
+              {pendingWeekTasks.length === 0 ? (
+                <div className="py-8 text-center text-xs text-neutral-400">
+                  🎉 ¡Todas las tareas de la semana están completadas!
+                </div>
+              ) : (
+                pendingWeekTasks.slice(0, 5).map((task) => (
+                  <div
+                    key={task.id}
+                    className="py-2.5 flex items-start justify-between gap-3 hover:bg-black/[0.02] px-2 rounded-lg transition-colors"
+                  >
+                    <button
+                      onClick={() => toggleTaskStatus(task.id)}
+                      className="flex items-start gap-2.5 text-left flex-1 cursor-pointer group"
+                    >
+                      <Circle className="w-4 h-4 text-neutral-400 group-hover:text-black shrink-0 mt-0.5 transition-colors" />
+                      <div>
+                        <div className="text-xs font-medium text-black group-hover:underline">
+                          {task.title}
+                        </div>
+                        <div className="text-[11px] text-neutral-500 mt-0.5">
+                          Para: {profiles.find((p) => p.id === task.assigneeId)?.name || task.assigneeId} · Vence: {task.dueDate}
+                        </div>
+                      </div>
+                    </button>
+
+                    {task.fichaId && (
+                      <button
+                        onClick={() => openFicha(task.fichaId!)}
+                        className="text-[11px] font-medium text-neutral-500 hover:text-black underline shrink-0 mt-0.5 cursor-pointer"
+                      >
+                        Ficha
+                      </button>
+                    )}
+                  </div>
+                ))
+              )}
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+}
