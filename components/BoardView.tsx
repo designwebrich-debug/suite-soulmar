@@ -118,38 +118,41 @@ export function BoardView() {
 
   return (
     <div className="space-y-8 animate-in fade-in duration-200">
-      {/* 1. Header: Estudio Editorial con degradado oficial (azul arriba, lavanda abajo derecha) */}
+      {/* 1. Header: Estudio Editorial con degradado horizontal de alta altura y tonalidad futurista */}
       <div
-        className="relative rounded-3xl overflow-hidden shadow-lg p-6 sm:p-8 text-white flex flex-col justify-between min-h-[170px]"
+        className="relative rounded-3xl overflow-hidden shadow-2xl p-8 sm:p-12 lg:p-14 text-white flex flex-col justify-center min-h-[260px] sm:min-h-[300px] transition-all"
         style={{
-          backgroundColor: '#08090E',
+          backgroundColor: '#07080D',
           backgroundImage: `
-            radial-gradient(ellipse 65% 100% at 50% -30%, rgba(10, 110, 255, 0.9) 0%, rgba(6, 126, 252, 0) 70%),
-            radial-gradient(ellipse 55% 90% at 92% 125%, rgba(167, 139, 247, 0.85) 0%, rgba(167, 139, 247, 0) 65%),
-            url('/assets/banner-degrade.jpg')
+            radial-gradient(circle at 10% 50%, rgba(6, 126, 252, 0.75) 0%, rgba(6, 126, 252, 0) 55%),
+            radial-gradient(circle at 90% 50%, rgba(167, 139, 247, 0.7) 0%, rgba(167, 139, 247, 0) 55%),
+            url('/assets/banner-horizontal.jpg')
           `,
           backgroundSize: '100% 100%, 100% 100%, cover',
-          backgroundPosition: 'top center, bottom right, center',
+          backgroundPosition: 'center, center, center',
           backgroundRepeat: 'no-repeat',
         }}
       >
-        <div className="relative z-10 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
-          <div>
-            <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-white/15 backdrop-blur-md text-[11px] font-bold uppercase tracking-wider text-white border border-white/20 mb-2.5">
-              <Sparkles className="w-3.5 h-3.5 text-blue-200" />
+        {/* Subtle glass reflection overlay to enhance futuristic depth */}
+        <div className="absolute inset-0 bg-gradient-to-r from-blue-950/20 via-transparent to-purple-950/20 pointer-events-none" />
+
+        <div className="relative z-10 flex flex-col lg:flex-row items-start lg:items-center justify-between gap-6">
+          <div className="max-w-3xl">
+            <div className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-white/15 backdrop-blur-md text-[11px] font-bold uppercase tracking-wider text-white border border-white/20 mb-3 shadow-xs">
+              <Sparkles className="w-3.5 h-3.5 text-blue-300" />
               Estudio Editorial · Soulmar
             </div>
-            <h2 className="text-2xl sm:text-3xl font-bold tracking-tight text-white font-title">
+            <h2 className="text-3xl sm:text-4xl lg:text-5xl font-bold tracking-tight text-white font-title leading-tight">
               Centro de Producción y Estrategia
             </h2>
-            <p className="text-xs sm:text-sm text-white/85 font-normal max-w-xl mt-1.5 font-body">
+            <p className="text-sm sm:text-base text-white/90 font-normal max-w-2xl mt-3 font-body leading-relaxed">
               Captura ideas, coordina piezas con Dra. Mariana Caicedo y Rich Moshe, y documenta resultados semanales.
             </p>
           </div>
 
           <button
             onClick={() => setIsQuickCaptureOpen(true)}
-            className="bg-white text-black hover:bg-neutral-100 font-semibold text-xs py-2.5 px-5 rounded-full shadow-lg hover:scale-102 transition-all cursor-pointer shrink-0 font-body"
+            className="bg-white text-black hover:bg-neutral-100 font-semibold text-xs sm:text-sm py-3 px-6 rounded-full shadow-2xl hover:scale-105 active:scale-95 transition-all cursor-pointer shrink-0 font-body"
           >
             Capturar nueva idea
           </button>
