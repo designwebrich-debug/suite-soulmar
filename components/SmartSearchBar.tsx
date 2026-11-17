@@ -315,7 +315,7 @@ export function SmartSearchBar() {
               setIsFocused(true);
               setOpenDropdown(null);
             }}
-            className="flex-1 bg-transparent border-none text-xs sm:text-sm text-black dark:text-white placeholder:text-neutral-500 dark:placeholder:text-neutral-400 focus:outline-none font-body px-1"
+            className="flex-1 bg-transparent border-0 outline-none focus:outline-none focus:ring-0 focus-visible:outline-none focus-visible:ring-0 ring-0 text-xs sm:text-sm text-black dark:text-white placeholder:text-neutral-500 dark:placeholder:text-neutral-400 font-body px-1 shadow-none"
           />
 
           {/* Right Controls: Clear button (if text) + Dark Waveform Capsule (Reference Photo) */}
@@ -342,41 +342,46 @@ export function SmartSearchBar() {
               }`}
               title={isListening ? 'Detener voz' : 'Búsqueda por voz inteligente (Siri AI)'}
             >
-              {/* 5-Bar Audio Waveform (Identical to reference photo) */}
+              {/* 5-Bar Audio Waveform (Identical to reference photo with crisp white bars) */}
               <div className="flex items-center gap-1">
                 <span
-                  className={`w-1 rounded-full ${
+                  style={{ backgroundColor: isListening ? '#131314' : '#ffffff' }}
+                  className={`w-1 rounded-full shrink-0 ${
                     isListening
-                      ? 'h-2 bg-black animate-[bounce_0.6s_infinite_100ms]'
-                      : 'h-1.5 bg-white'
+                      ? 'h-2 animate-[bounce_0.6s_infinite_100ms]'
+                      : 'h-1.5'
                   }`}
                 />
                 <span
-                  className={`w-1 rounded-full ${
+                  style={{ backgroundColor: isListening ? '#131314' : '#ffffff' }}
+                  className={`w-1 rounded-full shrink-0 ${
                     isListening
-                      ? 'h-3.5 bg-black animate-[bounce_0.6s_infinite_200ms]'
-                      : 'h-3 bg-white'
+                      ? 'h-3.5 animate-[bounce_0.6s_infinite_200ms]'
+                      : 'h-3'
                   }`}
                 />
                 <span
-                  className={`w-1 rounded-full ${
+                  style={{ backgroundColor: isListening ? '#131314' : '#ffffff' }}
+                  className={`w-1 rounded-full shrink-0 ${
                     isListening
-                      ? 'h-5 bg-black animate-[bounce_0.6s_infinite_300ms]'
-                      : 'h-4.5 bg-white'
+                      ? 'h-5 animate-[bounce_0.6s_infinite_300ms]'
+                      : 'h-4.5'
                   }`}
                 />
                 <span
-                  className={`w-1 rounded-full ${
+                  style={{ backgroundColor: isListening ? '#131314' : '#ffffff' }}
+                  className={`w-1 rounded-full shrink-0 ${
                     isListening
-                      ? 'h-3.5 bg-black animate-[bounce_0.6s_infinite_400ms]'
-                      : 'h-3 bg-white'
+                      ? 'h-3.5 animate-[bounce_0.6s_infinite_400ms]'
+                      : 'h-3'
                   }`}
                 />
                 <span
-                  className={`w-1 rounded-full ${
+                  style={{ backgroundColor: isListening ? '#131314' : '#ffffff' }}
+                  className={`w-1 rounded-full shrink-0 ${
                     isListening
-                      ? 'h-2 bg-black animate-[bounce_0.6s_infinite_500ms]'
-                      : 'h-1.5 bg-white'
+                      ? 'h-2 animate-[bounce_0.6s_infinite_500ms]'
+                      : 'h-1.5'
                   }`}
                 />
               </div>
