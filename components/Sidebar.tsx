@@ -27,6 +27,7 @@ export function Sidebar() {
     setIsProfileModalOpen,
     logout,
     theme,
+    setTheme,
     toggleTheme,
   } = useSoulmar();
 
@@ -107,34 +108,48 @@ export function Sidebar() {
 
       {/* Bottom Section: Theme Pill Toggle & Session Menu */}
       <div className="mt-auto">
-        {/* Apple Pill Toggle: positioned directly above the bottom separator line & above Cerrar sesión button */}
-        <div className="px-5 pb-3 flex items-center justify-end">
-          <button
-            type="button"
-            onClick={toggleTheme}
-            aria-label={theme === 'dark' ? 'Cambiar a modo claro' : 'Cambiar a modo oscuro'}
-            title={theme === 'dark' ? 'Cambiar a modo claro' : 'Cambiar a modo oscuro'}
-            className="relative w-14 h-7.5 rounded-full bg-neutral-200/80 dark:bg-white/10 border border-black/[0.04] dark:border-white/[0.08] p-1 flex items-center justify-between cursor-pointer transition-colors duration-300 group shadow-2xs"
-          >
-            {/* Background subtle icons */}
-            <Sun className="w-3.5 h-3.5 text-neutral-400 dark:text-neutral-500 ml-0.5 pointer-events-none" />
-            <Moon className="w-3.5 h-3.5 text-neutral-400 dark:text-neutral-500 mr-0.5 pointer-events-none" />
-
-            {/* Sliding circular knob */}
+        {/* Apple Liquid Glass Theme Pill: spans full width directly above bottom separator */}
+        <div className="px-5 pb-3.5">
+          <div className="relative w-full h-9 p-1 rounded-full bg-black/[0.04] dark:bg-white/[0.07] border border-black/[0.06] dark:border-white/15 shadow-[inset_0_1px_1px_rgba(0,0,0,0.03)] dark:shadow-[inset_0_1px_2px_rgba(255,255,255,0.15),0_2px_8px_rgba(0,0,0,0.2)] backdrop-blur-xl flex items-center transition-colors">
+            {/* Sliding Liquid Crystal Capsule */}
             <div
-              className={`absolute top-1 left-1 w-5.5 h-5.5 rounded-full flex items-center justify-center transition-transform duration-300 ease-[cubic-bezier(0.16,1,0.3,1)] ${
+              className={`absolute top-1 bottom-1 left-1 w-[calc(50%-4px)] rounded-full transition-transform duration-300 ease-[cubic-bezier(0.16,1,0.3,1)] pointer-events-none ${
                 theme === 'dark'
-                  ? 'translate-x-[26px] bg-[#18181B] text-indigo-300 shadow-md border border-white/10'
-                  : 'translate-x-0 bg-white text-amber-500 shadow-[0_2px_4px_rgba(0,0,0,0.18),0_1px_1px_rgba(0,0,0,0.06)]'
+                  ? 'translate-x-full bg-white/[0.14] border border-white/25 shadow-[0_2px_8px_rgba(0,0,0,0.25),inset_0_1px_1px_rgba(255,255,255,0.3)] backdrop-blur-md'
+                  : 'translate-x-0 bg-white border border-black/[0.04] shadow-[0_2px_6px_rgba(0,0,0,0.08),0_1px_2px_rgba(0,0,0,0.04)]'
               }`}
+            />
+
+            {/* Button Claro */}
+            <button
+              type="button"
+              onClick={() => setTheme('light')}
+              className={`relative z-10 flex-1 flex items-center justify-center gap-2 h-full rounded-full text-xs transition-colors duration-200 cursor-pointer select-none ${
+                theme === 'light'
+                  ? 'text-neutral-900 font-semibold'
+                  : 'text-neutral-500 hover:text-neutral-800 dark:text-white/45 dark:hover:text-white/75 font-medium'
+              }`}
+              title="Modo claro"
             >
-              {theme === 'dark' ? (
-                <Moon className="w-3.5 h-3.5 fill-indigo-300/40" />
-              ) : (
-                <Sun className="w-3.5 h-3.5 fill-amber-500/40" />
-              )}
-            </div>
-          </button>
+              <Sun className="w-3.5 h-3.5 stroke-[1.8]" />
+              <span>Claro</span>
+            </button>
+
+            {/* Button Oscuro */}
+            <button
+              type="button"
+              onClick={() => setTheme('dark')}
+              className={`relative z-10 flex-1 flex items-center justify-center gap-2 h-full rounded-full text-xs transition-colors duration-200 cursor-pointer select-none ${
+                theme === 'dark'
+                  ? 'text-white font-medium drop-shadow-xs'
+                  : 'text-neutral-500 hover:text-neutral-800 dark:text-white/45 dark:hover:text-white/75 font-medium'
+              }`}
+              title="Modo oscuro"
+            >
+              <Moon className="w-3.5 h-3.5 stroke-[1.8]" />
+              <span>Oscuro</span>
+            </button>
+          </div>
         </div>
 
         {/* Bottom Profile & Session Menu */}
