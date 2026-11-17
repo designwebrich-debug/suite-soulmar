@@ -40,20 +40,25 @@ export function PublicacionesView() {
     openFicha,
     setIsInterventionModalOpen,
     showToast,
+    filterChannel,
+    setFilterChannel,
   } = useSoulmar();
 
   // Active selected Monday (defaults to current week's Monday)
   const currentWeekMonday = getWeekMonday();
   const [selectedMonday, setSelectedMonday] = useState<string>(currentWeekMonday);
 
+  // Time scope filter: 'all' (default if filtered by channel) | 'month' | 'week'
+  const [timeScope, setTimeScope] = useState<'week' | 'month' | 'all'>(
+    filterChannel !== 'all' ? 'all' : 'week'
+  );
+
   // Filters
-  const [filterChannel, setFilterChannel] = useState<string>('all');
   const [filterAssignee, setFilterAssignee] = useState<string>('all');
 
   const selectedSunday = getWeekSunday(selectedMonday);
 
-  // 1. Effective Publications for the selected week
-  // Collect from all fichas and channels where status === 'publicada' and publishedDate in this week
+  // 1. Effective Publications based on selected filters and timeScope
   const weekPublications: Array<{
     fichaId: string;
     title: string;
@@ -69,9 +74,13 @@ export function PublicacionesView() {
 
   fichas.forEach((f) => {
     Object.values(f.channels).forEach((ch) => {
-      if (ch.status === 'publicada' && ch.publishedDate && isDateInWeek(ch.publishedDate, selectedMonday)) {
+      if (ch.status === 'publicada' && ch.publishedDate) {
         if (filterChannel !== 'all' && ch.channelId !== filterChannel) return;
         if (filterAssignee !== 'all' && (ch.publishedBy || f.assigneeId) !== filterAssignee) return;
+
+        // Apply time scope
+        if (timeScope === 'week' && !isDateInWeek(ch.publishedDate, selectedMonday)) return;
+        if (timeScope === 'month' && !ch.publishedDate.startsWith(selectedMonday.substring(0, 7))) return;
 
         uniqueFichaIds.add(f.id);
         weekPublications.push({
@@ -219,8 +228,45 @@ export function PublicacionesView() {
           )}
         </div>
 
-        {/* Filters */}
-        <div className="flex items-center gap-2">
+        {/* Filters & Scope */}
+        <div className="flex flex-wrap items-center gap-2">
+          {/* Scope Selector: Semana | Mes | Todo */}
+          <div className="flex items-center gap-1 bg-neutral-100 dark:bg-white/10 p-1 rounded-xl text-xs font-medium">
+            <button
+              type="button"
+              onClick={() => setTimeScope('week')}
+              className={`px-2.5 py-1 rounded-lg transition-colors cursor-pointer ${
+                timeScope === 'week'
+                  ? 'bg-white dark:bg-[#1E1E24] text-black dark:text-white shadow-2xs font-semibold'
+                  : 'text-neutral-500 hover:text-black dark:hover:text-white'
+              }`}
+            >
+              Semana
+            </button>
+            <button
+              type="button"
+              onClick={() => setTimeScope('month')}
+              className={`px-2.5 py-1 rounded-lg transition-colors cursor-pointer ${
+                timeScope === 'month'
+                  ? 'bg-white dark:bg-[#1E1E24] text-black dark:text-white shadow-2xs font-semibold'
+                  : 'text-neutral-500 hover:text-black dark:hover:text-white'
+              }`}
+            >
+              Mes
+            </button>
+            <button
+              type="button"
+              onClick={() => setTimeScope('all')}
+              className={`px-2.5 py-1 rounded-lg transition-colors cursor-pointer ${
+                timeScope === 'all'
+                  ? 'bg-white dark:bg-[#1E1E24] text-black dark:text-white shadow-2xs font-semibold'
+                  : 'text-neutral-500 hover:text-black dark:hover:text-white'
+              }`}
+            >
+              Todo
+            </button>
+          </div>
+
           <select
             value={filterChannel}
             onChange={(e) => setFilterChannel(e.target.value)}

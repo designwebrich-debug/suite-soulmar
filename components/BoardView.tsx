@@ -5,6 +5,7 @@ import { useSoulmar } from '@/context/soulmar-context';
 import { STAGES, INITIAL_CHANNELS } from '@/lib/constants';
 import { StageId } from '@/types/soulmar';
 import { AppleFitnessRings } from './AppleFitnessRings';
+import { SocialChannelCards } from './SocialChannelCards';
 import { DailyPublicationsChart } from './DailyPublicationsChart';
 import { FichaProgressMilestone } from './FichaProgressMilestone';
 import {
@@ -211,6 +212,9 @@ export function BoardView() {
 
       {/* 2. Apple Fitness Rings Component */}
       <AppleFitnessRings />
+
+      {/* 2.5. Social Channels Monthly Metrics Cards */}
+      <SocialChannelCards />
 
       {/* 3. Daily Publications Trend Chart (Lima + Lavanda Fusion with interactive drill-down) */}
       <DailyPublicationsChart />
