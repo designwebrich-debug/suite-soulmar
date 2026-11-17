@@ -7,7 +7,7 @@ export const OFFICIAL_PROFILES: UserProfile[] = [
     email: 'rich@soulmar.org',
     roleTitle: 'Administrador',
     systemRole: 'admin',
-    avatarUrl: '/assets/logo-negro.png',
+    avatarUrl: '/assets/avatar-rich-moshe.png',
   },
   {
     id: 'mariana-caicedo',
@@ -15,7 +15,7 @@ export const OFFICIAL_PROFILES: UserProfile[] = [
     email: 'mariana@soulmar.org',
     roleTitle: 'Doctora',
     systemRole: 'doctor',
-    avatarUrl: 'https://images.unsplash.com/photo-1594824813580-c081d3f9f4b9?auto=format&fit=crop&w=400&q=80',
+    avatarUrl: '/assets/avatar-dra-mariana.jpg',
   },
 ];
 

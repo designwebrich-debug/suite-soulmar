@@ -205,7 +205,7 @@ export function AppleFitnessRings() {
               <img
                 src={richProfile.avatarUrl}
                 alt={richProfile.name}
-                className="w-12 h-12 rounded-full object-cover border border-black/10 bg-white shadow-2xs shrink-0"
+                className="w-12 h-12 rounded-full object-contain p-1 border border-black/10 bg-white shadow-2xs shrink-0"
               />
               <div className="text-left flex flex-col justify-center">
                 <h4 className="font-bold text-[15px] text-black group-hover:underline leading-tight">
