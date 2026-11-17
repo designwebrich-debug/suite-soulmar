@@ -56,15 +56,21 @@ export const metadata: Metadata = {
   icons: {
     icon: [
       {
-        url: "/assets/logo-negro.png",
-        media: "(prefers-color-scheme: light)",
+        url: "/favicon.png",
       },
       {
-        url: "/assets/logo-blanco.png",
-        media: "(prefers-color-scheme: dark)",
+        url: "/favicon-32x32.png",
+        sizes: "32x32",
+        type: "image/png",
+      },
+      {
+        url: "/favicon-16x16.png",
+        sizes: "16x16",
+        type: "image/png",
       },
     ],
-    apple: "/assets/logo-negro.png",
+    apple: "/apple-touch-icon.png",
+    shortcut: "/favicon.ico",
   },
 };
 
