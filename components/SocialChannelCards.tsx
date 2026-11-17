@@ -23,8 +23,12 @@ function TikTokIcon({ className = 'w-5 h-5' }: { className?: string }) {
 
 function YouTubeIcon({ className = 'w-5 h-5' }: { className?: string }) {
   return (
-    <svg className={className} viewBox="0 0 24 24" fill="currentColor">
-      <path d="M23.498 6.186a3.016 3.016 0 0 0-2.122-2.136C19.505 3.545 12 3.545 12 3.545s-7.505 0-9.377.505A3.017 3.017 0 0 0 .502 6.186C0 8.07 0 12 0 12s0 3.93.502 5.814a3.016 3.016 0 0 0 2.122 2.136c1.871.505 9.376.505 9.376.505s7.505 0 9.377-.505a3.015 3.015 0 0 0 2.122-2.136C24 15.93 24 12 24 12s0-3.93-.502-5.814zM9.545 15.568V8.432L15.818 12l-6.273 3.568z"/>
+    <svg className={className} viewBox="0 0 24 24" fill="#000000" style={{ color: '#000000' }}>
+      <path
+        fill="#000000"
+        d="M23.498 6.186a3.016 3.016 0 0 0-2.122-2.136C19.505 3.545 12 3.545 12 3.545s-7.505 0-9.377.505A3.017 3.017 0 0 0 .502 6.186C0 8.07 0 12 0 12s0 3.93.502 5.814a3.016 3.016 0 0 0 2.122 2.136c1.871.505 9.376.505 9.376.505s7.505 0 9.377-.505a3.015 3.015 0 0 0 2.122-2.136C24 15.93 24 12 24 12s0-3.93-.502-5.814z"
+      />
+      <polygon points="9.545,15.568 9.545,8.432 15.818,12" fill="#C1FF38" />
     </svg>
   );
 }
@@ -39,8 +43,12 @@ function FacebookIcon({ className = 'w-5 h-5' }: { className?: string }) {
 
 function LinkedInIcon({ className = 'w-5 h-5' }: { className?: string }) {
   return (
-    <svg className={className} viewBox="0 0 24 24" fill="currentColor">
-      <path d="M19 0h-14c-2.761 0-5 2.239-5 5v14c0 2.761 2.239 5 5 5h14c2.762 0 5-2.239 5-5v-14c0-2.761-2.238-5-5-5zm-11 19h-3v-11h3v11zm-1.5-12.268c-.966 0-1.75-.79-1.75-1.764s.784-1.764 1.75-1.764 1.75.79 1.75 1.764-.783 1.764-1.75 1.764zm13.5 12.268h-3v-5.604c0-3.368-4-3.113-4 0v5.604h-3v-11h3v1.765c1.396-2.586 7-2.777 7 2.476v6.759z"/>
+    <svg className={className} viewBox="0 0 24 24" fill="#000000" style={{ color: '#000000' }}>
+      <path
+        fill="#000000"
+        fillRule="evenodd"
+        d="M19 0h-14c-2.761 0-5 2.239-5 5v14c0 2.761 2.239 5 5 5h14c2.762 0 5-2.239 5-5v-14c0-2.761-2.238-5-5-5zm-11 19h-3v-11h3v11zm-1.5-12.268c-.966 0-1.75-.79-1.75-1.764s.784-1.764 1.75-1.764 1.75.79 1.75 1.764-.783 1.764-1.75 1.764zm13.5 12.268h-3v-5.604c0-3.368-4-3.113-4 0v5.604h-3v-11h3v1.765c1.396-2.586 7-2.777 7 2.476v6.759z"
+      />
     </svg>
   );
 }
@@ -64,7 +72,7 @@ const SOCIAL_CHANNELS = [
   {
     id: 'youtube',
     name: 'YouTube',
-    badgeClass: 'bg-[#C1FF38] text-black', // Color Lima - icono negro
+    badgeClass: 'bg-[#C1FF38] text-black dark:text-black', // Color Lima - icono negro
     Icon: YouTubeIcon,
     accentColor: '#C1FF38',
   },
@@ -78,7 +86,7 @@ const SOCIAL_CHANNELS = [
   {
     id: 'linkedin',
     name: 'LinkedIn',
-    badgeClass: 'bg-[#FFC876] text-black', // Color Ámbar - icono negro
+    badgeClass: 'bg-[#FFC876] text-black dark:text-black', // Color Ámbar - icono negro
     Icon: LinkedInIcon,
     accentColor: '#FFC876',
   },
@@ -129,30 +137,30 @@ export function SocialChannelCards() {
             <button
               key={channel.id}
               onClick={() => handleCardClick(channel.id)}
-              className="card-perla bg-white dark:bg-[#16161B] dark:border-white/10 p-5 rounded-2xl flex flex-col hover:scale-[1.02] active:scale-[0.99] transition-all cursor-pointer group shadow-2xs hover:shadow-md relative overflow-hidden border border-black/[0.06] text-left select-none"
+              className="card-perla bg-white dark:bg-[#16161B] dark:border-white/10 p-3.5 sm:p-4 rounded-2xl flex items-center justify-between hover:scale-[1.02] active:scale-[0.99] transition-all cursor-pointer group shadow-2xs hover:shadow-md relative overflow-hidden border border-black/[0.06] text-left select-none"
               title={`Ver todas las publicaciones de ${channel.name}`}
             >
-              {/* Top Header: Badge + Action Icon */}
-              <div className="flex items-center justify-between w-full">
+              {/* Left: Icon Badge + Metric text side-by-side */}
+              <div className="flex items-center gap-3 min-w-0">
                 <div
-                  className={`w-11 h-11 rounded-2xl flex items-center justify-center shadow-xs transition-transform group-hover:scale-105 duration-200 ${channel.badgeClass}`}
+                  className={`w-11 h-11 rounded-2xl flex items-center justify-center shadow-xs transition-transform group-hover:scale-105 duration-200 shrink-0 ${channel.badgeClass}`}
                 >
                   <Icon className="w-5 h-5" />
                 </div>
 
-                <div className="w-7 h-7 rounded-full bg-black/[0.04] dark:bg-white/[0.06] flex items-center justify-center text-neutral-400 dark:text-neutral-400 group-hover:text-black dark:group-hover:text-white group-hover:translate-x-0.5 group-hover:-translate-y-0.5 transition-all">
-                  <ArrowUpRight className="w-3.5 h-3.5" />
-                </div>
-              </div>
-
-              {/* Metric Value */}
-              <div className="mt-4">
-                <div className="text-3xl font-extrabold tracking-tight text-black dark:text-white font-heading flex items-baseline gap-1.5 leading-none">
-                  <span>{monthCount}</span>
-                  <span className="text-[11px] font-semibold text-neutral-400 dark:text-neutral-500 uppercase tracking-wider font-sans">
+                <div className="flex items-baseline gap-1.5 leading-none min-w-0">
+                  <span className="text-2xl sm:text-3xl font-extrabold tracking-tight text-black dark:text-white font-heading">
+                    {monthCount}
+                  </span>
+                  <span className="text-[10px] sm:text-[11px] font-semibold text-neutral-400 dark:text-neutral-500 uppercase tracking-wider font-sans">
                     {monthCount === 1 ? 'pieza' : 'piezas'}
                   </span>
                 </div>
+              </div>
+
+              {/* Right: Action arrow button */}
+              <div className="w-7 h-7 rounded-full bg-black/[0.04] dark:bg-white/[0.06] flex items-center justify-center text-neutral-400 dark:text-neutral-400 group-hover:text-black dark:group-hover:text-white group-hover:translate-x-0.5 group-hover:-translate-y-0.5 transition-all shrink-0 ml-1">
+                <ArrowUpRight className="w-3.5 h-3.5" />
               </div>
             </button>
           );
