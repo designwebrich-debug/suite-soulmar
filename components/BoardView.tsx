@@ -320,7 +320,7 @@ export function BoardView() {
             {hasActiveFilters && (
               <button
                 onClick={clearFilters}
-                className="px-3 py-2 rounded-xl bg-neutral-200 text-neutral-700 hover:text-black hover:bg-neutral-300 text-xs font-medium flex items-center gap-1 cursor-pointer transition-colors"
+                className="px-3 py-2 rounded-xl bg-neutral-200 dark:bg-white/10 text-neutral-700 dark:text-neutral-200 hover:text-black dark:hover:text-white hover:bg-neutral-300 dark:hover:bg-white/20 text-xs font-medium flex items-center gap-1 cursor-pointer transition-colors"
               >
                 <X className="w-3.5 h-3.5" />
                 <span>Limpiar</span>
@@ -333,16 +333,16 @@ export function BoardView() {
       {/* 5. Two Columns: Próximas Publicaciones & Tareas Pendientes */}
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
         {/* Próximas publicaciones programadas */}
-        <div className="card-perla bg-white p-5 flex flex-col justify-between">
+        <div className="card-perla bg-white dark:bg-[#16161B] p-5 flex flex-col justify-between">
           <div>
-            <div className="flex items-center justify-between pb-3 border-b border-black/5">
+            <div className="flex items-center justify-between pb-3 border-b border-black/5 dark:border-white/10">
               <div className="flex items-center gap-2">
-                <Calendar className="w-4 h-4 text-black" />
-                <h4 className="font-semibold text-sm text-black">Próximas publicaciones en calendario</h4>
+                <Calendar className="w-4 h-4 text-black dark:text-white" />
+                <h4 className="font-semibold text-sm text-black dark:text-white">Próximas publicaciones en calendario</h4>
               </div>
               <button
                 onClick={() => setActiveTab('calendario')}
-                className="text-xs text-neutral-600 hover:text-black font-semibold flex items-center gap-1 cursor-pointer"
+                className="text-xs text-neutral-600 dark:text-neutral-300 hover:text-black dark:hover:text-white font-semibold flex items-center gap-1 cursor-pointer"
               >
                 Ver calendario
                 <ArrowRight className="w-3 h-3" />
@@ -399,14 +399,14 @@ export function BoardView() {
 
               <div className="flex items-center gap-2">
                 {/* Selector Hoy / Semana estilo Apple */}
-                <div className="inline-flex items-center bg-neutral-100 p-0.5 rounded-full border border-neutral-200/50">
+                <div className="inline-flex items-center bg-neutral-100 dark:bg-white/[0.06] p-0.5 rounded-full border border-neutral-200/50 dark:border-white/10">
                   <button
                     type="button"
                     onClick={() => setTaskFilter('hoy')}
                     className={`px-2.5 py-0.5 rounded-full text-[11px] font-semibold transition-all cursor-pointer ${
                       taskFilter === 'hoy'
-                        ? 'bg-white text-black shadow-xs'
-                        : 'text-neutral-500 hover:text-black'
+                        ? 'bg-white text-black dark:bg-white/[0.18] dark:text-white shadow-xs'
+                        : 'text-neutral-500 hover:text-black dark:text-neutral-400 dark:hover:text-white'
                     }`}
                   >
                     Hoy
@@ -416,21 +416,21 @@ export function BoardView() {
                     onClick={() => setTaskFilter('semana')}
                     className={`px-2.5 py-0.5 rounded-full text-[11px] font-semibold transition-all cursor-pointer ${
                       taskFilter === 'semana'
-                        ? 'bg-white text-black shadow-xs'
-                        : 'text-neutral-500 hover:text-black'
+                        ? 'bg-white text-black dark:bg-white/[0.18] dark:text-white shadow-xs'
+                        : 'text-neutral-500 hover:text-black dark:text-neutral-400 dark:hover:text-white'
                     }`}
                   >
                     Semana
                   </button>
                 </div>
 
-                <span className="text-[11px] font-mono text-neutral-500 font-semibold shrink-0">
+                <span className="text-[11px] font-mono text-neutral-500 dark:text-neutral-400 font-semibold shrink-0">
                   {pendingCount} {pendingCount === 1 ? 'pendiente' : 'pendientes'}
                 </span>
               </div>
             </div>
 
-            <div className="divide-y divide-black/5 mt-2">
+            <div className="divide-y divide-black/5 dark:divide-white/10 mt-2">
               {displayedTasks.length === 0 ? (
                 <div className="py-8 text-center text-xs text-neutral-400 font-body">
                   🎉 ¡No hay tareas pendientes para este período!
@@ -443,7 +443,7 @@ export function BoardView() {
                   return (
                     <div
                       key={task.id}
-                      className="py-2.5 flex items-start justify-between gap-3 hover:bg-black/[0.02] px-2 rounded-xl transition-colors"
+                      className="py-2.5 flex items-start justify-between gap-3 hover:bg-black/[0.02] dark:hover:bg-white/[0.04] px-2 rounded-xl transition-colors"
                     >
                       <div className="flex items-start gap-3 flex-1 min-w-0">
                         {/* Círculo interactivo con relleno dinámico según perfil (Lima / Lavanda) */}
@@ -465,10 +465,10 @@ export function BoardView() {
                             </div>
                           ) : (
                             <div
-                              className={`w-4 h-4 rounded-full border-2 bg-white transition-all ${
+                              className={`w-4 h-4 rounded-full border-2 bg-white dark:bg-[#16161B] transition-all ${
                                 isRich
-                                  ? 'border-neutral-300 hover:border-[#C1FF38] hover:shadow-[0_0_8px_rgba(193,255,56,0.6)]'
-                                  : 'border-neutral-300 hover:border-[#A78BF7] hover:shadow-[0_0_8px_rgba(167,139,247,0.6)]'
+                                  ? 'border-neutral-300 dark:border-neutral-600 hover:border-[#C1FF38] hover:shadow-[0_0_8px_rgba(193,255,56,0.6)]'
+                                  : 'border-neutral-300 dark:border-neutral-600 hover:border-[#A78BF7] hover:shadow-[0_0_8px_rgba(167,139,247,0.6)]'
                               }`}
                             />
                           )}
@@ -480,7 +480,7 @@ export function BoardView() {
                             className={`text-xs font-semibold cursor-pointer transition-all ${
                               isCompleted
                                 ? 'line-through text-neutral-400 font-normal'
-                                : 'text-neutral-900 hover:text-black'
+                                : 'text-neutral-900 dark:text-neutral-100 hover:text-black dark:hover:text-white'
                             }`}
                           >
                             {task.title}
@@ -512,7 +512,7 @@ export function BoardView() {
                         <button
                           type="button"
                           onClick={() => openFicha(task.fichaId!)}
-                          className="text-[11px] font-medium text-neutral-500 hover:text-black underline shrink-0 mt-0.5 cursor-pointer font-body"
+                          className="text-[11px] font-medium text-neutral-500 dark:text-neutral-400 hover:text-black dark:hover:text-white underline shrink-0 mt-0.5 cursor-pointer font-body"
                         >
                           Ficha
                         </button>

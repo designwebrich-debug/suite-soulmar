@@ -186,13 +186,31 @@ html.dark .card-perla .text-black {
   color: #ffffff !important;
 }
 
+html.dark .card-perla .hover\:text-black:hover,
+html.dark .card-perla [class*="hover:text-black"]:hover,
+html.dark .card-perla .group-hover\:text-black:is(:where(.group):hover *),
+html.dark .card-perla [class*="group-hover:text-black"]:is(:where(.group):hover *) {
+  color: #ffffff !important;
+}
+
+html.dark svg text.fill-black,
+html.dark svg text[class*="fill-black"] {
+  fill: #ffffff !important;
+}
+
 html.dark .card-perla .text-neutral-500,
 html.dark .card-perla .text-neutral-600 {
-  color: #a1a1aa !important;
+  color: #d1d5db !important;
 }
 
 html.dark .card-perla .text-neutral-400 {
-  color: #71717a !important;
+  color: #9ca3af !important;
+}
+
+html.dark .card-perla .divide-neutral-100,
+html.dark .card-perla .divide-neutral-100\/80,
+html.dark .card-perla [class*="divide-neutral-100"] {
+  border-color: rgba(255, 255, 255, 0.08) !important;
 }
 
 html.dark .card-perla .border-neutral-100,

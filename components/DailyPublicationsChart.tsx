@@ -34,7 +34,7 @@ const CHANNELS: Array<{ id: ChannelFilter; label: string; dotColor?: string }> =
   { id: 'todos', label: 'Todas las redes (Fusión)' },
   { id: 'instagram', label: 'Instagram', dotColor: '#E4405F' },
   { id: 'facebook', label: 'Facebook', dotColor: '#1877F2' },
-  { id: 'tiktok', label: 'TikTok', dotColor: '#111111' },
+  { id: 'tiktok', label: 'TikTok', dotColor: '#155DFC' },
   { id: 'linkedin', label: 'LinkedIn', dotColor: '#0A66C2' },
   { id: 'youtube', label: 'YouTube', dotColor: '#FF0000' },
 ];
@@ -301,17 +301,17 @@ export function DailyPublicationsChart() {
   const isAllChannels = selectedChannel === 'todos';
 
   return (
-    <div className="card-perla bg-white p-7 rounded-3xl border border-neutral-200/60 shadow-xs space-y-6">
+    <div className="card-perla bg-white dark:bg-[#16161B] p-7 rounded-3xl border border-neutral-200/60 dark:border-white/10 shadow-xs space-y-6">
       {/* 1. Header con Filtros de Periodo y Red Social */}
       <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
         <div>
           <div className="flex items-center gap-2">
-            <TrendingUp className="w-4 h-4 text-black shrink-0" />
-            <h3 className="font-bold text-sm sm:text-base text-black tracking-tight uppercase font-title">
+            <TrendingUp className="w-4 h-4 text-black dark:text-white shrink-0" />
+            <h3 className="font-bold text-sm sm:text-base text-black dark:text-white tracking-tight uppercase font-title">
               Volumen de Publicaciones
             </h3>
           </div>
-          <p className="text-xs text-neutral-400 mt-0.5 font-body">
+          <p className="text-xs text-neutral-400 dark:text-neutral-400 mt-0.5 font-body">
             Tendencia orgánica de piezas producidas y distribuidas. Pasa el cursor sobre un nudo o pulsa para ver el detalle.
           </p>
         </div>
@@ -319,7 +319,7 @@ export function DailyPublicationsChart() {
         {/* Controles estilo Apple: Selector de Periodo (Semana/Mes/Año) y Año (2026+) */}
         <div className="flex flex-wrap items-center gap-2.5">
           {/* Segmented Control Periodo */}
-          <div className="inline-flex items-center bg-neutral-100 p-1 rounded-full border border-neutral-200/50">
+          <div className="inline-flex items-center bg-neutral-100 dark:bg-white/[0.06] p-1 rounded-full border border-neutral-200/50 dark:border-white/10">
             {(['semana', 'mes', 'año'] as TimePeriod[]).map((p) => {
               const active = period === p;
               return (
@@ -331,8 +331,8 @@ export function DailyPublicationsChart() {
                   }}
                   className={`px-3 py-1 rounded-full text-xs font-medium capitalize transition-all cursor-pointer ${
                     active
-                      ? 'bg-white text-black shadow-xs font-semibold'
-                      : 'text-neutral-500 hover:text-black'
+                      ? 'bg-white text-black dark:bg-white/[0.18] dark:text-white shadow-xs font-semibold'
+                      : 'text-neutral-500 hover:text-black dark:text-neutral-400 dark:hover:text-white'
                   }`}
                 >
                   {p}
@@ -342,21 +342,21 @@ export function DailyPublicationsChart() {
           </div>
 
           {/* Navegador de Año (2026 en adelante) */}
-          <div className="inline-flex items-center gap-1.5 bg-neutral-100 px-2.5 py-1 rounded-full border border-neutral-200/50 text-xs font-semibold text-neutral-800">
+          <div className="inline-flex items-center gap-1.5 bg-neutral-100 dark:bg-white/[0.06] px-2.5 py-1 rounded-full border border-neutral-200/50 dark:border-white/10 text-xs font-semibold text-neutral-800 dark:text-white">
             <button
               onClick={() => setSelectedYear((y) => Math.max(2026, y - 1))}
               disabled={selectedYear <= 2026}
-              className={`p-0.5 rounded-full hover:bg-white transition-colors ${
+              className={`p-0.5 rounded-full hover:bg-white dark:hover:bg-white/10 dark:text-white transition-colors ${
                 selectedYear <= 2026 ? 'opacity-30 cursor-not-allowed' : 'cursor-pointer'
               }`}
               title="Año anterior"
             >
               <ChevronLeft className="w-3.5 h-3.5" />
             </button>
-            <span className="font-mono text-xs px-1">{selectedYear}</span>
+            <span className="font-mono text-xs px-1 text-neutral-900 dark:text-white">{selectedYear}</span>
             <button
               onClick={() => setSelectedYear((y) => y + 1)}
-              className="p-0.5 rounded-full hover:bg-white transition-colors cursor-pointer"
+              className="p-0.5 rounded-full hover:bg-white dark:hover:bg-white/10 dark:text-white transition-colors cursor-pointer"
               title="Siguiente año"
             >
               <ChevronRight className="w-3.5 h-3.5" />
@@ -367,7 +367,7 @@ export function DailyPublicationsChart() {
 
       {/* 2. Selector de Red Social (Instagram, Facebook, TikTok, LinkedIn, YouTube, Todos) */}
       <div className="flex items-center gap-2 overflow-x-auto pb-1 scrollbar-none text-xs">
-        <span className="text-[11px] font-semibold text-neutral-400 uppercase tracking-wider shrink-0 mr-1 font-title">
+        <span className="text-[11px] font-semibold text-neutral-400 dark:text-neutral-400 uppercase tracking-wider shrink-0 mr-1 font-title">
           Canal:
         </span>
         {CHANNELS.map((ch) => {
@@ -381,8 +381,8 @@ export function DailyPublicationsChart() {
               }}
               className={`inline-flex items-center gap-1.5 px-3 py-1 rounded-full border transition-all cursor-pointer shrink-0 ${
                 isSelected
-                  ? 'bg-neutral-900 text-white border-neutral-900 shadow-2xs font-semibold'
-                  : 'bg-neutral-50 hover:bg-neutral-100 text-neutral-600 border-neutral-200/60 font-medium'
+                  ? 'bg-neutral-900 text-white border-neutral-900 dark:bg-white dark:text-black dark:border-white shadow-2xs font-semibold'
+                  : 'bg-neutral-50 hover:bg-neutral-100 text-neutral-600 border-neutral-200/60 dark:bg-white/[0.05] dark:border-white/10 dark:text-neutral-300 dark:hover:bg-white/[0.1] dark:hover:text-white font-medium'
               }`}
             >
               {ch.id === 'todos' ? (
@@ -438,7 +438,8 @@ export function DailyPublicationsChart() {
                 y1={y}
                 x2={width - paddingX}
                 y2={y}
-                stroke="#F1F3F5"
+                stroke="currentColor"
+                className="text-neutral-200/60 dark:text-white/[0.08]"
                 strokeWidth="1"
               />
             );
@@ -494,7 +495,7 @@ export function DailyPublicationsChart() {
                     cx={pt.x}
                     cy={pt.y}
                     r={isSelected ? '3' : '2.5'}
-                    fill="#171717"
+                    className="fill-black dark:fill-white"
                   />
                 )}
 
@@ -505,8 +506,8 @@ export function DailyPublicationsChart() {
                   textAnchor="middle"
                   className={`text-[12px] transition-all font-body ${
                     isSelected || isHovered
-                      ? 'fill-black font-bold'
-                      : 'fill-neutral-400 group-hover:fill-neutral-700 font-medium'
+                      ? 'fill-black dark:fill-white font-bold'
+                      : 'fill-neutral-400 dark:fill-neutral-400 group-hover:fill-neutral-700 dark:group-hover:fill-neutral-200 font-medium'
                   }`}
                 >
                   {pt.count}
@@ -519,8 +520,8 @@ export function DailyPublicationsChart() {
                   textAnchor="middle"
                   className={`text-[11px] uppercase tracking-wider font-body transition-colors ${
                     isSelected || isHovered
-                      ? 'fill-black font-bold'
-                      : 'fill-neutral-400 group-hover:fill-neutral-600 font-medium'
+                      ? 'fill-black dark:fill-white font-bold'
+                      : 'fill-neutral-400 dark:fill-neutral-400 group-hover:fill-neutral-600 dark:group-hover:fill-neutral-200 font-medium'
                   }`}
                 >
                   {pt.data.label}
@@ -543,18 +544,18 @@ export function DailyPublicationsChart() {
                   : 'translate(14px, -50%)',
             }}
           >
-            <div className="bg-white/95 backdrop-blur-md rounded-2xl shadow-xl border border-neutral-200/80 p-3.5 min-w-[210px] max-w-[270px] text-left">
-              <div className="flex items-center justify-between gap-2 mb-1.5 pb-1.5 border-b border-neutral-100">
-                <span className="font-bold text-xs text-black font-title">
+            <div className="bg-white/95 dark:bg-[#1C1C22]/95 backdrop-blur-md rounded-2xl shadow-xl border border-neutral-200/80 dark:border-white/15 p-3.5 min-w-[210px] max-w-[270px] text-left">
+              <div className="flex items-center justify-between gap-2 mb-1.5 pb-1.5 border-b border-neutral-100 dark:border-white/10">
+                <span className="font-bold text-xs text-black dark:text-white font-title">
                   {hoveredPoint.fullLabel}
                 </span>
-                <span className="text-[10px] font-mono px-2 py-0.5 rounded-full bg-neutral-100 text-neutral-700 font-bold shrink-0">
+                <span className="text-[10px] font-mono px-2 py-0.5 rounded-full bg-neutral-100 dark:bg-white/10 text-neutral-700 dark:text-neutral-200 font-bold shrink-0">
                   {hoveredPoint.items.length} {hoveredPoint.items.length === 1 ? 'pieza' : 'piezas'}
                 </span>
               </div>
 
               {hoveredPoint.items.length === 0 ? (
-                <p className="text-[11px] text-neutral-400 py-1 font-body">
+                <p className="text-[11px] text-neutral-400 dark:text-neutral-400 py-1 font-body">
                   Sin publicaciones registradas.
                 </p>
               ) : (
@@ -564,24 +565,24 @@ export function DailyPublicationsChart() {
                       key={item.fichaId}
                       className="flex items-center justify-between gap-2 text-[11px]"
                     >
-                      <span className="text-neutral-800 truncate font-medium font-body">
+                      <span className="text-neutral-800 dark:text-neutral-200 truncate font-medium font-body">
                         {item.title}
                       </span>
-                      <span className="text-[9px] font-semibold text-neutral-500 bg-neutral-100 px-1.5 py-0.5 rounded shrink-0">
+                      <span className="text-[9px] font-semibold text-neutral-500 dark:text-neutral-300 bg-neutral-100 dark:bg-white/10 px-1.5 py-0.5 rounded shrink-0">
                         {item.format}
                       </span>
                     </div>
                   ))}
                   {hoveredPoint.items.length > 3 && (
-                    <span className="text-[10px] text-neutral-400 italic">
+                    <span className="text-[10px] text-neutral-400 dark:text-neutral-400 italic">
                       + {hoveredPoint.items.length - 3} más
                     </span>
                   )}
                 </div>
               )}
 
-              <div className="mt-2 pt-1 border-t border-neutral-100 flex items-center gap-1 text-[10px] text-neutral-400 font-medium">
-                <Sparkles className="w-2.5 h-2.5 text-neutral-500" />
+              <div className="mt-2 pt-1 border-t border-neutral-100 dark:border-white/10 flex items-center gap-1 text-[10px] text-neutral-400 dark:text-neutral-400 font-medium">
+                <Sparkles className="w-2.5 h-2.5 text-neutral-500 dark:text-neutral-400" />
                 <span>Haz clic para fijar en el panel inferior</span>
               </div>
             </div>
@@ -591,15 +592,15 @@ export function DailyPublicationsChart() {
 
       {/* 5. Ventana Desplegable Inferior al dar Clic en un Nudo */}
       {selectedPoint && (
-        <div className="pt-4 border-t border-neutral-100 animate-in fade-in duration-200">
+        <div className="pt-4 border-t border-neutral-100 dark:border-white/10 animate-in fade-in duration-200">
           {/* Header del listado desplegable */}
           <div className="flex items-center justify-between pb-2.5">
             <div className="flex items-center gap-2">
-              <span className="text-xs font-semibold uppercase tracking-wider text-neutral-400 font-title">
+              <span className="text-xs font-semibold uppercase tracking-wider text-neutral-400 dark:text-neutral-400 font-title">
                 {selectedPoint.fullLabel}
               </span>
-              <span className="text-xs text-neutral-300">·</span>
-              <span className="text-xs text-neutral-500 font-body">
+              <span className="text-xs text-neutral-300 dark:text-neutral-600">·</span>
+              <span className="text-xs text-neutral-500 dark:text-neutral-400 font-body">
                 {selectedPoint.items.length === 0
                   ? 'Sin publicaciones'
                   : `${selectedPoint.items.length} ${selectedPoint.items.length === 1 ? 'publicación' : 'publicaciones'}`}
@@ -608,7 +609,7 @@ export function DailyPublicationsChart() {
 
             <button
               onClick={() => setSelectedIndex(null)}
-              className="text-neutral-400 hover:text-black p-1 rounded-full hover:bg-neutral-100 transition-colors cursor-pointer"
+              className="text-neutral-400 hover:text-black dark:text-neutral-400 dark:hover:text-white p-1 rounded-full hover:bg-neutral-100 dark:hover:bg-white/10 transition-colors cursor-pointer"
               aria-label="Cerrar detalle"
             >
               <X className="w-3.5 h-3.5" />
@@ -617,24 +618,24 @@ export function DailyPublicationsChart() {
 
           {/* Listado limpio: SOLO el nombre y si era para reel, carrusel, video youtube, etc. */}
           {selectedPoint.items.length === 0 ? (
-            <p className="py-4 text-xs text-neutral-400 font-body">
+            <p className="py-4 text-xs text-neutral-400 dark:text-neutral-400 font-body">
               No hay piezas publicadas registradas para esta selección.
             </p>
           ) : (
-            <div className="divide-y divide-neutral-100/80">
+            <div className="divide-y divide-neutral-100/80 dark:divide-white/[0.08]">
               {selectedPoint.items.map((item) => (
                 <div
                   key={item.fichaId}
                   onClick={() => openFicha(item.fichaId)}
-                  className="py-3 flex items-center justify-between gap-4 hover:bg-neutral-50/70 px-2.5 -mx-2.5 rounded-xl transition-colors cursor-pointer group"
+                  className="py-3 flex items-center justify-between gap-4 hover:bg-neutral-50/70 dark:hover:bg-white/[0.04] px-2.5 -mx-2.5 rounded-xl transition-colors cursor-pointer group"
                 >
                   {/* Nombre de lo que se publicó */}
-                  <span className="text-xs sm:text-sm font-medium text-neutral-900 group-hover:text-black truncate font-body">
+                  <span className="text-xs sm:text-sm font-medium text-neutral-900 dark:text-neutral-100 group-hover:text-black dark:group-hover:text-white truncate font-body">
                     {item.title}
                   </span>
 
                   {/* Formato: Reel, Carrusel, Video YouTube, etc. */}
-                  <span className="shrink-0 text-[11px] font-medium text-neutral-600 bg-neutral-100/80 px-2.5 py-1 rounded-full group-hover:bg-neutral-200/70 transition-colors font-body">
+                  <span className="shrink-0 text-[11px] font-medium text-neutral-600 bg-neutral-100/80 dark:bg-white/10 dark:text-neutral-200 dark:border dark:border-white/10 px-2.5 py-1 rounded-full group-hover:bg-neutral-200/70 dark:group-hover:bg-white/15 dark:group-hover:text-white transition-colors font-body">
                     {item.format}
                   </span>
                 </div>
