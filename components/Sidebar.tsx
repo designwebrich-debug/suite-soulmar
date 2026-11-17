@@ -48,23 +48,30 @@ export function Sidebar() {
     <aside className="w-64 bg-white dark:bg-[#121217] border-r border-neutral-100 dark:border-white/10 flex flex-col justify-between shrink-0 h-screen sticky top-0 select-none z-30">
       {/* Top Brand & Action Header */}
       <div className="p-6">
-        {/* Brand / Logo */}
-        <div className="flex items-center gap-3 mb-6">
-          <div className="w-9 h-9 rounded-xl bg-black flex items-center justify-center p-1.5 shadow-xs border border-white/10">
-            <img
-              src="/assets/logo-blanco.png"
-              alt="Soulmar"
-              className="w-full h-full object-contain"
-            />
-          </div>
-          <div>
-            <h1 className="font-semibold text-base tracking-tight text-black dark:text-white leading-tight">
-              Suite Soulmar
-            </h1>
-            <span className="text-[11px] font-medium text-neutral-400 dark:text-neutral-500 tracking-wide uppercase">
-              Centro Operativo
+        {/* Brand / Logo Oficial */}
+        <div className="mb-6 select-none">
+          <div className="flex items-center justify-between">
+            <div className="flex items-center">
+              {/* Modo Claro: Logo Negro Oficial */}
+              <img
+                src="/assets/logo-negro-crop.png"
+                alt="Soulmar"
+                className="h-7 w-auto object-contain dark:hidden"
+              />
+              {/* Modo Oscuro: Logo Blanco Oficial */}
+              <img
+                src="/assets/logo-blanco-crop.png"
+                alt="Soulmar"
+                className="h-7 w-auto object-contain hidden dark:block"
+              />
+            </div>
+            <span className="text-[10px] font-semibold px-2 py-0.5 rounded-full bg-black/[0.05] dark:bg-white/[0.08] text-neutral-700 dark:text-neutral-300 border border-black/[0.06] dark:border-white/10 uppercase tracking-wider font-title">
+              Suite
             </span>
           </div>
+          <span className="text-[10px] font-medium text-neutral-400 dark:text-neutral-500 tracking-widest uppercase block mt-1.5 font-body">
+            Centro Operativo
+          </span>
         </div>
 
         {/* Primary Action Button: "Nueva idea" */}

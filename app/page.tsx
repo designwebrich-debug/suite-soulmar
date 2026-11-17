@@ -28,25 +28,37 @@ export default function SuiteSoulmarApp() {
   // If unauthenticated (e.g. user clicked logout), display the authorized login portal
   if (!currentUser) {
     return (
-      <main className="min-h-screen bg-[#F9F9FB] flex flex-col items-center justify-center p-4">
-        <div className="bg-white rounded-3xl max-w-md w-full p-8 shadow-xl text-center space-y-6 border border-black/5 animate-in fade-in zoom-in-95 duration-200">
-          <div className="w-16 h-16 rounded-2xl bg-black mx-auto flex items-center justify-center p-3 shadow-md">
+      <main className="min-h-screen bg-[#F9F9FB] dark:bg-[#0c0c0e] flex flex-col items-center justify-center p-4">
+        <div className="bg-white dark:bg-[#16161B] rounded-3xl max-w-md w-full p-8 shadow-xl text-center space-y-6 border border-black/5 dark:border-white/10 animate-in fade-in zoom-in-95 duration-200">
+          {/* Logo Oficial de Soulmar (Claro / Oscuro) */}
+          <div className="flex flex-col items-center justify-center pt-2 select-none">
             <img
-              src="/assets/logo-blanco.png"
+              src="/assets/logo-negro-crop.png"
               alt="Soulmar"
-              className="w-full h-full object-contain"
+              className="h-9 sm:h-10 w-auto object-contain dark:hidden mx-auto"
             />
+            <img
+              src="/assets/logo-blanco-crop.png"
+              alt="Soulmar"
+              className="h-9 sm:h-10 w-auto object-contain hidden dark:block mx-auto"
+            />
+            <div className="inline-flex items-center gap-1.5 mt-3 px-3 py-1 rounded-full bg-black/[0.04] dark:bg-white/[0.08] border border-black/[0.06] dark:border-white/10">
+              <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse" />
+              <span className="text-[10px] font-semibold uppercase tracking-wider text-neutral-600 dark:text-neutral-300 font-title">
+                Suite Operativa Privada
+              </span>
+            </div>
           </div>
 
           <div>
-            <span className="text-[11px] font-bold uppercase tracking-widest text-neutral-400">
-              Acceso Privado Exclusivo
+            <span className="text-[11px] font-bold uppercase tracking-widest text-neutral-400 dark:text-neutral-500">
+              Acceso Exclusivo
             </span>
-            <h1 className="text-2xl font-bold tracking-tight text-black mt-1">
-              Suite Soulmar
+            <h1 className="text-xl font-bold tracking-tight text-black dark:text-white mt-1">
+              Centro de Producción y Estrategia
             </h1>
-            <p className="text-xs text-neutral-500 mt-1 max-w-xs mx-auto">
-              Centro operativo confidencial. Selecciona una de las dos cuentas autorizadas para ingresar:
+            <p className="text-xs text-neutral-500 dark:text-neutral-400 mt-1 max-w-xs mx-auto">
+              Selecciona una de las dos cuentas autorizadas para ingresar al centro operativo:
             </p>
           </div>
 
@@ -55,30 +67,30 @@ export default function SuiteSoulmarApp() {
               <button
                 key={p.id}
                 onClick={() => loginAs(p.id)}
-                className="w-full p-4 rounded-2xl border border-neutral-200 bg-neutral-50 hover:bg-white hover:border-black transition-all cursor-pointer flex items-center justify-between group shadow-2xs active:scale-98"
+                className="w-full p-4 rounded-2xl border border-neutral-200 dark:border-white/10 bg-neutral-50 dark:bg-white/[0.04] hover:bg-white dark:hover:bg-white/[0.08] hover:border-black dark:hover:border-white/20 transition-all cursor-pointer flex items-center justify-between group shadow-2xs active:scale-98"
               >
                 <div className="flex items-center gap-3 text-left">
                   <img
                     src={p.avatarUrl}
                     alt={p.name}
-                    className="w-10 h-10 rounded-full object-cover border border-black/10"
+                    className="w-10 h-10 rounded-full object-cover border border-black/10 dark:border-white/10"
                   />
                   <div>
-                    <div className="text-sm font-bold text-black group-hover:underline">
+                    <div className="text-sm font-bold text-black dark:text-white group-hover:underline">
                       {p.name}
                     </div>
-                    <div className="text-xs text-neutral-500">{p.roleTitle}</div>
+                    <div className="text-xs text-neutral-500 dark:text-neutral-400">{p.roleTitle}</div>
                   </div>
                 </div>
 
-                <div className="w-8 h-8 rounded-full bg-white border border-neutral-200 group-hover:border-black flex items-center justify-center text-neutral-400 group-hover:text-black transition-colors">
+                <div className="w-8 h-8 rounded-full bg-white dark:bg-white/10 border border-neutral-200 dark:border-white/10 group-hover:border-black dark:group-hover:border-white/30 flex items-center justify-center text-neutral-400 dark:text-neutral-300 group-hover:text-black dark:group-hover:text-white transition-colors">
                   <UserCheck className="w-4 h-4" />
                 </div>
               </button>
             ))}
           </div>
 
-          <div className="pt-4 border-t border-neutral-100 flex items-center justify-center gap-1.5 text-[11px] text-neutral-400">
+          <div className="pt-4 border-t border-neutral-100 dark:border-white/10 flex items-center justify-center gap-1.5 text-[11px] text-neutral-400 dark:text-neutral-500">
             <Lock className="w-3.5 h-3.5" />
             <span>Sin registro público · Sesión protegida Soulmar</span>
           </div>

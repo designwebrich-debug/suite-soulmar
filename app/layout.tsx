@@ -54,7 +54,17 @@ export const metadata: Metadata = {
   title: "Suite Soulmar · Centro Operativo Editorial",
   description: "Centro operativo confidencial de Soulmar para capturar ideas, producir y revisar contenido, programar piezas, organizar activos y documentar los resultados semanales.",
   icons: {
-    icon: "/assets/logo-negro.png",
+    icon: [
+      {
+        url: "/assets/logo-negro.png",
+        media: "(prefers-color-scheme: light)",
+      },
+      {
+        url: "/assets/logo-blanco.png",
+        media: "(prefers-color-scheme: dark)",
+      },
+    ],
+    apple: "/assets/logo-negro.png",
   },
 };
 

@@ -30,11 +30,22 @@ export function MobileNav() {
     <>
       {/* Mobile Top Bar */}
       <header className="md:hidden sticky top-0 z-40 bg-white/95 dark:bg-[#121217]/95 backdrop-blur-md border-b border-neutral-100 dark:border-white/10 px-4 py-3 flex items-center justify-between">
-        <div className="flex items-center gap-2.5">
-          <div className="w-8 h-8 rounded-lg bg-black flex items-center justify-center p-1 border border-white/10">
-            <img src="/assets/logo-blanco.png" alt="Soulmar" className="w-full h-full object-contain" />
-          </div>
-          <span className="font-semibold text-sm tracking-tight text-black dark:text-white">Suite Soulmar</span>
+        <div className="flex items-center gap-2 select-none">
+          {/* Logo Modo Claro */}
+          <img
+            src="/assets/logo-negro-crop.png"
+            alt="Soulmar"
+            className="h-6 w-auto object-contain dark:hidden"
+          />
+          {/* Logo Modo Oscuro */}
+          <img
+            src="/assets/logo-blanco-crop.png"
+            alt="Soulmar"
+            className="h-6 w-auto object-contain hidden dark:block"
+          />
+          <span className="text-[10px] font-bold px-1.5 py-0.5 rounded-full bg-black/[0.05] dark:bg-white/[0.08] text-neutral-700 dark:text-neutral-300 border border-black/[0.06] dark:border-white/10 uppercase tracking-wider font-title">
+            Suite
+          </span>
         </div>
 
         <div className="flex items-center gap-2">
