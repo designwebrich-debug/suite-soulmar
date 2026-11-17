@@ -306,7 +306,10 @@ export function SmartSearchBar() {
               placeholder={isListening ? 'Escuchando tu voz...' : 'Buscar por título, tema, hook, formato o responsable...'}
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
-              onFocus={() => setIsFocused(true)}
+              onFocus={() => {
+                setIsFocused(true);
+                setOpenDropdown(null);
+              }}
               className="w-full pl-10 pr-24 py-2 sm:py-2.5 rounded-full bg-black/[0.03] dark:bg-white/[0.05] border border-transparent focus:border-black/10 dark:focus:border-white/20 text-xs sm:text-sm text-black dark:text-white placeholder:text-neutral-400 dark:placeholder:text-neutral-500 focus:outline-none transition-all font-body"
             />
 
@@ -360,7 +363,10 @@ export function SmartSearchBar() {
             <div className="relative">
               <button
                 type="button"
-                onClick={() => setOpenDropdown(openDropdown === 'assignee' ? null : 'assignee')}
+                onClick={() => {
+                  setIsFocused(false);
+                  setOpenDropdown(openDropdown === 'assignee' ? null : 'assignee');
+                }}
                 className={`h-9 px-3.5 rounded-full text-xs font-semibold flex items-center gap-2 border transition-all cursor-pointer ${
                   filterAssignee !== 'all'
                     ? 'bg-black text-white dark:bg-white dark:text-black border-transparent shadow-xs'
@@ -443,7 +449,10 @@ export function SmartSearchBar() {
             <div className="relative">
               <button
                 type="button"
-                onClick={() => setOpenDropdown(openDropdown === 'channel' ? null : 'channel')}
+                onClick={() => {
+                  setIsFocused(false);
+                  setOpenDropdown(openDropdown === 'channel' ? null : 'channel');
+                }}
                 className={`h-9 px-3.5 rounded-full text-xs font-semibold flex items-center gap-2 border transition-all cursor-pointer ${
                   filterChannel !== 'all'
                     ? 'bg-black text-white dark:bg-white dark:text-black border-transparent shadow-xs'
@@ -534,7 +543,7 @@ export function SmartSearchBar() {
       </div>
 
       {/* 3. Apple Spotlight Live Search & Voice Dropdown Panel */}
-      {isFocused && (
+      {isFocused && openDropdown === null && (
         <div className="absolute top-full left-0 right-0 mt-2 rounded-2xl bg-white/95 dark:bg-[#16161B]/95 backdrop-blur-2xl border border-black/10 dark:border-white/15 shadow-[0_16px_40px_rgba(0,0,0,0.25)] p-4 z-50 animate-in fade-in slide-in-from-top-2 duration-150">
           {/* Active Voice Listening Banner */}
           {isListening && (
