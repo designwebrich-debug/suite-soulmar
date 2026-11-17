@@ -104,34 +104,43 @@ export function Sidebar() {
           })}
         </nav>
 
-        {/* Botón de píldora para Modo Claro y Modo Oscuro */}
-        <div className="mt-6 pt-5 border-t border-neutral-100 dark:border-white/10">
-          <div className="p-1 bg-[#F0F0F3] dark:bg-[#1E1E26] rounded-full flex items-center relative border border-black/[0.04] dark:border-white/5 transition-colors shadow-2xs">
+        {/* Selector Píldora: Modo Claro y Modo Oscuro (Apple Design) */}
+        <div className="mt-5 pt-4 border-t border-black/[0.04] dark:border-white/[0.06]">
+          <div className="relative flex items-center p-0.5 rounded-full bg-black/[0.04] dark:bg-white/[0.08] border border-black/[0.02] dark:border-white/[0.04] transition-colors">
+            {/* Sliding Apple Thumb Indicator */}
+            <div
+              className={`absolute top-0.5 bottom-0.5 left-0.5 w-[calc(50%-2px)] rounded-full transition-transform duration-200 ease-out pointer-events-none ${
+                theme === 'dark'
+                  ? 'translate-x-full bg-white/[0.16] shadow-[0_1px_3px_rgba(0,0,0,0.3)]'
+                  : 'translate-x-0 bg-white shadow-[0_1px_3px_rgba(0,0,0,0.08),0_1px_1px_rgba(0,0,0,0.04)]'
+              }`}
+            />
+
             <button
               type="button"
               onClick={() => setTheme('light')}
-              className={`flex-1 flex items-center justify-center gap-2 py-1.5 px-3 rounded-full text-xs font-medium transition-all duration-200 cursor-pointer ${
+              className={`relative z-10 flex-1 flex items-center justify-center gap-1.5 h-7 rounded-full text-[11px] transition-colors duration-150 cursor-pointer select-none ${
                 theme === 'light'
-                  ? 'bg-white text-black shadow-xs font-semibold'
-                  : 'text-neutral-500 hover:text-black dark:text-neutral-400 dark:hover:text-white'
+                  ? 'text-neutral-900 font-semibold'
+                  : 'text-neutral-500 hover:text-neutral-800 dark:text-neutral-400 dark:hover:text-neutral-200 font-medium'
               }`}
-              title="Activar Modo Claro"
+              title="Modo claro"
             >
-              <Sun className={`w-3.5 h-3.5 ${theme === 'light' ? 'text-amber-500 fill-amber-500' : ''}`} />
+              <Sun className="w-3.5 h-3.5 stroke-[1.75]" />
               <span>Claro</span>
             </button>
 
             <button
               type="button"
               onClick={() => setTheme('dark')}
-              className={`flex-1 flex items-center justify-center gap-2 py-1.5 px-3 rounded-full text-xs font-medium transition-all duration-200 cursor-pointer ${
+              className={`relative z-10 flex-1 flex items-center justify-center gap-1.5 h-7 rounded-full text-[11px] transition-colors duration-150 cursor-pointer select-none ${
                 theme === 'dark'
-                  ? 'bg-[#121216] text-white shadow-xs font-semibold border border-white/10'
-                  : 'text-neutral-500 hover:text-black dark:text-neutral-400 dark:hover:text-white'
+                  ? 'text-white font-semibold'
+                  : 'text-neutral-500 hover:text-neutral-800 dark:text-neutral-400 dark:hover:text-neutral-200 font-medium'
               }`}
-              title="Activar Modo Oscuro"
+              title="Modo oscuro"
             >
-              <Moon className={`w-3.5 h-3.5 ${theme === 'dark' ? 'text-indigo-300 fill-indigo-300' : ''}`} />
+              <Moon className="w-3.5 h-3.5 stroke-[1.75]" />
               <span>Oscuro</span>
             </button>
           </div>
