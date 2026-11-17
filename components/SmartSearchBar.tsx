@@ -6,7 +6,6 @@ import { INITIAL_CHANNELS, STAGES } from '@/lib/constants';
 import {
   Plus,
   X,
-  ChevronDown,
   Check,
   User,
   Share2,
@@ -44,7 +43,6 @@ export function SmartSearchBar() {
   const [isListening, setIsListening] = useState(false);
   const [voiceTranscript, setVoiceTranscript] = useState('');
   const [voiceSupported, setVoiceSupported] = useState(true);
-  const [openDropdown, setOpenDropdown] = useState<'assignee' | 'channel' | null>(null);
   const [isFilterModalOpen, setIsFilterModalOpen] = useState(false);
 
   const searchInputRef = useRef<HTMLInputElement>(null);
@@ -69,7 +67,6 @@ export function SmartSearchBar() {
         e.preventDefault();
         searchInputRef.current?.focus();
         setIsFocused(true);
-        setOpenDropdown(null);
         setIsFilterModalOpen(false);
       } else if (
         e.key === '/' &&
@@ -79,11 +76,9 @@ export function SmartSearchBar() {
         e.preventDefault();
         searchInputRef.current?.focus();
         setIsFocused(true);
-        setOpenDropdown(null);
         setIsFilterModalOpen(false);
       } else if (e.key === 'Escape') {
         setIsFocused(false);
-        setOpenDropdown(null);
         setIsFilterModalOpen(false);
         if (isListening && recognitionRef.current) {
           recognitionRef.current.stop();
@@ -101,7 +96,6 @@ export function SmartSearchBar() {
     const handleClickOutside = (e: MouseEvent) => {
       if (containerRef.current && !containerRef.current.contains(e.target as Node)) {
         setIsFocused(false);
-        setOpenDropdown(null);
         setIsFilterModalOpen(false);
       }
     };
@@ -216,7 +210,6 @@ export function SmartSearchBar() {
         setIsListening(true);
         setVoiceTranscript('');
         setIsFocused(true);
-        setOpenDropdown(null);
         setIsFilterModalOpen(false);
       };
 
@@ -283,10 +276,6 @@ export function SmartSearchBar() {
   }, [tasks, searchQuery]);
 
   // Active filter count and labels
-  const selectedAssignee = profiles.find((p) => p.id === filterAssignee);
-  const selectedChannel = INITIAL_CHANNELS.find((ch) => ch.id === filterChannel);
-  const selectedStage = STAGES[filterStage as keyof typeof STAGES];
-
   const activeFiltersCount =
     (filterStage !== 'all' ? 1 : 0) +
     (filterChannel !== 'all' ? 1 : 0) +
@@ -297,298 +286,116 @@ export function SmartSearchBar() {
 
   return (
     <div ref={containerRef} className="relative z-30 select-none">
-      {/* Main Container: Search Bar (Photo Design) + Filters Beside It */}
-      <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2.5 sm:gap-3">
-        {/* 1. Liquid Glass AI Search Capsule with Fused Electric Blue and Lime Light Rim */}
-        <div
-          className={`relative flex-1 h-12 rounded-full px-2 sm:px-2.5 flex items-center justify-between gap-2.5 transition-all duration-300 bg-white/50 dark:bg-white/[0.07] backdrop-blur-3xl border border-white/40 dark:border-white/15 ${
-            isFocused || isListening
-              ? 'ring-1 ring-[#0066FF]/40 dark:ring-[#C1FF38]/50 shadow-[0_12px_40px_rgba(0,102,255,0.18),0_0_24px_rgba(193,255,56,0.2),inset_0_1px_2px_rgba(255,255,255,0.9)]'
-              : 'shadow-[0_8px_32px_rgba(0,0,0,0.06),0_0_15px_rgba(0,102,255,0.1),0_0_20px_rgba(193,255,56,0.08),inset_0_1px_1.5px_rgba(255,255,255,0.7)] dark:shadow-[0_8px_32px_rgba(0,0,0,0.35),0_0_20px_rgba(0,102,255,0.15),0_0_20px_rgba(193,255,56,0.12),inset_0_1px_1.5px_rgba(255,255,255,0.2)]'
+      {/* 1. Pure Liquid Glass AI Search Capsule (Ultra-clean, No Top Bleed Light, No Side Buttons) */}
+      <div
+        className={`relative w-full h-12 rounded-full px-2 sm:px-3 flex items-center justify-between gap-2.5 transition-all duration-200 bg-white/60 dark:bg-white/[0.06] backdrop-blur-3xl border border-black/[0.06] dark:border-white/12 shadow-[0_4px_24px_rgba(0,0,0,0.04)] dark:shadow-[0_4px_24px_rgba(0,0,0,0.3)] ${
+          isFocused || isListening
+            ? 'ring-2 ring-black/10 dark:ring-white/20 shadow-[0_8px_32px_rgba(0,0,0,0.08)] dark:shadow-[0_8px_32px_rgba(0,0,0,0.4)]'
+            : 'hover:border-black/10 dark:hover:border-white/20'
+        }`}
+      >
+        {/* Left Element: Plus Circle Icon Badge -> Opens All Search Filters Popover */}
+        <button
+          type="button"
+          onClick={() => {
+            setIsFilterModalOpen(!isFilterModalOpen);
+            setIsFocused(false);
+          }}
+          className={`relative w-8 h-8 rounded-full flex items-center justify-center shrink-0 shadow-xs hover:scale-105 active:scale-95 transition-all cursor-pointer border ${
+            isFilterModalOpen
+              ? 'bg-black text-white dark:bg-white dark:text-black border-transparent shadow-md'
+              : 'bg-white/70 dark:bg-white/15 text-neutral-700 dark:text-neutral-100 border-black/[0.04] dark:border-white/10 hover:bg-white/90 dark:hover:bg-white/20'
           }`}
+          title="Filtros de búsqueda avanzados"
         >
-          {/* Fused Electric Blue & Lime Top Specular Light Rim (User Request 4) */}
-          <div className="absolute inset-x-6 top-0 h-[1.5px] bg-gradient-to-r from-transparent via-[#0066FF] via-[#00D4FF] via-[#C1FF38] to-transparent pointer-events-none rounded-full opacity-90 shadow-[0_0_12px_rgba(0,102,255,0.7),0_0_16px_rgba(193,255,56,0.7)]" />
-          <div className="absolute inset-x-12 top-0 h-[3px] bg-gradient-to-r from-transparent via-[#0066FF]/40 via-[#00E5FF]/50 to-[#C1FF38]/40 blur-xs pointer-events-none rounded-full" />
-
-          {/* Left Element: Plus Circle Icon Badge -> Opens All Search Filters Popover (User Request 2) */}
-          <button
-            type="button"
-            onClick={() => {
-              setIsFilterModalOpen(!isFilterModalOpen);
-              setIsFocused(false);
-              setOpenDropdown(null);
-            }}
-            className={`relative w-8 h-8 rounded-full flex items-center justify-center shrink-0 shadow-xs hover:scale-105 active:scale-95 transition-all cursor-pointer border ${
-              isFilterModalOpen
-                ? 'bg-black text-white dark:bg-white dark:text-black border-transparent shadow-md'
-                : 'bg-white/70 dark:bg-white/15 text-neutral-700 dark:text-neutral-100 border-black/[0.04] dark:border-white/10 hover:bg-white/90 dark:hover:bg-white/20'
+          <Plus
+            className={`w-4 h-4 stroke-[2.5] transition-transform duration-200 ${
+              isFilterModalOpen ? 'rotate-45' : ''
             }`}
-            title="Abrir filtros de búsqueda avanzados"
-          >
-            <Plus
-              className={`w-4 h-4 stroke-[2.5] transition-transform duration-200 ${
-                isFilterModalOpen ? 'rotate-45' : ''
-              }`}
-            />
-            {/* Active filters dot indicator on + icon */}
-            {(filterStage !== 'all' || filterChannel !== 'all' || filterAssignee !== 'all') && (
-              <span className="absolute -top-0.5 -right-0.5 w-2.5 h-2.5 rounded-full bg-gradient-to-r from-[#0066FF] to-[#C1FF38] shadow-[0_0_8px_rgba(193,255,56,0.9)] ring-1 ring-white dark:ring-black" />
-            )}
-          </button>
-
-          {/* Center: Search Input with Project-specific Placeholder (User Request 3) */}
-          <input
-            ref={searchInputRef}
-            type="text"
-            placeholder={
-              isListening
-                ? 'Escuchando tu voz...'
-                : 'Buscar piezas, guiones, temas o ganchos...'
-            }
-            value={searchQuery}
-            onChange={(e) => setSearchQuery(e.target.value)}
-            onFocus={() => {
-              setIsFocused(true);
-              setOpenDropdown(null);
-              setIsFilterModalOpen(false);
-            }}
-            style={{ outline: 'none', border: 'none', boxShadow: 'none' }}
-            className="search-seamless-input flex-1 bg-transparent border-0 outline-none focus:outline-none focus:ring-0 focus-visible:outline-none focus-visible:ring-0 ring-0 text-xs sm:text-sm text-black dark:text-white placeholder:text-neutral-500 dark:placeholder:text-neutral-400 font-body px-1 shadow-none"
           />
+          {/* Active filters dot indicator on + icon */}
+          {(filterStage !== 'all' || filterChannel !== 'all' || filterAssignee !== 'all') && (
+            <span className="absolute -top-0.5 -right-0.5 w-2 h-2 rounded-full bg-black dark:bg-white ring-1 ring-white dark:ring-black" />
+          )}
+        </button>
 
-          {/* Right Controls: Clear button (if text) + Microphone Capsule Button (User Request 1) */}
-          <div className="flex items-center gap-1.5 shrink-0">
-            {searchQuery && (
-              <button
-                type="button"
-                onClick={() => setSearchQuery('')}
-                className="w-6 h-6 rounded-full flex items-center justify-center text-neutral-400 hover:text-black dark:hover:text-white transition-colors cursor-pointer mr-0.5"
-                title="Borrar texto"
-              >
-                <X className="w-3.5 h-3.5" />
-              </button>
-            )}
+        {/* Center: Search Input */}
+        <input
+          ref={searchInputRef}
+          type="text"
+          placeholder={
+            isListening
+              ? 'Escuchando tu voz...'
+              : 'Buscar piezas, guiones, temas o ganchos...'
+          }
+          value={searchQuery}
+          onChange={(e) => setSearchQuery(e.target.value)}
+          onFocus={() => {
+            setIsFocused(true);
+            setIsFilterModalOpen(false);
+          }}
+          style={{ outline: 'none', border: 'none', boxShadow: 'none' }}
+          className="search-seamless-input flex-1 bg-transparent border-0 outline-none focus:outline-none focus:ring-0 focus-visible:outline-none focus-visible:ring-0 ring-0 text-xs sm:text-sm text-black dark:text-white placeholder:text-neutral-500 dark:placeholder:text-neutral-400 font-body px-1 shadow-none"
+        />
 
-            {/* Dark Microphone Capsule Button (User Request 1) */}
-            <button
-              type="button"
-              onClick={toggleVoiceSearch}
-              className={`h-8.5 px-3.5 sm:px-4 rounded-full flex items-center justify-center gap-1.5 transition-all cursor-pointer shadow-md active:scale-95 ${
-                isListening
-                  ? 'bg-gradient-to-r from-[#0066FF] to-[#C1FF38] text-black shadow-[0_0_20px_rgba(193,255,56,0.7)] animate-pulse'
-                  : 'bg-black/90 dark:bg-black text-white hover:bg-black hover:shadow-lg border border-white/10'
-              }`}
-              title={isListening ? 'Detener voz' : 'Búsqueda por voz inteligente (Micrófono)'}
-            >
-              <Mic
-                className={`w-4 h-4 stroke-[2.2] transition-transform ${
-                  isListening ? 'animate-bounce text-black' : 'text-white'
-                }`}
-                style={{ color: isListening ? '#000000' : '#ffffff' }}
-              />
-              {isListening && (
-                <span className="text-[11px] font-bold tracking-tight text-black uppercase font-title">
-                  Escuchando
-                </span>
-              )}
-            </button>
-          </div>
-        </div>
-
-        {/* 2. Quick Filters Beside Search Bar ("y al lado los filtros") */}
-        <div className="flex items-center gap-2 shrink-0">
-          {/* Responsables Filter Capsule */}
-          <div className="relative">
-            <button
-              type="button"
-              onClick={() => {
-                setIsFocused(false);
-                setIsFilterModalOpen(false);
-                setOpenDropdown(openDropdown === 'assignee' ? null : 'assignee');
-              }}
-              className={`h-12 px-4 rounded-full text-xs font-semibold flex items-center gap-2 transition-all cursor-pointer border backdrop-blur-3xl shadow-xs ${
-                filterAssignee !== 'all'
-                  ? 'bg-black text-white dark:bg-white dark:text-black border-transparent shadow-md'
-                  : 'bg-white/50 dark:bg-white/[0.07] border-white/40 dark:border-white/15 text-neutral-800 dark:text-neutral-200 hover:bg-white/70 dark:hover:bg-white/12 shadow-[0_4px_20px_rgba(0,0,0,0.04),inset_0_1px_1px_rgba(255,255,255,0.4)]'
-              }`}
-            >
-              {selectedAssignee ? (
-                <>
-                  <img
-                    src={selectedAssignee.avatarUrl}
-                    alt={selectedAssignee.name}
-                    className="w-4 h-4 rounded-full object-cover border border-white/20"
-                  />
-                  <span className="truncate max-w-[110px]">{selectedAssignee.name.split(' ')[0]}</span>
-                </>
-              ) : (
-                <>
-                  <User className="w-3.5 h-3.5 opacity-60" />
-                  <span>Responsables</span>
-                </>
-              )}
-              <ChevronDown className="w-3 h-3 opacity-60" />
-            </button>
-
-            {/* Dropdown Responsables */}
-            {openDropdown === 'assignee' && (
-              <div className="absolute top-full mt-2 left-0 sm:right-0 sm:left-auto w-56 rounded-2xl bg-white/95 dark:bg-[#1A1A22]/95 backdrop-blur-2xl border border-black/10 dark:border-white/15 shadow-xl p-1.5 z-50 animate-in fade-in zoom-in-95 duration-150">
-                <div className="px-3 py-1.5 text-[10px] font-semibold text-neutral-400 dark:text-neutral-500 uppercase tracking-wider">
-                  Filtrar por Responsable
-                </div>
-                <button
-                  type="button"
-                  onClick={() => {
-                    setFilterAssignee('all');
-                    setOpenDropdown(null);
-                  }}
-                  className={`w-full px-3 py-2 rounded-xl text-xs font-medium flex items-center justify-between transition-colors cursor-pointer ${
-                    filterAssignee === 'all'
-                      ? 'bg-black/[0.05] dark:bg-white/10 text-black dark:text-white font-semibold'
-                      : 'text-neutral-600 dark:text-neutral-300 hover:bg-black/[0.03] dark:hover:bg-white/[0.05]'
-                  }`}
-                >
-                  <span>Todos los responsables</span>
-                  {filterAssignee === 'all' && <Check className="w-3.5 h-3.5" />}
-                </button>
-
-                {profiles.map((p) => (
-                  <button
-                    key={p.id}
-                    type="button"
-                    onClick={() => {
-                      setFilterAssignee(p.id);
-                      setOpenDropdown(null);
-                    }}
-                    className={`w-full px-3 py-2 rounded-xl text-xs font-medium flex items-center justify-between transition-colors cursor-pointer ${
-                      filterAssignee === p.id
-                        ? 'bg-black/[0.05] dark:bg-white/10 text-black dark:text-white font-semibold'
-                        : 'text-neutral-600 dark:text-neutral-300 hover:bg-black/[0.03] dark:hover:bg-white/[0.05]'
-                    }`}
-                  >
-                    <div className="flex items-center gap-2">
-                      <img
-                        src={p.avatarUrl}
-                        alt={p.name}
-                        className="w-5 h-5 rounded-full object-cover border border-black/10 dark:border-white/10"
-                      />
-                      <div className="text-left">
-                        <div className="text-xs font-medium text-black dark:text-white">{p.name}</div>
-                        <div className="text-[10px] text-neutral-400">{p.roleTitle}</div>
-                      </div>
-                    </div>
-                    {filterAssignee === p.id && <Check className="w-3.5 h-3.5" />}
-                  </button>
-                ))}
-              </div>
-            )}
-          </div>
-
-          {/* Canales Filter Capsule */}
-          <div className="relative">
-            <button
-              type="button"
-              onClick={() => {
-                setIsFocused(false);
-                setIsFilterModalOpen(false);
-                setOpenDropdown(openDropdown === 'channel' ? null : 'channel');
-              }}
-              className={`h-12 px-4 rounded-full text-xs font-semibold flex items-center gap-2 transition-all cursor-pointer border backdrop-blur-3xl shadow-xs ${
-                filterChannel !== 'all'
-                  ? 'bg-black text-white dark:bg-white dark:text-black border-transparent shadow-md'
-                  : 'bg-white/50 dark:bg-white/[0.07] border-white/40 dark:border-white/15 text-neutral-800 dark:text-neutral-200 hover:bg-white/70 dark:hover:bg-white/12 shadow-[0_4px_20px_rgba(0,0,0,0.04),inset_0_1px_1px_rgba(255,255,255,0.4)]'
-              }`}
-            >
-              {selectedChannel ? (
-                <>
-                  <span
-                    className="w-2 h-2 rounded-full"
-                    style={{ backgroundColor: selectedChannel.id === 'tiktok' ? '#155DFC' : selectedChannel.color }}
-                  />
-                  <span>{selectedChannel.name}</span>
-                </>
-              ) : (
-                <>
-                  <Share2 className="w-3.5 h-3.5 opacity-60" />
-                  <span>Canales</span>
-                </>
-              )}
-              <ChevronDown className="w-3 h-3 opacity-60" />
-            </button>
-
-            {/* Dropdown Canales */}
-            {openDropdown === 'channel' && (
-              <div className="absolute top-full mt-2 right-0 w-48 rounded-2xl bg-white/95 dark:bg-[#1A1A22]/95 backdrop-blur-2xl border border-black/10 dark:border-white/15 shadow-xl p-1.5 z-50 animate-in fade-in zoom-in-95 duration-150">
-                <div className="px-3 py-1.5 text-[10px] font-semibold text-neutral-400 dark:text-neutral-500 uppercase tracking-wider">
-                  Filtrar por Red Social
-                </div>
-                <button
-                  type="button"
-                  onClick={() => {
-                    setFilterChannel('all');
-                    setOpenDropdown(null);
-                  }}
-                  className={`w-full px-3 py-2 rounded-xl text-xs font-medium flex items-center justify-between transition-colors cursor-pointer ${
-                    filterChannel === 'all'
-                      ? 'bg-black/[0.05] dark:bg-white/10 text-black dark:text-white font-semibold'
-                      : 'text-neutral-600 dark:text-neutral-300 hover:bg-black/[0.03] dark:hover:bg-white/[0.05]'
-                  }`}
-                >
-                  <span>Todos los canales</span>
-                  {filterChannel === 'all' && <Check className="w-3.5 h-3.5" />}
-                </button>
-
-                {INITIAL_CHANNELS.map((ch) => (
-                  <button
-                    key={ch.id}
-                    type="button"
-                    onClick={() => {
-                      setFilterChannel(ch.id);
-                      setOpenDropdown(null);
-                    }}
-                    className={`w-full px-3 py-2 rounded-xl text-xs font-medium flex items-center justify-between transition-colors cursor-pointer ${
-                      filterChannel === ch.id
-                        ? 'bg-black/[0.05] dark:bg-white/10 text-black dark:text-white font-semibold'
-                        : 'text-neutral-600 dark:text-neutral-300 hover:bg-black/[0.03] dark:hover:bg-white/[0.05]'
-                    }`}
-                  >
-                    <div className="flex items-center gap-2">
-                      <span
-                        className="w-2.5 h-2.5 rounded-full shrink-0"
-                        style={{ backgroundColor: ch.id === 'tiktok' ? '#155DFC' : ch.color }}
-                      />
-                      <span className="text-black dark:text-white">{ch.name}</span>
-                    </div>
-                    {filterChannel === ch.id && <Check className="w-3.5 h-3.5" />}
-                  </button>
-                ))}
-              </div>
-            )}
-          </div>
-
-          {/* Reset button if filters are active */}
+        {/* Right Controls: Filter active badge (if active) + Clear button (if text) + Microphone Capsule Button */}
+        <div className="flex items-center gap-1.5 shrink-0">
           {hasActiveFilters && (
             <button
               type="button"
               onClick={clearFilters}
-              className="h-12 px-3.5 rounded-full bg-neutral-200/80 dark:bg-white/10 hover:bg-neutral-300 dark:hover:bg-white/20 text-neutral-700 dark:text-neutral-200 text-xs font-medium flex items-center gap-1 cursor-pointer transition-colors"
+              className="px-2.5 py-1 rounded-full text-[11px] font-medium bg-neutral-200/70 dark:bg-white/10 hover:bg-neutral-300 dark:hover:bg-white/20 text-neutral-600 dark:text-neutral-300 transition-colors cursor-pointer flex items-center gap-1"
               title="Restablecer filtros"
             >
-              <X className="w-3.5 h-3.5" />
-              <span className="hidden sm:inline">Limpiar</span>
+              <span>{activeFiltersCount} activo{activeFiltersCount > 1 ? 's' : ''}</span>
+              <X className="w-3 h-3" />
             </button>
           )}
+
+          {searchQuery && !hasActiveFilters && (
+            <button
+              type="button"
+              onClick={() => setSearchQuery('')}
+              className="w-6 h-6 rounded-full flex items-center justify-center text-neutral-400 hover:text-black dark:hover:text-white transition-colors cursor-pointer mr-0.5"
+              title="Borrar texto"
+            >
+              <X className="w-3.5 h-3.5" />
+            </button>
+          )}
+
+          {/* Dark Microphone Capsule Button */}
+          <button
+            type="button"
+            onClick={toggleVoiceSearch}
+            className={`h-8.5 px-3.5 sm:px-4 rounded-full flex items-center justify-center gap-1.5 transition-all cursor-pointer shadow-md active:scale-95 ${
+              isListening
+                ? 'bg-black text-white dark:bg-white dark:text-black shadow-lg animate-pulse'
+                : 'bg-black/90 dark:bg-black text-white hover:bg-black hover:shadow-lg border border-white/10'
+            }`}
+            title={isListening ? 'Detener voz' : 'Búsqueda por voz inteligente (Micrófono)'}
+          >
+            <Mic
+              className={`w-4 h-4 stroke-[2.2] transition-transform ${
+                isListening ? 'animate-bounce text-white dark:text-black' : 'text-white'
+              }`}
+              style={{ color: '#ffffff' }}
+            />
+            {isListening && (
+              <span className="text-[11px] font-bold tracking-tight uppercase font-title text-white dark:text-black">
+                Escuchando
+              </span>
+            )}
+          </button>
         </div>
       </div>
 
-      {/* 2. VENTANA EMERGENTE DE FILTROS ORGANIZADOS (User Request 2) */}
+      {/* 2. VENTANA EMERGENTE DE FILTROS ORGANIZADOS (Al pulsar +) */}
       {isFilterModalOpen && (
-        <div className="absolute top-full left-0 right-0 mt-3 rounded-3xl bg-white/95 dark:bg-[#141419]/95 backdrop-blur-3xl border border-black/10 dark:border-white/15 shadow-[0_24px_60px_rgba(0,0,0,0.3),0_0_20px_rgba(0,102,255,0.15)] p-5 z-50 animate-in fade-in zoom-in-95 duration-200">
+        <div className="absolute top-full left-0 right-0 mt-3 rounded-3xl bg-white/95 dark:bg-[#141419]/95 backdrop-blur-3xl border border-black/10 dark:border-white/15 shadow-[0_24px_60px_rgba(0,0,0,0.3)] p-5 z-50 animate-in fade-in zoom-in-95 duration-200">
           {/* Header */}
           <div className="flex items-center justify-between pb-4 border-b border-black/5 dark:border-white/10">
             <div className="flex items-center gap-2.5">
-              <div className="w-8 h-8 rounded-full bg-gradient-to-tr from-[#0066FF] to-[#C1FF38] flex items-center justify-center text-black shadow-xs">
+              <div className="w-8 h-8 rounded-full bg-black dark:bg-white flex items-center justify-center text-white dark:text-black shadow-xs">
                 <SlidersHorizontal className="w-4 h-4 stroke-[2.5]" />
               </div>
               <div>
@@ -597,7 +404,7 @@ export function SmartSearchBar() {
                     Filtros de Búsqueda
                   </h3>
                   {hasActiveFilters && (
-                    <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-gradient-to-r from-[#0066FF] to-[#C1FF38] text-black">
+                    <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-black text-white dark:bg-white dark:text-black">
                       {activeFiltersCount} activo{activeFiltersCount > 1 ? 's' : ''}
                     </span>
                   )}
@@ -649,7 +456,7 @@ export function SmartSearchBar() {
                       onClick={() => setFilterAssignee(isSelected ? 'all' : p.id)}
                       className={`w-full px-3 py-2 rounded-xl text-xs font-medium flex items-center justify-between transition-all cursor-pointer border ${
                         isSelected
-                          ? 'bg-[#0066FF]/10 dark:bg-[#C1FF38]/15 border-[#0066FF] dark:border-[#C1FF38] text-black dark:text-white font-semibold shadow-xs'
+                          ? 'bg-black/[0.08] dark:bg-white/15 border-black/20 dark:border-white/30 text-black dark:text-white font-semibold shadow-xs'
                           : 'bg-black/[0.02] dark:bg-white/[0.04] text-neutral-700 dark:text-neutral-300 border-black/5 dark:border-white/10 hover:bg-black/[0.05] dark:hover:bg-white/[0.08]'
                       }`}
                     >
@@ -665,7 +472,7 @@ export function SmartSearchBar() {
                         </div>
                       </div>
                       {isSelected && (
-                        <Check className="w-3.5 h-3.5 text-[#0066FF] dark:text-[#C1FF38]" />
+                        <Check className="w-3.5 h-3.5" />
                       )}
                     </button>
                   );
@@ -790,7 +597,7 @@ export function SmartSearchBar() {
                   }}
                   className={`px-2.5 py-1 rounded-full text-xs font-medium transition-colors cursor-pointer border ${
                     isActive
-                      ? 'bg-gradient-to-r from-[#0066FF] to-[#C1FF38] text-black font-semibold border-transparent shadow-xs'
+                      ? 'bg-black text-white dark:bg-white dark:text-black font-semibold border-transparent shadow-xs'
                       : 'bg-black/[0.03] dark:bg-white/[0.05] text-neutral-700 dark:text-neutral-300 border-black/5 dark:border-white/10 hover:bg-black/[0.06] dark:hover:bg-white/[0.1]'
                   }`}
                 >
@@ -831,19 +638,14 @@ export function SmartSearchBar() {
       )}
 
       {/* 3. Apple Spotlight Live Search Panel (Opens smoothly on focus or search) */}
-      {isFocused && openDropdown === null && !isFilterModalOpen && (
+      {isFocused && !isFilterModalOpen && (
         <div className="absolute top-full left-0 right-0 mt-2 rounded-2xl bg-white/95 dark:bg-[#16161B]/95 backdrop-blur-2xl border border-black/10 dark:border-white/15 shadow-[0_16px_40px_rgba(0,0,0,0.25)] p-4 z-50 animate-in fade-in slide-in-from-top-2 duration-150">
           {/* Active Voice Listening Banner */}
           {isListening && (
-            <div className="p-3 mb-3 rounded-xl bg-gradient-to-r from-[#0066FF]/10 via-[#00D4FF]/10 to-[#C1FF38]/10 border border-[#0066FF]/30 flex items-center justify-between">
+            <div className="p-3 mb-3 rounded-xl bg-black/[0.04] dark:bg-white/[0.06] border border-black/10 dark:border-white/15 flex items-center justify-between">
               <div className="flex items-center gap-3">
-                <div className="w-7 h-7 rounded-full bg-black flex items-center justify-center relative shadow-sm">
-                  <span className="absolute inset-0 rounded-full bg-cyan-400 animate-ping opacity-30" />
-                  <div className="flex items-center gap-0.5">
-                    <span className="w-0.5 h-2 bg-[#C1FF38] rounded-full animate-bounce" />
-                    <span className="w-0.5 h-3 bg-[#0066FF] rounded-full animate-bounce" />
-                    <span className="w-0.5 h-2 bg-[#00D4FF] rounded-full animate-bounce" />
-                  </div>
+                <div className="w-7 h-7 rounded-full bg-black dark:bg-white text-white dark:text-black flex items-center justify-center relative shadow-sm">
+                  <Mic className="w-3.5 h-3.5 animate-pulse" />
                 </div>
                 <div>
                   <div className="text-xs font-semibold text-black dark:text-white">
