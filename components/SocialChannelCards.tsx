@@ -2,7 +2,7 @@
 
 import React, { useMemo } from 'react';
 import { useSoulmar } from '@/context/soulmar-context';
-import { ArrowUpRight, ChevronRight } from 'lucide-react';
+import { ArrowUpRight } from 'lucide-react';
 
 // Official SVG vector logos
 function InstagramIcon({ className = 'w-5 h-5' }: { className?: string }) {
@@ -89,7 +89,6 @@ export function SocialChannelCards() {
 
   // Active operational month (November 2026 for Suite Soulmar)
   const currentMonthKey = '2026-11';
-  const monthLabel = 'Noviembre 2026';
 
   // Compute publication counts for each channel
   const channelStats = useMemo(() => {
@@ -120,28 +119,17 @@ export function SocialChannelCards() {
   };
 
   return (
-    <section className="space-y-3" aria-label="Rendimiento mensual por red social">
-      <div className="flex items-center justify-between px-1">
-        <div>
-          <h3 className="text-xs font-bold uppercase tracking-wider text-neutral-400 dark:text-neutral-500">
-            Distribución Mensual por Red Social
-          </h3>
-          <p className="text-[11px] text-neutral-500 dark:text-neutral-400">
-            Piezas publicadas en {monthLabel}. Pulsa en cualquier tarjeta para ver el historial completo.
-          </p>
-        </div>
-      </div>
-
+    <section aria-label="Rendimiento mensual por red social">
       <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-3.5">
         {SOCIAL_CHANNELS.map((channel) => {
-          const { monthCount, totalCount } = channelStats[channel.id] || { monthCount: 0, totalCount: 0 };
+          const { monthCount } = channelStats[channel.id] || { monthCount: 0, totalCount: 0 };
           const Icon = channel.Icon;
 
           return (
             <button
               key={channel.id}
               onClick={() => handleCardClick(channel.id)}
-              className="card-perla bg-white dark:bg-[#16161B] dark:border-white/10 p-5 rounded-2xl flex flex-col justify-between hover:scale-[1.02] active:scale-[0.99] transition-all cursor-pointer group shadow-2xs hover:shadow-md relative overflow-hidden border border-black/[0.06] text-left select-none"
+              className="card-perla bg-white dark:bg-[#16161B] dark:border-white/10 p-5 rounded-2xl flex flex-col hover:scale-[1.02] active:scale-[0.99] transition-all cursor-pointer group shadow-2xs hover:shadow-md relative overflow-hidden border border-black/[0.06] text-left select-none"
               title={`Ver todas las publicaciones de ${channel.name}`}
             >
               {/* Top Header: Badge + Action Icon */}
@@ -165,20 +153,6 @@ export function SocialChannelCards() {
                     {monthCount === 1 ? 'pieza' : 'piezas'}
                   </span>
                 </div>
-                <div className="text-[11px] font-medium text-neutral-400 dark:text-neutral-500 mt-1">
-                  {monthCount > 0 ? `Este mes (${totalCount} en total)` : `0 este mes · ${totalCount} histórico`}
-                </div>
-              </div>
-
-              {/* Bottom Footer: Channel Name & CTA */}
-              <div className="flex items-center justify-between pt-3 mt-4 border-t border-black/[0.04] dark:border-white/[0.06] w-full">
-                <span className="text-xs font-bold text-black dark:text-white group-hover:underline">
-                  {channel.name}
-                </span>
-                <span className="text-[11px] font-medium text-neutral-400 dark:text-neutral-500 group-hover:text-black dark:group-hover:text-white flex items-center gap-0.5 transition-colors">
-                  <span>Ver</span>
-                  <ChevronRight className="w-3 h-3 group-hover:translate-x-0.5 transition-transform" />
-                </span>
               </div>
             </button>
           );
