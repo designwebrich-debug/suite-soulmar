@@ -315,7 +315,8 @@ export function SmartSearchBar() {
               setIsFocused(true);
               setOpenDropdown(null);
             }}
-            className="flex-1 bg-transparent border-0 outline-none focus:outline-none focus:ring-0 focus-visible:outline-none focus-visible:ring-0 ring-0 text-xs sm:text-sm text-black dark:text-white placeholder:text-neutral-500 dark:placeholder:text-neutral-400 font-body px-1 shadow-none"
+            style={{ outline: 'none', border: 'none', boxShadow: 'none' }}
+            className="search-seamless-input flex-1 bg-transparent border-0 outline-none focus:outline-none focus:ring-0 focus-visible:outline-none focus-visible:ring-0 ring-0 text-xs sm:text-sm text-black dark:text-white placeholder:text-neutral-500 dark:placeholder:text-neutral-400 font-body px-1 shadow-none"
           />
 
           {/* Right Controls: Clear button (if text) + Dark Waveform Capsule (Reference Photo) */}
