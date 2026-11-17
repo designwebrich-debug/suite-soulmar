@@ -27,7 +27,7 @@ export function Sidebar() {
     setIsProfileModalOpen,
     logout,
     theme,
-    setTheme,
+    toggleTheme,
   } = useSoulmar();
 
   const navItems = [
@@ -103,52 +103,42 @@ export function Sidebar() {
             );
           })}
         </nav>
-
-        {/* Selector Píldora: Modo Claro y Modo Oscuro (Apple Design) */}
-        <div className="mt-5 pt-4 border-t border-black/[0.04] dark:border-white/[0.06]">
-          <div className="relative flex items-center p-0.5 rounded-full bg-black/[0.04] dark:bg-white/[0.08] border border-black/[0.02] dark:border-white/[0.04] transition-colors">
-            {/* Sliding Apple Thumb Indicator */}
-            <div
-              className={`absolute top-0.5 bottom-0.5 left-0.5 w-[calc(50%-2px)] rounded-full transition-transform duration-200 ease-out pointer-events-none ${
-                theme === 'dark'
-                  ? 'translate-x-full bg-white/[0.16] shadow-[0_1px_3px_rgba(0,0,0,0.3)]'
-                  : 'translate-x-0 bg-white shadow-[0_1px_3px_rgba(0,0,0,0.08),0_1px_1px_rgba(0,0,0,0.04)]'
-              }`}
-            />
-
-            <button
-              type="button"
-              onClick={() => setTheme('light')}
-              className={`relative z-10 flex-1 flex items-center justify-center gap-1.5 h-7 rounded-full text-[11px] transition-colors duration-150 cursor-pointer select-none ${
-                theme === 'light'
-                  ? 'text-neutral-900 font-semibold'
-                  : 'text-neutral-500 hover:text-neutral-800 dark:text-neutral-400 dark:hover:text-neutral-200 font-medium'
-              }`}
-              title="Modo claro"
-            >
-              <Sun className="w-3.5 h-3.5 stroke-[1.75]" />
-              <span>Claro</span>
-            </button>
-
-            <button
-              type="button"
-              onClick={() => setTheme('dark')}
-              className={`relative z-10 flex-1 flex items-center justify-center gap-1.5 h-7 rounded-full text-[11px] transition-colors duration-150 cursor-pointer select-none ${
-                theme === 'dark'
-                  ? 'text-white font-semibold'
-                  : 'text-neutral-500 hover:text-neutral-800 dark:text-neutral-400 dark:hover:text-neutral-200 font-medium'
-              }`}
-              title="Modo oscuro"
-            >
-              <Moon className="w-3.5 h-3.5 stroke-[1.75]" />
-              <span>Oscuro</span>
-            </button>
-          </div>
-        </div>
       </div>
 
-      {/* Bottom Profile & Session Menu */}
-      <div className="p-4 border-t border-neutral-100 dark:border-white/10">
+      {/* Bottom Section: Theme Pill Toggle & Session Menu */}
+      <div className="mt-auto">
+        {/* Apple Pill Toggle: positioned directly above the bottom separator line & above Cerrar sesión button */}
+        <div className="px-5 pb-3 flex items-center justify-end">
+          <button
+            type="button"
+            onClick={toggleTheme}
+            aria-label={theme === 'dark' ? 'Cambiar a modo claro' : 'Cambiar a modo oscuro'}
+            title={theme === 'dark' ? 'Cambiar a modo claro' : 'Cambiar a modo oscuro'}
+            className="relative w-14 h-7.5 rounded-full bg-neutral-200/80 dark:bg-white/10 border border-black/[0.04] dark:border-white/[0.08] p-1 flex items-center justify-between cursor-pointer transition-colors duration-300 group shadow-2xs"
+          >
+            {/* Background subtle icons */}
+            <Sun className="w-3.5 h-3.5 text-neutral-400 dark:text-neutral-500 ml-0.5 pointer-events-none" />
+            <Moon className="w-3.5 h-3.5 text-neutral-400 dark:text-neutral-500 mr-0.5 pointer-events-none" />
+
+            {/* Sliding circular knob */}
+            <div
+              className={`absolute top-1 left-1 w-5.5 h-5.5 rounded-full flex items-center justify-center transition-transform duration-300 ease-[cubic-bezier(0.16,1,0.3,1)] ${
+                theme === 'dark'
+                  ? 'translate-x-[26px] bg-[#18181B] text-indigo-300 shadow-md border border-white/10'
+                  : 'translate-x-0 bg-white text-amber-500 shadow-[0_2px_4px_rgba(0,0,0,0.18),0_1px_1px_rgba(0,0,0,0.06)]'
+              }`}
+            >
+              {theme === 'dark' ? (
+                <Moon className="w-3.5 h-3.5 fill-indigo-300/40" />
+              ) : (
+                <Sun className="w-3.5 h-3.5 fill-amber-500/40" />
+              )}
+            </div>
+          </button>
+        </div>
+
+        {/* Bottom Profile & Session Menu */}
+        <div className="p-4 border-t border-neutral-100 dark:border-white/10">
         {currentUser ? (
           <div className="p-2.5 rounded-2xl bg-[#F9F9FB] dark:bg-[#181820] border border-black/[0.06] dark:border-white/10 flex items-center justify-between gap-3 shadow-2xs">
             <button
@@ -190,6 +180,7 @@ export function Sidebar() {
             <span>Iniciar sesión</span>
           </button>
         )}
+        </div>
       </div>
     </aside>
   );
