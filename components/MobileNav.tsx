@@ -43,9 +43,6 @@ export function MobileNav() {
             alt="Soulmar"
             className="h-6 w-auto object-contain hidden dark:block"
           />
-          <span className="text-[10px] font-bold px-1.5 py-0.5 rounded-full bg-black/[0.05] dark:bg-white/[0.08] text-neutral-700 dark:text-neutral-300 border border-black/[0.06] dark:border-white/10 uppercase tracking-wider font-title">
-            Suite
-          </span>
         </div>
 
         <div className="flex items-center gap-2">

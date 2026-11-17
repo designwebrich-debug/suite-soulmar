@@ -49,27 +49,22 @@ export function Sidebar() {
       {/* Top Brand & Action Header */}
       <div className="p-6">
         {/* Brand / Logo Oficial */}
-        <div className="mb-6 select-none">
-          <div className="flex items-center justify-between">
-            <div className="flex items-center">
-              {/* Modo Claro: Logo Negro Oficial */}
-              <img
-                src="/assets/logo-negro-crop.png"
-                alt="Soulmar"
-                className="h-7 w-auto object-contain dark:hidden"
-              />
-              {/* Modo Oscuro: Logo Blanco Oficial */}
-              <img
-                src="/assets/logo-blanco-crop.png"
-                alt="Soulmar"
-                className="h-7 w-auto object-contain hidden dark:block"
-              />
-            </div>
-            <span className="text-[10px] font-semibold px-2 py-0.5 rounded-full bg-black/[0.05] dark:bg-white/[0.08] text-neutral-700 dark:text-neutral-300 border border-black/[0.06] dark:border-white/10 uppercase tracking-wider font-title">
-              Suite
-            </span>
+        <div className="mb-6 select-none flex flex-col items-center justify-center text-center">
+          <div className="flex items-center justify-center w-full">
+            {/* Modo Claro: Logo Negro Oficial */}
+            <img
+              src="/assets/logo-negro-crop.png"
+              alt="Soulmar"
+              className="h-7.5 w-auto object-contain dark:hidden mx-auto"
+            />
+            {/* Modo Oscuro: Logo Blanco Oficial */}
+            <img
+              src="/assets/logo-blanco-crop.png"
+              alt="Soulmar"
+              className="h-7.5 w-auto object-contain hidden dark:block mx-auto"
+            />
           </div>
-          <span className="text-[10px] font-medium text-neutral-400 dark:text-neutral-500 tracking-widest uppercase block mt-1.5 font-body">
+          <span className="text-[10px] font-medium text-neutral-400 dark:text-neutral-500 tracking-widest uppercase block mt-2 font-body text-center">
             Centro Operativo
           </span>
         </div>
