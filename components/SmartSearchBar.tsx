@@ -14,6 +14,11 @@ import {
   ArrowRight,
   CheckCircle2,
   Circle,
+  Mic,
+  SlidersHorizontal,
+  Layers,
+  Film,
+  RotateCcw,
 } from 'lucide-react';
 
 export function SmartSearchBar() {
@@ -32,7 +37,6 @@ export function SmartSearchBar() {
     clearFilters,
     openFicha,
     showToast,
-    setIsQuickCaptureOpen,
   } = useSoulmar();
 
   // Component UI State
@@ -41,6 +45,7 @@ export function SmartSearchBar() {
   const [voiceTranscript, setVoiceTranscript] = useState('');
   const [voiceSupported, setVoiceSupported] = useState(true);
   const [openDropdown, setOpenDropdown] = useState<'assignee' | 'channel' | null>(null);
+  const [isFilterModalOpen, setIsFilterModalOpen] = useState(false);
 
   const searchInputRef = useRef<HTMLInputElement>(null);
   const containerRef = useRef<HTMLDivElement>(null);
@@ -65,6 +70,7 @@ export function SmartSearchBar() {
         searchInputRef.current?.focus();
         setIsFocused(true);
         setOpenDropdown(null);
+        setIsFilterModalOpen(false);
       } else if (
         e.key === '/' &&
         document.activeElement !== searchInputRef.current &&
@@ -74,9 +80,11 @@ export function SmartSearchBar() {
         searchInputRef.current?.focus();
         setIsFocused(true);
         setOpenDropdown(null);
+        setIsFilterModalOpen(false);
       } else if (e.key === 'Escape') {
         setIsFocused(false);
         setOpenDropdown(null);
+        setIsFilterModalOpen(false);
         if (isListening && recognitionRef.current) {
           recognitionRef.current.stop();
           setIsListening(false);
@@ -88,12 +96,13 @@ export function SmartSearchBar() {
     return () => window.removeEventListener('keydown', handleKeyDown);
   }, [isListening]);
 
-  // Click outside listener to close dropdowns and spotlight preview
+  // Click outside listener to close dropdowns, filter popover and spotlight preview
   useEffect(() => {
     const handleClickOutside = (e: MouseEvent) => {
       if (containerRef.current && !containerRef.current.contains(e.target as Node)) {
         setIsFocused(false);
         setOpenDropdown(null);
+        setIsFilterModalOpen(false);
       }
     };
     document.addEventListener('mousedown', handleClickOutside);
@@ -208,6 +217,7 @@ export function SmartSearchBar() {
         setVoiceTranscript('');
         setIsFocused(true);
         setOpenDropdown(null);
+        setIsFilterModalOpen(false);
       };
 
       recognition.onresult = (event: any) => {
@@ -247,7 +257,7 @@ export function SmartSearchBar() {
 
   // Intelligent Search Matching for Results
   const matchingFichas = useMemo(() => {
-    if (!searchQuery.trim() && !isFocused) return [];
+    if (!searchQuery.trim() && !isFocused && !isFilterModalOpen) return [];
     const q = searchQuery.toLowerCase().trim();
     if (!q) return fichas.slice(0, 4);
 
@@ -263,7 +273,7 @@ export function SmartSearchBar() {
 
       return tokens.every((token) => searchable.includes(token));
     }).slice(0, 5);
-  }, [fichas, profiles, searchQuery, isFocused]);
+  }, [fichas, profiles, searchQuery, isFocused, isFilterModalOpen]);
 
   // Matching Tasks
   const matchingTasks = useMemo(() => {
@@ -275,51 +285,79 @@ export function SmartSearchBar() {
   // Active filter count and labels
   const selectedAssignee = profiles.find((p) => p.id === filterAssignee);
   const selectedChannel = INITIAL_CHANNELS.find((ch) => ch.id === filterChannel);
+  const selectedStage = STAGES[filterStage as keyof typeof STAGES];
 
-  const hasActiveFilters =
-    filterStage !== 'all' || filterChannel !== 'all' || filterAssignee !== 'all' || searchQuery.trim() !== '';
+  const activeFiltersCount =
+    (filterStage !== 'all' ? 1 : 0) +
+    (filterChannel !== 'all' ? 1 : 0) +
+    (filterAssignee !== 'all' ? 1 : 0) +
+    (searchQuery.trim() !== '' ? 1 : 0);
+
+  const hasActiveFilters = activeFiltersCount > 0;
 
   return (
     <div ref={containerRef} className="relative z-30 select-none">
       {/* Main Container: Search Bar (Photo Design) + Filters Beside It */}
       <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2.5 sm:gap-3">
-        {/* 1. Liquid Glass AI Search Capsule (Pixel-perfect to User Reference Photo) */}
+        {/* 1. Liquid Glass AI Search Capsule with Fused Electric Blue and Lime Light Rim */}
         <div
-          className={`relative flex-1 h-12 rounded-full px-2 sm:px-2.5 flex items-center justify-between gap-2.5 transition-all duration-300 bg-white/50 dark:bg-white/[0.07] backdrop-blur-3xl border border-white/40 dark:border-white/15 shadow-[0_8px_32px_rgba(0,0,0,0.06),inset_0_1px_1.5px_rgba(255,255,255,0.7)] dark:shadow-[0_8px_32px_rgba(0,0,0,0.35),inset_0_1px_1.5px_rgba(255,255,255,0.2)] ${
+          className={`relative flex-1 h-12 rounded-full px-2 sm:px-2.5 flex items-center justify-between gap-2.5 transition-all duration-300 bg-white/50 dark:bg-white/[0.07] backdrop-blur-3xl border border-white/40 dark:border-white/15 ${
             isFocused || isListening
-              ? 'ring-2 ring-black/10 dark:ring-white/25 shadow-[0_12px_40px_rgba(0,0,0,0.12),inset_0_1px_2px_rgba(255,255,255,0.9)]'
-              : ''
+              ? 'ring-1 ring-[#0066FF]/40 dark:ring-[#C1FF38]/50 shadow-[0_12px_40px_rgba(0,102,255,0.18),0_0_24px_rgba(193,255,56,0.2),inset_0_1px_2px_rgba(255,255,255,0.9)]'
+              : 'shadow-[0_8px_32px_rgba(0,0,0,0.06),0_0_15px_rgba(0,102,255,0.1),0_0_20px_rgba(193,255,56,0.08),inset_0_1px_1.5px_rgba(255,255,255,0.7)] dark:shadow-[0_8px_32px_rgba(0,0,0,0.35),0_0_20px_rgba(0,102,255,0.15),0_0_20px_rgba(193,255,56,0.12),inset_0_1px_1.5px_rgba(255,255,255,0.2)]'
           }`}
         >
-          {/* Subtle Prismatic Top Specular Highlight (as seen in photo) */}
-          <div className="absolute inset-x-8 top-0 h-[1px] bg-gradient-to-r from-transparent via-white/80 dark:via-[#C1FF38]/60 to-transparent pointer-events-none rounded-full" />
+          {/* Fused Electric Blue & Lime Top Specular Light Rim (User Request 4) */}
+          <div className="absolute inset-x-6 top-0 h-[1.5px] bg-gradient-to-r from-transparent via-[#0066FF] via-[#00D4FF] via-[#C1FF38] to-transparent pointer-events-none rounded-full opacity-90 shadow-[0_0_12px_rgba(0,102,255,0.7),0_0_16px_rgba(193,255,56,0.7)]" />
+          <div className="absolute inset-x-12 top-0 h-[3px] bg-gradient-to-r from-transparent via-[#0066FF]/40 via-[#00E5FF]/50 to-[#C1FF38]/40 blur-xs pointer-events-none rounded-full" />
 
-          {/* Left Element: Plus Circle Icon Badge (Exact match to reference photo) */}
+          {/* Left Element: Plus Circle Icon Badge -> Opens All Search Filters Popover (User Request 2) */}
           <button
             type="button"
-            onClick={() => setIsQuickCaptureOpen(true)}
-            className="w-8 h-8 rounded-full bg-white/70 dark:bg-white/15 text-neutral-700 dark:text-neutral-100 flex items-center justify-center shrink-0 shadow-xs hover:scale-105 active:scale-95 transition-all cursor-pointer border border-black/[0.04] dark:border-white/10"
-            title="Capturar nueva idea"
+            onClick={() => {
+              setIsFilterModalOpen(!isFilterModalOpen);
+              setIsFocused(false);
+              setOpenDropdown(null);
+            }}
+            className={`relative w-8 h-8 rounded-full flex items-center justify-center shrink-0 shadow-xs hover:scale-105 active:scale-95 transition-all cursor-pointer border ${
+              isFilterModalOpen
+                ? 'bg-black text-white dark:bg-white dark:text-black border-transparent shadow-md'
+                : 'bg-white/70 dark:bg-white/15 text-neutral-700 dark:text-neutral-100 border-black/[0.04] dark:border-white/10 hover:bg-white/90 dark:hover:bg-white/20'
+            }`}
+            title="Abrir filtros de búsqueda avanzados"
           >
-            <Plus className="w-4 h-4 stroke-[2.5]" />
+            <Plus
+              className={`w-4 h-4 stroke-[2.5] transition-transform duration-200 ${
+                isFilterModalOpen ? 'rotate-45' : ''
+              }`}
+            />
+            {/* Active filters dot indicator on + icon */}
+            {(filterStage !== 'all' || filterChannel !== 'all' || filterAssignee !== 'all') && (
+              <span className="absolute -top-0.5 -right-0.5 w-2.5 h-2.5 rounded-full bg-gradient-to-r from-[#0066FF] to-[#C1FF38] shadow-[0_0_8px_rgba(193,255,56,0.9)] ring-1 ring-white dark:ring-black" />
+            )}
           </button>
 
-          {/* Center: Search Input with "Ask AI" / "Buscar con IA..." */}
+          {/* Center: Search Input with Project-specific Placeholder (User Request 3) */}
           <input
             ref={searchInputRef}
             type="text"
-            placeholder={isListening ? 'Escuchando tu voz...' : 'Buscar con IA...'}
+            placeholder={
+              isListening
+                ? 'Escuchando tu voz...'
+                : 'Buscar piezas, guiones, temas o ganchos...'
+            }
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
             onFocus={() => {
               setIsFocused(true);
               setOpenDropdown(null);
+              setIsFilterModalOpen(false);
             }}
             style={{ outline: 'none', border: 'none', boxShadow: 'none' }}
             className="search-seamless-input flex-1 bg-transparent border-0 outline-none focus:outline-none focus:ring-0 focus-visible:outline-none focus-visible:ring-0 ring-0 text-xs sm:text-sm text-black dark:text-white placeholder:text-neutral-500 dark:placeholder:text-neutral-400 font-body px-1 shadow-none"
           />
 
-          {/* Right Controls: Clear button (if text) + Dark Waveform Capsule (Reference Photo) */}
+          {/* Right Controls: Clear button (if text) + Microphone Capsule Button (User Request 1) */}
           <div className="flex items-center gap-1.5 shrink-0">
             {searchQuery && (
               <button
@@ -332,65 +370,33 @@ export function SmartSearchBar() {
               </button>
             )}
 
-            {/* Dark Voice Waveform Capsule Button (Exact match to photo right capsule) */}
+            {/* Dark Microphone Capsule Button (User Request 1) */}
             <button
               type="button"
               onClick={toggleVoiceSearch}
-              className={`h-8.5 px-3.5 sm:px-4 rounded-full flex items-center justify-center gap-1 transition-all cursor-pointer shadow-md active:scale-95 ${
+              className={`h-8.5 px-3.5 sm:px-4 rounded-full flex items-center justify-center gap-1.5 transition-all cursor-pointer shadow-md active:scale-95 ${
                 isListening
-                  ? 'bg-gradient-to-r from-[#00C4CC] via-[#C1FF38] to-[#A78BF7] text-black shadow-[0_0_16px_rgba(193,255,56,0.6)] animate-pulse'
+                  ? 'bg-gradient-to-r from-[#0066FF] to-[#C1FF38] text-black shadow-[0_0_20px_rgba(193,255,56,0.7)] animate-pulse'
                   : 'bg-black/90 dark:bg-black text-white hover:bg-black hover:shadow-lg border border-white/10'
               }`}
-              title={isListening ? 'Detener voz' : 'Búsqueda por voz inteligente (Siri AI)'}
+              title={isListening ? 'Detener voz' : 'Búsqueda por voz inteligente (Micrófono)'}
             >
-              {/* 5-Bar Audio Waveform (Identical to reference photo with crisp white bars) */}
-              <div className="flex items-center gap-1">
-                <span
-                  style={{ backgroundColor: isListening ? '#131314' : '#ffffff' }}
-                  className={`w-1 rounded-full shrink-0 ${
-                    isListening
-                      ? 'h-2 animate-[bounce_0.6s_infinite_100ms]'
-                      : 'h-1.5'
-                  }`}
-                />
-                <span
-                  style={{ backgroundColor: isListening ? '#131314' : '#ffffff' }}
-                  className={`w-1 rounded-full shrink-0 ${
-                    isListening
-                      ? 'h-3.5 animate-[bounce_0.6s_infinite_200ms]'
-                      : 'h-3'
-                  }`}
-                />
-                <span
-                  style={{ backgroundColor: isListening ? '#131314' : '#ffffff' }}
-                  className={`w-1 rounded-full shrink-0 ${
-                    isListening
-                      ? 'h-5 animate-[bounce_0.6s_infinite_300ms]'
-                      : 'h-4.5'
-                  }`}
-                />
-                <span
-                  style={{ backgroundColor: isListening ? '#131314' : '#ffffff' }}
-                  className={`w-1 rounded-full shrink-0 ${
-                    isListening
-                      ? 'h-3.5 animate-[bounce_0.6s_infinite_400ms]'
-                      : 'h-3'
-                  }`}
-                />
-                <span
-                  style={{ backgroundColor: isListening ? '#131314' : '#ffffff' }}
-                  className={`w-1 rounded-full shrink-0 ${
-                    isListening
-                      ? 'h-2 animate-[bounce_0.6s_infinite_500ms]'
-                      : 'h-1.5'
-                  }`}
-                />
-              </div>
+              <Mic
+                className={`w-4 h-4 stroke-[2.2] transition-transform ${
+                  isListening ? 'animate-bounce text-black' : 'text-white'
+                }`}
+                style={{ color: isListening ? '#000000' : '#ffffff' }}
+              />
+              {isListening && (
+                <span className="text-[11px] font-bold tracking-tight text-black uppercase font-title">
+                  Escuchando
+                </span>
+              )}
             </button>
           </div>
         </div>
 
-        {/* 2. Filters Beside Search Bar ("y al lado los filtros") */}
+        {/* 2. Quick Filters Beside Search Bar ("y al lado los filtros") */}
         <div className="flex items-center gap-2 shrink-0">
           {/* Responsables Filter Capsule */}
           <div className="relative">
@@ -398,6 +404,7 @@ export function SmartSearchBar() {
               type="button"
               onClick={() => {
                 setIsFocused(false);
+                setIsFilterModalOpen(false);
                 setOpenDropdown(openDropdown === 'assignee' ? null : 'assignee');
               }}
               className={`h-12 px-4 rounded-full text-xs font-semibold flex items-center gap-2 transition-all cursor-pointer border backdrop-blur-3xl shadow-xs ${
@@ -484,6 +491,7 @@ export function SmartSearchBar() {
               type="button"
               onClick={() => {
                 setIsFocused(false);
+                setIsFilterModalOpen(false);
                 setOpenDropdown(openDropdown === 'channel' ? null : 'channel');
               }}
               className={`h-12 px-4 rounded-full text-xs font-semibold flex items-center gap-2 transition-all cursor-pointer border backdrop-blur-3xl shadow-xs ${
@@ -574,24 +582,272 @@ export function SmartSearchBar() {
         </div>
       </div>
 
+      {/* 2. VENTANA EMERGENTE DE FILTROS ORGANIZADOS (User Request 2) */}
+      {isFilterModalOpen && (
+        <div className="absolute top-full left-0 right-0 mt-3 rounded-3xl bg-white/95 dark:bg-[#141419]/95 backdrop-blur-3xl border border-black/10 dark:border-white/15 shadow-[0_24px_60px_rgba(0,0,0,0.3),0_0_20px_rgba(0,102,255,0.15)] p-5 z-50 animate-in fade-in zoom-in-95 duration-200">
+          {/* Header */}
+          <div className="flex items-center justify-between pb-4 border-b border-black/5 dark:border-white/10">
+            <div className="flex items-center gap-2.5">
+              <div className="w-8 h-8 rounded-full bg-gradient-to-tr from-[#0066FF] to-[#C1FF38] flex items-center justify-center text-black shadow-xs">
+                <SlidersHorizontal className="w-4 h-4 stroke-[2.5]" />
+              </div>
+              <div>
+                <div className="flex items-center gap-2">
+                  <h3 className="text-sm font-bold text-black dark:text-white font-title">
+                    Filtros de Búsqueda
+                  </h3>
+                  {hasActiveFilters && (
+                    <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-gradient-to-r from-[#0066FF] to-[#C1FF38] text-black">
+                      {activeFiltersCount} activo{activeFiltersCount > 1 ? 's' : ''}
+                    </span>
+                  )}
+                </div>
+                <p className="text-xs text-neutral-500 dark:text-neutral-400">
+                  Refina el contenido del estudio editorial por criterios combinados
+                </p>
+              </div>
+            </div>
+
+            <button
+              type="button"
+              onClick={() => setIsFilterModalOpen(false)}
+              className="w-7 h-7 rounded-full bg-black/5 dark:bg-white/10 hover:bg-black/10 dark:hover:bg-white/20 flex items-center justify-center text-neutral-600 dark:text-neutral-300 transition-colors cursor-pointer"
+              title="Cerrar filtros"
+            >
+              <X className="w-4 h-4" />
+            </button>
+          </div>
+
+          {/* Grid de Secciones de Filtros */}
+          <div className="grid grid-cols-1 md:grid-cols-3 gap-5 py-4">
+            {/* Sección 1: Responsables */}
+            <div>
+              <div className="text-[11px] font-bold uppercase tracking-wider text-neutral-400 dark:text-neutral-400 mb-2.5 flex items-center gap-1.5">
+                <User className="w-3.5 h-3.5" />
+                <span>Responsable</span>
+              </div>
+              <div className="space-y-1.5">
+                <button
+                  type="button"
+                  onClick={() => setFilterAssignee('all')}
+                  className={`w-full px-3 py-2 rounded-xl text-xs font-medium flex items-center justify-between transition-all cursor-pointer border ${
+                    filterAssignee === 'all'
+                      ? 'bg-black text-white dark:bg-white dark:text-black border-transparent shadow-xs'
+                      : 'bg-black/[0.02] dark:bg-white/[0.04] text-neutral-700 dark:text-neutral-300 border-black/5 dark:border-white/10 hover:bg-black/[0.05] dark:hover:bg-white/[0.08]'
+                  }`}
+                >
+                  <span>Todos los responsables</span>
+                  {filterAssignee === 'all' && <Check className="w-3.5 h-3.5" />}
+                </button>
+
+                {profiles.map((p) => {
+                  const isSelected = filterAssignee === p.id;
+                  return (
+                    <button
+                      key={p.id}
+                      type="button"
+                      onClick={() => setFilterAssignee(isSelected ? 'all' : p.id)}
+                      className={`w-full px-3 py-2 rounded-xl text-xs font-medium flex items-center justify-between transition-all cursor-pointer border ${
+                        isSelected
+                          ? 'bg-[#0066FF]/10 dark:bg-[#C1FF38]/15 border-[#0066FF] dark:border-[#C1FF38] text-black dark:text-white font-semibold shadow-xs'
+                          : 'bg-black/[0.02] dark:bg-white/[0.04] text-neutral-700 dark:text-neutral-300 border-black/5 dark:border-white/10 hover:bg-black/[0.05] dark:hover:bg-white/[0.08]'
+                      }`}
+                    >
+                      <div className="flex items-center gap-2 text-left">
+                        <img
+                          src={p.avatarUrl}
+                          alt={p.name}
+                          className="w-6 h-6 rounded-full object-cover border border-black/10 dark:border-white/10"
+                        />
+                        <div>
+                          <div className="text-xs font-semibold">{p.name}</div>
+                          <div className="text-[10px] text-neutral-400">{p.roleTitle}</div>
+                        </div>
+                      </div>
+                      {isSelected && (
+                        <Check className="w-3.5 h-3.5 text-[#0066FF] dark:text-[#C1FF38]" />
+                      )}
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+
+            {/* Sección 2: Canales de Difusión */}
+            <div>
+              <div className="text-[11px] font-bold uppercase tracking-wider text-neutral-400 dark:text-neutral-400 mb-2.5 flex items-center gap-1.5">
+                <Share2 className="w-3.5 h-3.5" />
+                <span>Canal de Difusión</span>
+              </div>
+              <div className="space-y-1.5">
+                <button
+                  type="button"
+                  onClick={() => setFilterChannel('all')}
+                  className={`w-full px-3 py-2 rounded-xl text-xs font-medium flex items-center justify-between transition-all cursor-pointer border ${
+                    filterChannel === 'all'
+                      ? 'bg-black text-white dark:bg-white dark:text-black border-transparent shadow-xs'
+                      : 'bg-black/[0.02] dark:bg-white/[0.04] text-neutral-700 dark:text-neutral-300 border-black/5 dark:border-white/10 hover:bg-black/[0.05] dark:hover:bg-white/[0.08]'
+                  }`}
+                >
+                  <span>Todos los canales</span>
+                  {filterChannel === 'all' && <Check className="w-3.5 h-3.5" />}
+                </button>
+
+                <div className="grid grid-cols-2 gap-1.5 pt-0.5">
+                  {INITIAL_CHANNELS.map((ch) => {
+                    const isSelected = filterChannel === ch.id;
+                    const chColor = ch.id === 'tiktok' ? '#155DFC' : ch.color;
+                    return (
+                      <button
+                        key={ch.id}
+                        type="button"
+                        onClick={() => setFilterChannel(isSelected ? 'all' : ch.id)}
+                        className={`px-2.5 py-2 rounded-xl text-xs font-medium flex items-center gap-2 transition-all cursor-pointer border ${
+                          isSelected
+                            ? 'bg-black/[0.08] dark:bg-white/15 border-black/20 dark:border-white/30 text-black dark:text-white font-semibold shadow-xs'
+                            : 'bg-black/[0.02] dark:bg-white/[0.04] text-neutral-700 dark:text-neutral-300 border-black/5 dark:border-white/10 hover:bg-black/[0.05] dark:hover:bg-white/[0.08]'
+                        }`}
+                      >
+                        <span
+                          className="w-2.5 h-2.5 rounded-full shrink-0"
+                          style={{ backgroundColor: chColor }}
+                        />
+                        <span className="truncate">{ch.name}</span>
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+            </div>
+
+            {/* Sección 3: Etapas del Flujo Editorial */}
+            <div>
+              <div className="text-[11px] font-bold uppercase tracking-wider text-neutral-400 dark:text-neutral-400 mb-2.5 flex items-center gap-1.5">
+                <Layers className="w-3.5 h-3.5" />
+                <span>Etapa Editorial</span>
+              </div>
+              <div className="space-y-1.5">
+                <button
+                  type="button"
+                  onClick={() => setFilterStage('all')}
+                  className={`w-full px-3 py-2 rounded-xl text-xs font-medium flex items-center justify-between transition-all cursor-pointer border ${
+                    filterStage === 'all'
+                      ? 'bg-black text-white dark:bg-white dark:text-black border-transparent shadow-xs'
+                      : 'bg-black/[0.02] dark:bg-white/[0.04] text-neutral-700 dark:text-neutral-300 border-black/5 dark:border-white/10 hover:bg-black/[0.05] dark:hover:bg-white/[0.08]'
+                  }`}
+                >
+                  <span>Todas las etapas</span>
+                  {filterStage === 'all' && <Check className="w-3.5 h-3.5" />}
+                </button>
+
+                {(Object.keys(STAGES) as Array<keyof typeof STAGES>).map((stageKey) => {
+                  const stage = STAGES[stageKey];
+                  const isSelected = filterStage === stageKey;
+                  return (
+                    <button
+                      key={stageKey}
+                      type="button"
+                      onClick={() => setFilterStage(isSelected ? 'all' : stageKey)}
+                      className={`w-full px-3 py-2 rounded-xl text-xs font-medium flex items-center justify-between transition-all cursor-pointer border ${
+                        isSelected
+                          ? 'bg-black/[0.08] dark:bg-white/15 border-black/20 dark:border-white/30 text-black dark:text-white font-semibold shadow-xs'
+                          : 'bg-black/[0.02] dark:bg-white/[0.04] text-neutral-700 dark:text-neutral-300 border-black/5 dark:border-white/10 hover:bg-black/[0.05] dark:hover:bg-white/[0.08]'
+                      }`}
+                    >
+                      <div className="flex items-center gap-2">
+                        <span
+                          className="w-2.5 h-2.5 rounded-full shrink-0"
+                          style={{ backgroundColor: stage.color }}
+                        />
+                        <span>{stage.name}</span>
+                      </div>
+                      {isSelected && <Check className="w-3.5 h-3.5" />}
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+          </div>
+
+          {/* Quick Format Tags Filter */}
+          <div className="pt-3 border-t border-black/5 dark:border-white/10 flex flex-wrap items-center gap-2">
+            <span className="text-[11px] font-semibold text-neutral-400 dark:text-neutral-400 flex items-center gap-1 mr-1">
+              <Film className="w-3.5 h-3.5" />
+              <span>Formato rápido:</span>
+            </span>
+            {['Reel', 'Carrusel', 'Video YouTube', 'Infografía'].map((fmt) => {
+              const isActive = searchQuery.toLowerCase().includes(fmt.toLowerCase());
+              return (
+                <button
+                  key={fmt}
+                  type="button"
+                  onClick={() => {
+                    if (isActive) {
+                      setSearchQuery(searchQuery.replace(new RegExp(fmt, 'gi'), '').trim());
+                    } else {
+                      setSearchQuery(`${searchQuery} ${fmt}`.trim());
+                    }
+                  }}
+                  className={`px-2.5 py-1 rounded-full text-xs font-medium transition-colors cursor-pointer border ${
+                    isActive
+                      ? 'bg-gradient-to-r from-[#0066FF] to-[#C1FF38] text-black font-semibold border-transparent shadow-xs'
+                      : 'bg-black/[0.03] dark:bg-white/[0.05] text-neutral-700 dark:text-neutral-300 border-black/5 dark:border-white/10 hover:bg-black/[0.06] dark:hover:bg-white/[0.1]'
+                  }`}
+                >
+                  {fmt}
+                </button>
+              );
+            })}
+          </div>
+
+          {/* Footer with Reset & Apply */}
+          <div className="mt-4 pt-3.5 border-t border-black/5 dark:border-white/10 flex items-center justify-between">
+            <div className="text-xs text-neutral-500 dark:text-neutral-400">
+              {matchingFichas.length} pieza{matchingFichas.length === 1 ? '' : 's'} en vista previa
+            </div>
+
+            <div className="flex items-center gap-2">
+              {hasActiveFilters && (
+                <button
+                  type="button"
+                  onClick={clearFilters}
+                  className="px-3.5 py-1.5 rounded-full text-xs font-medium text-neutral-600 dark:text-neutral-300 hover:text-black dark:hover:text-white hover:bg-black/5 dark:hover:bg-white/10 transition-colors flex items-center gap-1.5 cursor-pointer"
+                >
+                  <RotateCcw className="w-3.5 h-3.5" />
+                  <span>Restablecer todo</span>
+                </button>
+              )}
+
+              <button
+                type="button"
+                onClick={() => setIsFilterModalOpen(false)}
+                className="px-5 py-2 rounded-full text-xs font-bold bg-black text-white dark:bg-white dark:text-black hover:opacity-90 transition-opacity cursor-pointer shadow-sm"
+              >
+                Aplicar filtros
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
       {/* 3. Apple Spotlight Live Search Panel (Opens smoothly on focus or search) */}
-      {isFocused && openDropdown === null && (
+      {isFocused && openDropdown === null && !isFilterModalOpen && (
         <div className="absolute top-full left-0 right-0 mt-2 rounded-2xl bg-white/95 dark:bg-[#16161B]/95 backdrop-blur-2xl border border-black/10 dark:border-white/15 shadow-[0_16px_40px_rgba(0,0,0,0.25)] p-4 z-50 animate-in fade-in slide-in-from-top-2 duration-150">
           {/* Active Voice Listening Banner */}
           {isListening && (
-            <div className="p-3 mb-3 rounded-xl bg-gradient-to-r from-[#00C4CC]/10 via-[#C1FF38]/10 to-[#A78BF7]/10 border border-[#00C4CC]/30 flex items-center justify-between">
+            <div className="p-3 mb-3 rounded-xl bg-gradient-to-r from-[#0066FF]/10 via-[#00D4FF]/10 to-[#C1FF38]/10 border border-[#0066FF]/30 flex items-center justify-between">
               <div className="flex items-center gap-3">
                 <div className="w-7 h-7 rounded-full bg-black flex items-center justify-center relative shadow-sm">
                   <span className="absolute inset-0 rounded-full bg-cyan-400 animate-ping opacity-30" />
                   <div className="flex items-center gap-0.5">
                     <span className="w-0.5 h-2 bg-[#C1FF38] rounded-full animate-bounce" />
-                    <span className="w-0.5 h-3 bg-[#00C4CC] rounded-full animate-bounce" />
-                    <span className="w-0.5 h-2 bg-[#A78BF7] rounded-full animate-bounce" />
+                    <span className="w-0.5 h-3 bg-[#0066FF] rounded-full animate-bounce" />
+                    <span className="w-0.5 h-2 bg-[#00D4FF] rounded-full animate-bounce" />
                   </div>
                 </div>
                 <div>
                   <div className="text-xs font-semibold text-black dark:text-white">
-                    Escuchando con IA... Habla ahora
+                    Escuchando con Micrófono... Habla ahora
                   </div>
                   <div className="text-[11px] text-neutral-500 dark:text-neutral-400 mt-0.5">
                     {voiceTranscript || 'Di: "Mariana", "TikTok de ansiedad" o "Limpiar"'}
