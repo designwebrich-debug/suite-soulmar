@@ -88,7 +88,7 @@ export default function SuiteSoulmarApp() {
   }
 
   return (
-    <div className="min-h-screen bg-[#F9F9FB] dark:bg-[#0c0c0e] flex flex-col md:flex-row text-black dark:text-white transition-colors">
+    <div className="min-h-screen bg-[#F9F9FB] dark:bg-[#0c0c0e] flex flex-col md:flex-row text-black dark:text-white">
       {/* Desktop Sticky Sidebar */}
       <div className="hidden md:block">
         <Sidebar />

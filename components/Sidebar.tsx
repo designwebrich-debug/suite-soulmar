@@ -45,7 +45,7 @@ export function Sidebar() {
   };
 
   return (
-    <aside className="w-64 bg-white dark:bg-[#121217] border-r border-neutral-100 dark:border-white/10 flex flex-col justify-between shrink-0 h-screen sticky top-0 select-none z-30 transition-colors">
+    <aside className="w-64 bg-white dark:bg-[#121217] border-r border-neutral-100 dark:border-white/10 flex flex-col justify-between shrink-0 h-screen sticky top-0 select-none z-30">
       {/* Top Brand & Action Header */}
       <div className="p-6">
         {/* Brand / Logo */}
@@ -110,10 +110,10 @@ export function Sidebar() {
       <div className="mt-auto">
         {/* Apple Liquid Glass Theme Pill: spans full width directly above bottom separator */}
         <div className="px-5 pb-3.5">
-          <div className="relative w-full h-9 p-1 rounded-full bg-black/[0.04] dark:bg-white/[0.07] border border-black/[0.06] dark:border-white/15 shadow-[inset_0_1px_1px_rgba(0,0,0,0.03)] dark:shadow-[inset_0_1px_2px_rgba(255,255,255,0.15),0_2px_8px_rgba(0,0,0,0.2)] backdrop-blur-xl flex items-center transition-colors">
-            {/* Sliding Liquid Crystal Capsule */}
+          <div className="relative w-full h-9 p-1 rounded-full bg-black/[0.04] dark:bg-white/[0.07] border border-black/[0.06] dark:border-white/15 shadow-[inset_0_1px_1px_rgba(0,0,0,0.03)] dark:shadow-[inset_0_1px_2px_rgba(255,255,255,0.15),0_2px_8px_rgba(0,0,0,0.2)] backdrop-blur-xl flex items-center">
+            {/* Liquid Crystal Capsule (Instant switch without transition) */}
             <div
-              className={`absolute top-1 bottom-1 left-1 w-[calc(50%-4px)] rounded-full transition-transform duration-300 ease-[cubic-bezier(0.16,1,0.3,1)] pointer-events-none ${
+              className={`absolute top-1 bottom-1 left-1 w-[calc(50%-4px)] rounded-full pointer-events-none ${
                 theme === 'dark'
                   ? 'translate-x-full bg-white/[0.14] border border-white/25 shadow-[0_2px_8px_rgba(0,0,0,0.25),inset_0_1px_1px_rgba(255,255,255,0.3)] backdrop-blur-md'
                   : 'translate-x-0 bg-white border border-black/[0.04] shadow-[0_2px_6px_rgba(0,0,0,0.08),0_1px_2px_rgba(0,0,0,0.04)]'
@@ -124,7 +124,7 @@ export function Sidebar() {
             <button
               type="button"
               onClick={() => setTheme('light')}
-              className={`relative z-10 flex-1 flex items-center justify-center gap-2 h-full rounded-full text-xs transition-colors duration-200 cursor-pointer select-none ${
+              className={`relative z-10 flex-1 flex items-center justify-center gap-2 h-full rounded-full text-xs cursor-pointer select-none ${
                 theme === 'light'
                   ? 'text-neutral-900 font-semibold'
                   : 'text-neutral-500 hover:text-neutral-800 dark:text-white/45 dark:hover:text-white/75 font-medium'
@@ -139,7 +139,7 @@ export function Sidebar() {
             <button
               type="button"
               onClick={() => setTheme('dark')}
-              className={`relative z-10 flex-1 flex items-center justify-center gap-2 h-full rounded-full text-xs transition-colors duration-200 cursor-pointer select-none ${
+              className={`relative z-10 flex-1 flex items-center justify-center gap-2 h-full rounded-full text-xs cursor-pointer select-none ${
                 theme === 'dark'
                   ? 'text-white font-medium drop-shadow-xs'
                   : 'text-neutral-500 hover:text-neutral-800 dark:text-white/45 dark:hover:text-white/75 font-medium'

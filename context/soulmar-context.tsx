@@ -156,6 +156,21 @@ export function SoulmarProvider({ children }: { children: React.ReactNode }) {
     try {
       localStorage.setItem('suite_soulmar_theme', newTheme);
       if (typeof document !== 'undefined') {
+        // Disable transitions across the entire DOM during theme switch for an instant, immediate cut
+        const css = document.createElement('style');
+        css.appendChild(
+          document.createTextNode(
+            `*, *::before, *::after {
+              -webkit-transition: none !important;
+              -moz-transition: none !important;
+              -o-transition: none !important;
+              -ms-transition: none !important;
+              transition: none !important;
+            }`
+          )
+        );
+        document.head.appendChild(css);
+
         if (newTheme === 'dark') {
           document.documentElement.classList.add('dark');
           document.documentElement.setAttribute('data-theme', 'dark');
@@ -163,6 +178,18 @@ export function SoulmarProvider({ children }: { children: React.ReactNode }) {
           document.documentElement.classList.remove('dark');
           document.documentElement.setAttribute('data-theme', 'light');
         }
+
+        // Force synchronous browser layout/style recalculation
+        const _ = window.getComputedStyle(css).opacity;
+
+        // Clean up temporary style on the next frame so interactive hovers/taps resume normally
+        requestAnimationFrame(() => {
+          requestAnimationFrame(() => {
+            if (css.parentNode) {
+              css.parentNode.removeChild(css);
+            }
+          });
+        });
       }
     } catch (e) {
       console.warn('Theme storage failed:', e);

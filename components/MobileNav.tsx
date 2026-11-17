@@ -41,7 +41,7 @@ export function MobileNav() {
           {/* Pill button for Theme in mobile */}
           <button
             onClick={toggleTheme}
-            className="w-8 h-8 rounded-full bg-neutral-100 dark:bg-white/10 flex items-center justify-center text-neutral-600 dark:text-neutral-200 transition-colors cursor-pointer"
+            className="w-8 h-8 rounded-full bg-neutral-100 dark:bg-white/10 flex items-center justify-center text-neutral-600 dark:text-neutral-200 cursor-pointer"
             title={theme === 'dark' ? 'Cambiar a modo claro' : 'Cambiar a modo oscuro'}
           >
             {theme === 'dark' ? (
