@@ -1,5 +1,7 @@
 @import "tailwindcss";
 
+@custom-variant dark (&:where(.dark, .dark *));
+
 :root {
   --background: #f9f9fb;
   --foreground: #000000;
@@ -20,6 +22,16 @@
   --stage-produccion: #FFC876;
   --stage-revision: #C9CAA4;
   --stage-publicada: #A78BF7;
+}
+
+/* Apple Dark Mode Palette */
+html.dark {
+  --background: #0c0c0e;
+  --foreground: #f4f4f5;
+  --soulmar-canvas: #0c0c0e;
+  --soulmar-perla: #16161b;
+  --soulmar-perla-deep: #1e1e24;
+  color-scheme: dark;
 }
 
 @theme {
@@ -81,11 +93,11 @@ p, span, button, input, textarea, select, .font-body {
 
 /* Apple Administrative Card style: Pure White #FFFFFF on #F9F9FB canvas */
 .card-perla {
-  background-color: #ffffff !important;
+  background-color: #ffffff;
   border-radius: 1.5rem;
   border: 1px solid rgba(0, 0, 0, 0.06);
   box-shadow: 0 1px 3px rgba(0, 0, 0, 0.03), 0 4px 12px rgba(0, 0, 0, 0.02);
-  transition: transform 0.2s ease, box-shadow 0.2s ease, border-color 0.2s ease;
+  transition: transform 0.2s ease, box-shadow 0.2s ease, border-color 0.2s ease, background-color 0.2s ease;
 }
 
 .card-perla:hover {
@@ -132,4 +144,150 @@ p, span, button, input, textarea, select, .font-body {
 }
 .btn-secondary:active {
   transform: scale(0.98);
+}
+
+/* ==========================================================================
+   Dark Mode Engine (Apple UI / UX Premium)
+   ========================================================================== */
+
+html.dark body,
+html.dark main,
+html.dark [class*="bg-[#F9F9FB]"],
+html.dark .bg-\[\#F9F9FB\] {
+  background-color: #0c0c0e !important;
+  color: #f4f4f5 !important;
+}
+
+/* Apple Administrative Card style in Dark Mode */
+html.dark .card-perla,
+html.dark .card-perla.bg-white,
+html.dark [class*="card-perla"] {
+  background-color: #16161b !important;
+  border-color: rgba(255, 255, 255, 0.08) !important;
+  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.4), 0 8px 24px rgba(0, 0, 0, 0.3) !important;
+  color: #f4f4f5 !important;
+}
+
+html.dark .card-perla:hover,
+html.dark .card-perla.bg-white:hover {
+  border-color: rgba(255, 255, 255, 0.14) !important;
+  box-shadow: 0 8px 30px rgba(0, 0, 0, 0.55) !important;
+}
+
+/* Ensure headings and texts inside dark cards are light */
+html.dark .card-perla h1,
+html.dark .card-perla h2,
+html.dark .card-perla h3,
+html.dark .card-perla h4 {
+  color: #ffffff !important;
+}
+
+html.dark .card-perla .text-black {
+  color: #ffffff !important;
+}
+
+html.dark .card-perla .text-neutral-500,
+html.dark .card-perla .text-neutral-600 {
+  color: #a1a1aa !important;
+}
+
+html.dark .card-perla .text-neutral-400 {
+  color: #71717a !important;
+}
+
+html.dark .card-perla .border-neutral-100,
+html.dark .card-perla .border-neutral-200,
+html.dark .card-perla .border-neutral-200\/80,
+html.dark .card-perla .border-neutral-200\/60 {
+  border-color: rgba(255, 255, 255, 0.08) !important;
+}
+
+html.dark .card-perla .bg-neutral-50,
+html.dark .card-perla .bg-neutral-100 {
+  background-color: rgba(255, 255, 255, 0.05) !important;
+}
+
+/* Sidebar & Mobile Nav surfaces */
+html.dark aside {
+  background-color: #121217 !important;
+  border-color: rgba(255, 255, 255, 0.08) !important;
+}
+
+/* Dialogs & Modals */
+html.dark .bg-white:not(img):not(.bg-white-keep) {
+  background-color: #16161b;
+}
+
+/* Typography in Dark Mode */
+html.dark h1,
+html.dark h2,
+html.dark h3,
+html.dark h4,
+html.dark h5,
+html.dark h6 {
+  color: #ffffff;
+}
+
+html.dark .text-black {
+  color: #ffffff;
+}
+
+html.dark .text-neutral-900,
+html.dark .text-neutral-800 {
+  color: #f4f4f5;
+}
+
+html.dark .text-neutral-700,
+html.dark .text-neutral-600 {
+  color: #d4d4d8;
+}
+
+html.dark .text-neutral-500 {
+  color: #a1a1aa;
+}
+
+/* Borders in Dark Mode */
+html.dark .border-neutral-100,
+html.dark .border-neutral-200,
+html.dark .border-black\/5,
+html.dark .border-black\/10,
+html.dark .border-black\/\[0\.06\] {
+  border-color: rgba(255, 255, 255, 0.08);
+}
+
+/* Buttons in Dark Mode */
+html.dark .btn-secondary {
+  background-color: #1e1e24;
+  color: #ffffff;
+  border-color: rgba(255, 255, 255, 0.12);
+}
+html.dark .btn-secondary:hover {
+  background-color: #26262e;
+}
+
+/* Form fields in Dark Mode */
+html.dark input:not([type="checkbox"]):not([type="radio"]),
+html.dark textarea,
+html.dark select {
+  background-color: #181820;
+  color: #ffffff;
+  border-color: rgba(255, 255, 255, 0.12);
+}
+html.dark input::placeholder,
+html.dark textarea::placeholder {
+  color: #71717a;
+}
+
+/* Chart adjustments in Dark Mode */
+html.dark svg line[stroke="#F1F3F5"],
+html.dark svg line[stroke="#f1f3f5"] {
+  stroke: rgba(255, 255, 255, 0.07) !important;
+}
+
+/* Scrollbars in Dark Mode */
+html.dark ::-webkit-scrollbar-thumb {
+  background: rgba(255, 255, 255, 0.16);
+}
+html.dark ::-webkit-scrollbar-thumb:hover {
+  background: rgba(255, 255, 255, 0.26);
 }

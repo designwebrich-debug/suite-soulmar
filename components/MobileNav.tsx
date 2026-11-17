@@ -10,6 +10,8 @@ import {
   Send,
   Plus,
   User,
+  Sun,
+  Moon,
 } from 'lucide-react';
 
 export function MobileNav() {
@@ -20,20 +22,35 @@ export function MobileNav() {
     setIsQuickCaptureOpen,
     currentUser,
     setIsProfileModalOpen,
+    theme,
+    toggleTheme,
   } = useSoulmar();
 
   return (
     <>
       {/* Mobile Top Bar */}
-      <header className="md:hidden sticky top-0 z-40 bg-white/95 backdrop-blur-md border-b border-neutral-100 px-4 py-3 flex items-center justify-between">
+      <header className="md:hidden sticky top-0 z-40 bg-white/95 dark:bg-[#121217]/95 backdrop-blur-md border-b border-neutral-100 dark:border-white/10 px-4 py-3 flex items-center justify-between">
         <div className="flex items-center gap-2.5">
-          <div className="w-8 h-8 rounded-lg bg-black flex items-center justify-center p-1">
+          <div className="w-8 h-8 rounded-lg bg-black flex items-center justify-center p-1 border border-white/10">
             <img src="/assets/logo-blanco.png" alt="Soulmar" className="w-full h-full object-contain" />
           </div>
-          <span className="font-semibold text-sm tracking-tight text-black">Suite Soulmar</span>
+          <span className="font-semibold text-sm tracking-tight text-black dark:text-white">Suite Soulmar</span>
         </div>
 
         <div className="flex items-center gap-2">
+          {/* Pill button for Theme in mobile */}
+          <button
+            onClick={toggleTheme}
+            className="w-8 h-8 rounded-full bg-neutral-100 dark:bg-white/10 flex items-center justify-center text-neutral-600 dark:text-neutral-200 transition-colors cursor-pointer"
+            title={theme === 'dark' ? 'Cambiar a modo claro' : 'Cambiar a modo oscuro'}
+          >
+            {theme === 'dark' ? (
+              <Moon className="w-4 h-4 text-indigo-300 fill-indigo-300" />
+            ) : (
+              <Sun className="w-4 h-4 text-amber-500 fill-amber-500" />
+            )}
+          </button>
+
           <button
             onClick={() => setIsQuickCaptureOpen(true)}
             className="btn-primary text-xs py-1.5 px-3 flex items-center gap-1 cursor-pointer"
@@ -58,14 +75,14 @@ export function MobileNav() {
       </header>
 
       {/* Mobile Bottom Bar */}
-      <nav className="md:hidden fixed bottom-0 left-0 right-0 z-40 bg-white border-t border-neutral-100 px-3 py-2 flex items-center justify-around shadow-lg">
+      <nav className="md:hidden fixed bottom-0 left-0 right-0 z-40 bg-white dark:bg-[#121217] border-t border-neutral-100 dark:border-white/10 px-3 py-2 flex items-center justify-around shadow-lg transition-colors">
         <button
           onClick={() => {
             closeFicha();
             setActiveTab('tablero');
           }}
           className={`flex flex-col items-center gap-1 text-[10px] font-semibold cursor-pointer ${
-            activeTab === 'tablero' ? 'text-black' : 'text-neutral-400'
+            activeTab === 'tablero' ? 'text-black dark:text-white' : 'text-neutral-400 dark:text-neutral-500'
           }`}
         >
           <LayoutDashboard className="w-5 h-5" />
@@ -78,7 +95,7 @@ export function MobileNav() {
             setActiveTab('calendario');
           }}
           className={`flex flex-col items-center gap-1 text-[10px] font-semibold cursor-pointer ${
-            activeTab === 'calendario' ? 'text-black' : 'text-neutral-400'
+            activeTab === 'calendario' ? 'text-black dark:text-white' : 'text-neutral-400 dark:text-neutral-500'
           }`}
         >
           <Calendar className="w-5 h-5" />
@@ -88,7 +105,7 @@ export function MobileNav() {
         {/* Center Floating Plus Button */}
         <button
           onClick={() => setIsQuickCaptureOpen(true)}
-          className="w-11 h-11 -mt-5 rounded-full bg-black text-white flex items-center justify-center shadow-md active:scale-95 transition-transform cursor-pointer"
+          className="w-11 h-11 -mt-5 rounded-full bg-black dark:bg-white text-white dark:text-black flex items-center justify-center shadow-md active:scale-95 transition-transform cursor-pointer border border-white/10"
           title="Nueva idea"
         >
           <Plus className="w-5 h-5" />
@@ -100,7 +117,7 @@ export function MobileNav() {
             setActiveTab('fichas');
           }}
           className={`flex flex-col items-center gap-1 text-[10px] font-semibold cursor-pointer ${
-            activeTab === 'fichas' ? 'text-black' : 'text-neutral-400'
+            activeTab === 'fichas' ? 'text-black dark:text-white' : 'text-neutral-400 dark:text-neutral-500'
           }`}
         >
           <Layers className="w-5 h-5" />
@@ -113,7 +130,7 @@ export function MobileNav() {
             setActiveTab('publicaciones');
           }}
           className={`flex flex-col items-center gap-1 text-[10px] font-semibold cursor-pointer ${
-            activeTab === 'publicaciones' ? 'text-black' : 'text-neutral-400'
+            activeTab === 'publicaciones' ? 'text-black dark:text-white' : 'text-neutral-400 dark:text-neutral-500'
           }`}
         >
           <Send className="w-5 h-5" />

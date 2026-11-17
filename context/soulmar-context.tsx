@@ -100,6 +100,11 @@ interface SoulmarContextType {
   // Feedback Toast
   toastMessage: string | null;
   showToast: (msg: string) => void;
+
+  // Theme (Modo Claro / Modo Oscuro)
+  theme: 'light' | 'dark';
+  setTheme: (theme: 'light' | 'dark') => void;
+  toggleTheme: () => void;
 }
 
 const SoulmarContext = createContext<SoulmarContextType | null>(null);
@@ -142,6 +147,45 @@ export function SoulmarProvider({ children }: { children: React.ReactNode }) {
       setToastMessage((prev) => (prev === msg ? null : prev));
     }, 3000);
   }, []);
+
+  // Theme (Modo Claro / Modo Oscuro)
+  const [theme, setThemeState] = useState<'light' | 'dark'>('light');
+
+  const setTheme = useCallback((newTheme: 'light' | 'dark') => {
+    setThemeState(newTheme);
+    try {
+      localStorage.setItem('suite_soulmar_theme', newTheme);
+      if (typeof document !== 'undefined') {
+        if (newTheme === 'dark') {
+          document.documentElement.classList.add('dark');
+          document.documentElement.setAttribute('data-theme', 'dark');
+        } else {
+          document.documentElement.classList.remove('dark');
+          document.documentElement.setAttribute('data-theme', 'light');
+        }
+      }
+    } catch (e) {
+      console.warn('Theme storage failed:', e);
+    }
+  }, []);
+
+  const toggleTheme = useCallback(() => {
+    setTheme(theme === 'light' ? 'dark' : 'light');
+  }, [theme, setTheme]);
+
+  // Initial theme detection from localStorage (default to light)
+  useEffect(() => {
+    try {
+      const savedTheme = localStorage.getItem('suite_soulmar_theme') as 'light' | 'dark' | null;
+      if (savedTheme === 'dark') {
+        setTheme('dark');
+      } else {
+        setTheme('light');
+      }
+    } catch (e) {
+      console.warn('Could not read saved theme:', e);
+    }
+  }, [setTheme]);
 
   // Hydration from LocalStorage
   const [isHydrated, setIsHydrated] = useState(false);
@@ -709,6 +753,10 @@ export function SoulmarProvider({ children }: { children: React.ReactNode }) {
 
       toastMessage,
       showToast,
+
+      theme,
+      setTheme,
+      toggleTheme,
     }),
     [
       currentUser,
@@ -754,6 +802,9 @@ export function SoulmarProvider({ children }: { children: React.ReactNode }) {
       resetToSeedData,
       toastMessage,
       showToast,
+      theme,
+      setTheme,
+      toggleTheme,
     ]
   );
 

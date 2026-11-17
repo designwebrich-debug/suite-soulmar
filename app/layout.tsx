@@ -64,8 +64,26 @@ export default function RootLayout({
   children: React.ReactNode;
 }>) {
   return (
-    <html lang="es" className={`${sfPro.variable} ${poppins.variable} h-full antialiased`}>
-      <body className="min-h-full bg-[#F9F9FB] text-black font-body flex flex-col">
+    <html lang="es" className={`${sfPro.variable} ${poppins.variable} h-full antialiased`} suppressHydrationWarning>
+      <head>
+        <script
+          dangerouslySetInnerHTML={{
+            __html: `
+              try {
+                const t = localStorage.getItem('suite_soulmar_theme');
+                if (t === 'dark') {
+                  document.documentElement.classList.add('dark');
+                  document.documentElement.setAttribute('data-theme', 'dark');
+                } else {
+                  document.documentElement.classList.remove('dark');
+                  document.documentElement.setAttribute('data-theme', 'light');
+                }
+              } catch (e) {}
+            `,
+          }}
+        />
+      </head>
+      <body className="min-h-full bg-[#F9F9FB] dark:bg-[#0c0c0e] text-black dark:text-white font-body flex flex-col transition-colors">
         <SoulmarProvider>
           {children}
         </SoulmarProvider>
