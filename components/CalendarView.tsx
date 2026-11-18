@@ -5,6 +5,7 @@ import { useSoulmar } from '@/context/soulmar-context';
 import { STAGES, INITIAL_CHANNELS } from '@/lib/constants';
 import { StageId } from '@/types/soulmar';
 import { SocialChannelCards } from './SocialChannelCards';
+import { ScheduleDeliveryModal } from './ScheduleDeliveryModal';
 import {
   ChevronLeft,
   ChevronRight,
@@ -21,6 +22,8 @@ import {
   Check,
   Globe,
   RotateCcw,
+  Plus,
+  Trash2,
 } from 'lucide-react';
 
 function MiniInstagramIcon({ className = 'w-3.5 h-3.5' }: { className?: string }) {
@@ -95,6 +98,9 @@ export function CalendarView() {
     filterAssignee,
     setFilterAssignee,
     clearFilters,
+    calendarFocusedDate,
+    setCalendarFocusedDate,
+    removeChannelSchedule,
   } = useSoulmar();
 
   // Calendar Mode: 'mes' | 'agenda' | 'ano'
@@ -105,6 +111,18 @@ export function CalendarView() {
   const [navDateStr, setNavDateStr] = useState<string>(todayStr);
   // Selected day to filter details below (null = all month entries, toggleable on click)
   const [selectedDateStr, setSelectedDateStr] = useState<string | null>(null);
+
+  // Quick schedule modal state
+  const [isScheduleModalOpen, setIsScheduleModalOpen] = useState(false);
+
+  // Auto-focus calendar when directed from Tablero's Agenda Editorial
+  useEffect(() => {
+    if (calendarFocusedDate) {
+      setNavDateStr(calendarFocusedDate);
+      setSelectedDateStr(calendarFocusedDate);
+      setCalendarFocusedDate(null);
+    }
+  }, [calendarFocusedDate, setCalendarFocusedDate]);
 
   // Apple Filter Popovers: 'stage' | 'channel' | 'assignee' | null
   const [openPopover, setOpenPopover] = useState<'stage' | 'channel' | 'assignee' | null>(null);
@@ -294,6 +312,15 @@ export function CalendarView() {
             className="btn-secondary text-xs py-2 px-3.5 cursor-pointer dark:bg-[#1e1e24] dark:text-white dark:border-white/10 dark:hover:bg-[#282832]"
           >
             Hoy
+          </button>
+
+          <button
+            onClick={() => setIsScheduleModalOpen(true)}
+            className="btn-primary text-xs py-2 px-3.5 cursor-pointer flex items-center gap-1.5 shadow-2xs active:scale-95 transition-all"
+            title="Programar nueva entrega en calendario"
+          >
+            <Plus className="w-3.5 h-3.5" />
+            <span>Programar entrega</span>
           </button>
         </div>
       </div>
@@ -670,8 +697,7 @@ export function CalendarView() {
             {/* Days of current month */}
             {Array.from({ length: daysInMonth }).map((_, idx) => {
               const dayNum = idx + 1;
-              const cellDate = new Date(Date.UTC(currentYear, currentMonth, dayNum));
-              const cellDateStr = getBogotaDateString(cellDate);
+              const cellDateStr = `${currentYear}-${String(currentMonth + 1).padStart(2, '0')}-${String(dayNum).padStart(2, '0')}`;
               const isToday = cellDateStr === todayStr;
               const isSelected = cellDateStr === selectedDateStr;
 
@@ -743,19 +769,31 @@ export function CalendarView() {
 
           {/* Selected Day Expanded Drawer / Details */}
           <div className="mt-6 pt-5 border-t border-black/5 dark:border-white/5">
-            <div className="flex items-center justify-between mb-3">
-              <h4 className="text-xs font-bold uppercase tracking-wider text-black dark:text-white">
-                {selectedDateStr ? (
-                  <>Detalle del {formatLongDate(selectedDateStr)} ({selectedDayEntries.length} entrega{selectedDayEntries.length === 1 ? '' : 's'})</>
-                ) : (
-                  <>Próximas entregas de {monthNameCapitalized} ({filteredEntries.length} en total)</>
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 mb-3">
+              <div className="flex items-center gap-2.5 flex-wrap">
+                <h4 className="text-xs font-bold uppercase tracking-wider text-black dark:text-white">
+                  {selectedDateStr ? (
+                    <>Detalle del {formatLongDate(selectedDateStr)} ({selectedDayEntries.length} entrega{selectedDayEntries.length === 1 ? '' : 's'})</>
+                  ) : (
+                    <>Próximas entregas de {monthNameCapitalized} ({filteredEntries.length} en total)</>
+                  )}
+                </h4>
+                {selectedDateStr && (
+                  <button
+                    type="button"
+                    onClick={() => setIsScheduleModalOpen(true)}
+                    className="px-2.5 py-1 rounded-full bg-black dark:bg-white text-white dark:text-black text-[11px] font-semibold flex items-center gap-1 cursor-pointer hover:opacity-90 active:scale-95 transition-all shadow-2xs"
+                  >
+                    <Plus className="w-3 h-3" />
+                    <span>Programar entrega aquí</span>
+                  </button>
                 )}
-              </h4>
+              </div>
               {selectedDateStr && (
                 <button
                   type="button"
                   onClick={() => setSelectedDateStr(null)}
-                  className="text-[11px] text-neutral-400 hover:text-black dark:hover:text-white transition-colors cursor-pointer flex items-center gap-1"
+                  className="text-[11px] text-neutral-400 hover:text-black dark:hover:text-white transition-colors cursor-pointer flex items-center gap-1 self-start sm:self-auto"
                 >
                   <X className="w-3 h-3" />
                   <span>Deseleccionar día</span>
@@ -801,15 +839,31 @@ export function CalendarView() {
                       </span>
                     </div>
 
-                    <span
-                      className="px-2 py-0.5 rounded-full text-[10px] font-bold uppercase tracking-wider shrink-0"
-                      style={{
-                        backgroundColor: STAGES[item.stage].badgeBg,
-                        color: STAGES[item.stage].textColor,
-                      }}
-                    >
-                      {STAGES[item.stage].name}
-                    </span>
+                    <div className="flex items-center gap-2 shrink-0">
+                      <span
+                        className="px-2 py-0.5 rounded-full text-[10px] font-bold uppercase tracking-wider shrink-0"
+                        style={{
+                          backgroundColor: STAGES[item.stage].badgeBg,
+                          color: STAGES[item.stage].textColor,
+                        }}
+                      >
+                        {STAGES[item.stage].name}
+                      </span>
+                      {!item.isPublished && (
+                        <button
+                          type="button"
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            removeChannelSchedule(item.fichaId, item.channelId);
+                          }}
+                          className="w-7 h-7 rounded-lg bg-black/[0.03] dark:bg-white/[0.05] hover:bg-rose-50 dark:hover:bg-rose-950/40 text-neutral-400 hover:text-rose-600 dark:hover:text-rose-400 flex items-center justify-center transition-all cursor-pointer opacity-70 group-hover:opacity-100"
+                          title="Retirar entrega del calendario"
+                          aria-label={`Retirar entrega de ${item.title}`}
+                        >
+                          <Trash2 className="w-3.5 h-3.5" />
+                        </button>
+                      )}
+                    </div>
                   </div>
                 ))}
               </div>
@@ -916,8 +970,9 @@ export function CalendarView() {
                 <div
                   key={mIdx}
                   onClick={() => {
-                    const newDate = new Date(Date.UTC(currentYear, mIdx, 1));
-                    setSelectedDateStr(getBogotaDateString(newDate));
+                    const newDateStr = `${currentYear}-${String(mIdx + 1).padStart(2, '0')}-01`;
+                    setNavDateStr(newDateStr);
+                    setSelectedDateStr(null);
                     setCalendarMode('mes');
                   }}
                   className="p-4 rounded-2xl bg-[#F8F9FA] hover:bg-white dark:bg-[#1c1c24] dark:hover:bg-[#22222c] border border-black/[0.07] dark:border-white/[0.08] hover:border-black/30 dark:hover:border-white/30 transition-all cursor-pointer shadow-[0_1px_2px_rgba(0,0,0,0.02)] group flex flex-col justify-between"
@@ -952,6 +1007,12 @@ export function CalendarView() {
           </div>
         </div>
       )}
+      {/* Apple Design Premium Quick Schedule Modal */}
+      <ScheduleDeliveryModal
+        isOpen={isScheduleModalOpen}
+        onClose={() => setIsScheduleModalOpen(false)}
+        defaultDate={selectedDateStr || navDateStr}
+      />
     </div>
   );
 }

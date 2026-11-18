@@ -55,6 +55,7 @@ export function BoardView() {
     toggleTaskStatus,
     setIsQuickCaptureOpen,
     removeChannelSchedule,
+    openCalendarAtDate,
   } = useSoulmar();
 
   const currentMonday = getWeekMonday();
@@ -853,7 +854,13 @@ export function BoardView() {
               <div className="flex items-center gap-2" onClick={(e) => e.stopPropagation()}>
                 <button
                   type="button"
-                  onClick={() => setActiveTab('calendario')}
+                  onClick={() => {
+                    if (upcomingSchedule.length > 0) {
+                      openCalendarAtDate(upcomingSchedule[0].date);
+                    } else {
+                      setActiveTab('calendario');
+                    }
+                  }}
                   className="text-xs text-neutral-600 dark:text-neutral-300 hover:text-black dark:hover:text-white font-semibold flex items-center gap-1 cursor-pointer transition-colors"
                 >
                   <span>Ver calendario</span>
@@ -888,10 +895,11 @@ export function BoardView() {
                     <p className="text-xs text-neutral-400">No hay publicaciones programadas pendientes.</p>
                   </div>
                 ) : (
-                  <div className="space-y-2 mt-3.5">
-                    {upcomingSchedule.slice(0, 4).map((item, idx) => {
+                  <div className="space-y-2 mt-3.5 max-h-[420px] overflow-y-auto pr-0.5 custom-scrollbar">
+                    {upcomingSchedule.map((item, idx) => {
                       const parsed = parseBogotaDate(item.date);
-                      const dayName = new Intl.DateTimeFormat('es-CO', { weekday: 'short' }).format(parsed).toUpperCase().replace('.', '');
+                      const dayName = new Intl.DateTimeFormat('es-CO', { timeZone: 'America/Bogota', weekday: 'short' }).format(parsed).toUpperCase().replace('.', '');
+                      const monthName = new Intl.DateTimeFormat('es-CO', { timeZone: 'America/Bogota', month: 'short' }).format(parsed).toUpperCase().replace('.', '');
                       const dayNum = parsed.getUTCDate();
                       const channel = INITIAL_CHANNELS.find((ch) => ch.id === item.channelId);
                       const stage = STAGES[item.stage];
@@ -905,13 +913,25 @@ export function BoardView() {
                         >
                           <div className="flex items-center gap-3 min-w-0">
                             {/* Apple Calendar Tile */}
-                            <div className="w-11 h-11 rounded-xl bg-white dark:bg-white/[0.08] border border-black/[0.06] dark:border-white/10 flex flex-col items-center justify-center shrink-0 shadow-2xs group-hover:scale-105 transition-transform">
-                              <span className="text-[9px] font-bold text-neutral-400 dark:text-neutral-400 uppercase tracking-wider leading-none">
-                                {dayName}
-                              </span>
-                              <span className="text-sm font-bold text-black dark:text-white font-title leading-tight mt-0.5">
-                                {dayNum}
-                              </span>
+                            <div
+                              onClick={(e) => {
+                                e.stopPropagation();
+                                openCalendarAtDate(item.date);
+                              }}
+                              className="w-12 h-12 rounded-xl bg-white dark:bg-white/[0.08] border border-black/[0.06] dark:border-white/10 flex flex-col items-center justify-center shrink-0 shadow-2xs group-hover:scale-105 transition-transform overflow-hidden cursor-pointer"
+                              title={`Ir al día ${dayNum} de ${monthName} en el Calendario`}
+                            >
+                              <div className="w-full bg-rose-500/10 dark:bg-rose-500/20 text-rose-600 dark:text-rose-400 text-[8px] font-bold uppercase tracking-wider text-center py-0.5 border-b border-black/[0.04] dark:border-white/[0.06]">
+                                {monthName}
+                              </div>
+                              <div className="flex-1 flex flex-col items-center justify-center leading-none py-0.5">
+                                <span className="text-sm font-bold text-black dark:text-white font-title">
+                                  {dayNum}
+                                </span>
+                                <span className="text-[8px] font-bold text-neutral-400 dark:text-neutral-400 uppercase tracking-tight">
+                                  {dayName}
+                                </span>
+                              </div>
                             </div>
 
                             {/* Title & Metadata */}
@@ -961,6 +981,20 @@ export function BoardView() {
                               {stage?.name || item.stage}
                             </span>
 
+                            {/* Go to calendar direct button */}
+                            <button
+                              type="button"
+                              onClick={(e) => {
+                                e.stopPropagation();
+                                openCalendarAtDate(item.date);
+                              }}
+                              className="w-7 h-7 rounded-xl flex items-center justify-center text-neutral-400 hover:text-black dark:hover:text-white hover:bg-black/[0.04] dark:hover:bg-white/[0.08] transition-all cursor-pointer opacity-70 group-hover:opacity-100"
+                              title="Ver entrega en el calendario"
+                              aria-label="Ver entrega en el calendario"
+                            >
+                              <Calendar className="w-3.5 h-3.5" />
+                            </button>
+
                             {/* Intuitive Delete Schedule Button */}
                             <button
                               type="button"
@@ -968,7 +1002,7 @@ export function BoardView() {
                                 e.stopPropagation();
                                 removeChannelSchedule(item.fichaId, item.channelId);
                               }}
-                              className="w-7 h-7 rounded-xl flex items-center justify-center text-neutral-400 hover:text-red-500 hover:bg-red-50 dark:hover:bg-red-500/10 transition-all cursor-pointer opacity-75 hover:opacity-100"
+                              className="w-7 h-7 rounded-xl flex items-center justify-center text-neutral-400 hover:text-red-500 hover:bg-red-50 dark:hover:bg-red-500/10 transition-all cursor-pointer opacity-70 group-hover:opacity-100"
                               title="Eliminar entrega de la agenda"
                               aria-label="Eliminar entrega"
                             >
@@ -997,7 +1031,7 @@ export function BoardView() {
           {!isEditorialAgendaCollapsed && (
             <div className="mt-4 pt-3 border-t border-black/[0.04] dark:border-white/[0.08] flex items-center justify-between text-[11px] text-neutral-400">
               <span>Zona horaria Bogotá (UTC-5)</span>
-              <span>{upcomingSchedule.length} entrega{upcomingSchedule.length === 1 ? '' : 's'} en cola</span>
+              <span>{upcomingSchedule.length} entrega{upcomingSchedule.length === 1 ? '' : 's'} sincronizadas con calendario</span>
             </div>
           )}
         </div>

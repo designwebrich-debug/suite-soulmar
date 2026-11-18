@@ -40,6 +40,9 @@ interface SoulmarContextType {
   selectedFichaId: string | null;
   openFicha: (id: string) => void;
   closeFicha: () => void;
+  calendarFocusedDate: string | null;
+  setCalendarFocusedDate: (date: string | null) => void;
+  openCalendarAtDate: (dateStr: string) => void;
 
   // Filters
   filterStage: StageId | 'all';
@@ -118,6 +121,7 @@ export function SoulmarProvider({ children }: { children: React.ReactNode }) {
   // Navigation
   const [activeTab, setActiveTab] = useState<'tablero' | 'calendario' | 'fichas' | 'biblioteca' | 'publicaciones'>('tablero');
   const [selectedFichaId, setSelectedFichaId] = useState<string | null>(null);
+  const [calendarFocusedDate, setCalendarFocusedDate] = useState<string | null>(null);
 
   // Filters
   const [filterStage, setFilterStage] = useState<StageId | 'all'>('all');
@@ -326,6 +330,11 @@ export function SoulmarProvider({ children }: { children: React.ReactNode }) {
 
   const closeFicha = useCallback(() => {
     setSelectedFichaId(null);
+  }, []);
+
+  const openCalendarAtDate = useCallback((dateStr: string) => {
+    setCalendarFocusedDate(dateStr);
+    setActiveTab('calendario');
   }, []);
 
   const clearFilters = useCallback(() => {
@@ -774,6 +783,9 @@ export function SoulmarProvider({ children }: { children: React.ReactNode }) {
       selectedFichaId,
       openFicha,
       closeFicha,
+      calendarFocusedDate,
+      setCalendarFocusedDate,
+      openCalendarAtDate,
 
       filterStage,
       setFilterStage,
@@ -841,6 +853,8 @@ export function SoulmarProvider({ children }: { children: React.ReactNode }) {
       selectedFichaId,
       openFicha,
       closeFicha,
+      calendarFocusedDate,
+      openCalendarAtDate,
       filterStage,
       filterChannel,
       filterAssignee,

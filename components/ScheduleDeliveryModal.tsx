@@ -297,6 +297,7 @@ export function ScheduleDeliveryModal({
   const monthName = new Intl.DateTimeFormat('es-CO', {
     month: 'long',
     year: 'numeric',
+    timeZone: 'UTC',
   }).format(new Date(Date.UTC(currentYear, currentMonth, 1)));
 
   const firstDayOfMonth = new Date(Date.UTC(currentYear, currentMonth, 1)).getUTCDay();
