@@ -421,141 +421,9 @@ export function BoardView() {
         </div>
       </div>
 
-      {/* Apple Two-Column Overview: Agenda de Publicación & Checklist de Producción */}
+      {/* Apple Two-Column Overview: Checklist de Producción (Izquierda) & Agenda Editorial (Derecha) */}
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-5 items-stretch">
-        {/* Card 1: Agenda Editorial (Apple Calendar Up Next Style) */}
-        <div className="rounded-3xl bg-white dark:bg-[#15151A] border border-black/[0.06] dark:border-white/10 shadow-[0_4px_24px_rgba(0,0,0,0.03)] dark:shadow-[0_4px_24px_rgba(0,0,0,0.3)] p-5 flex flex-col justify-between">
-          <div>
-            {/* Header */}
-            <div className="flex items-center justify-between pb-3.5 border-b border-black/[0.04] dark:border-white/[0.08]">
-              <div className="flex items-center gap-2.5">
-                <div className="w-8 h-8 rounded-full bg-black/[0.04] dark:bg-white/[0.08] flex items-center justify-center text-neutral-800 dark:text-neutral-200">
-                  <Calendar className="w-4 h-4" />
-                </div>
-                <div>
-                  <h4 className="font-bold text-sm text-black dark:text-white font-title">
-                    Agenda Editorial
-                  </h4>
-                  <p className="text-[11px] text-neutral-400 dark:text-neutral-500">
-                    Próximas salidas programadas
-                  </p>
-                </div>
-              </div>
-
-              <button
-                type="button"
-                onClick={() => setActiveTab('calendario')}
-                className="text-xs text-neutral-600 dark:text-neutral-300 hover:text-black dark:hover:text-white font-semibold flex items-center gap-1 cursor-pointer transition-colors"
-              >
-                <span>Ver calendario</span>
-                <ArrowRight className="w-3.5 h-3.5" />
-              </button>
-            </div>
-
-            {/* List */}
-            {upcomingSchedule.length === 0 ? (
-              <div className="py-12 text-center flex flex-col items-center justify-center">
-                <div className="w-10 h-10 rounded-full bg-black/[0.03] dark:bg-white/[0.05] flex items-center justify-center text-neutral-400 mb-2">
-                  <Calendar className="w-5 h-5 opacity-40" />
-                </div>
-                <p className="text-xs text-neutral-400">No hay publicaciones programadas pendientes.</p>
-              </div>
-            ) : (
-              <div className="space-y-2 mt-3.5">
-                {upcomingSchedule.slice(0, 4).map((item, idx) => {
-                  const parsed = parseBogotaDate(item.date);
-                  const dayName = new Intl.DateTimeFormat('es-CO', { weekday: 'short' }).format(parsed).toUpperCase().replace('.', '');
-                  const dayNum = parsed.getUTCDate();
-                  const channel = INITIAL_CHANNELS.find((ch) => ch.id === item.channelId);
-                  const stage = STAGES[item.stage];
-                  const chColor = channel?.id === 'tiktok' ? '#155DFC' : channel?.color || '#888';
-
-                  return (
-                    <div
-                      key={`${item.fichaId}-${item.channelId}-${idx}`}
-                      onClick={() => openFicha(item.fichaId)}
-                      className="p-3 rounded-2xl bg-black/[0.02] dark:bg-white/[0.03] hover:bg-black/[0.05] dark:hover:bg-white/[0.06] border border-black/[0.04] dark:border-white/[0.06] flex items-center justify-between gap-3 transition-all cursor-pointer group"
-                    >
-                      <div className="flex items-center gap-3 min-w-0">
-                        {/* Apple Calendar Tile */}
-                        <div className="w-11 h-11 rounded-xl bg-white dark:bg-white/[0.08] border border-black/[0.06] dark:border-white/10 flex flex-col items-center justify-center shrink-0 shadow-2xs group-hover:scale-105 transition-transform">
-                          <span className="text-[9px] font-bold text-neutral-400 dark:text-neutral-400 uppercase tracking-wider leading-none">
-                            {dayName}
-                          </span>
-                          <span className="text-sm font-bold text-black dark:text-white font-title leading-tight mt-0.5">
-                            {dayNum}
-                          </span>
-                        </div>
-
-                        {/* Title & Metadata */}
-                        <div className="min-w-0">
-                          <div className="text-xs font-semibold text-black dark:text-white truncate group-hover:text-black dark:group-hover:text-white">
-                            {item.title}
-                          </div>
-                          <div className="text-[11px] text-neutral-500 dark:text-neutral-400 flex items-center gap-1.5 mt-0.5 truncate">
-                            <span
-                              className="w-2 h-2 rounded-full shrink-0"
-                              style={{ backgroundColor: chColor }}
-                            />
-                            <span className="font-medium text-neutral-700 dark:text-neutral-300">
-                              {channel?.name || item.channelId}
-                            </span>
-                            {item.time && (
-                              <>
-                                <span>·</span>
-                                <span className="flex items-center gap-1">
-                                  <Clock className="w-3 h-3 text-neutral-400" />
-                                  <span>{item.time}</span>
-                                </span>
-                              </>
-                            )}
-                            {item.format && (
-                              <>
-                                <span>·</span>
-                                <span className="text-[10px] text-neutral-400">
-                                  {item.format}
-                                </span>
-                              </>
-                            )}
-                          </div>
-                        </div>
-                      </div>
-
-                      {/* Stage status pill */}
-                      <span
-                        className="px-2.5 py-0.5 rounded-full text-[10px] font-semibold uppercase shrink-0 border"
-                        style={{
-                          backgroundColor: stage ? `${stage.color}15` : '#88888815',
-                          color: stage?.color || '#888',
-                          borderColor: stage ? `${stage.color}30` : '#88888830',
-                        }}
-                      >
-                        {stage?.name || item.stage}
-                      </span>
-                    </div>
-                  );
-                })}
-
-                {/* Subtle add/schedule slot to balance card height */}
-                <button
-                  type="button"
-                  onClick={() => setActiveTab('calendario')}
-                  className="w-full p-2.5 rounded-2xl border border-dashed border-black/10 dark:border-white/10 hover:border-black/20 dark:hover:border-white/20 hover:bg-black/[0.02] dark:hover:bg-white/[0.03] flex items-center justify-center gap-2 text-xs font-medium text-neutral-400 hover:text-black dark:hover:text-white transition-all cursor-pointer"
-                >
-                  <Plus className="w-3.5 h-3.5" />
-                  <span>Programar nueva entrega en calendario</span>
-                </button>
-              </div>
-            )}
-          </div>
-
-          <div className="mt-4 pt-3 border-t border-black/[0.04] dark:border-white/[0.08] flex items-center justify-between text-[11px] text-neutral-400">
-            <span>Zona horaria Bogotá (UTC-5)</span>
-            <span>{upcomingSchedule.length} entrega{upcomingSchedule.length === 1 ? '' : 's'} en cola</span>
-          </div>
-        </div>
-
-        {/* Card 2: Checklist Editorial (Apple Reminders Style, De-saturated, Collapsible Completed) */}
+        {/* Card 1 (Izquierda): Checklist Editorial / Tareas de Producción */}
         <div className="rounded-3xl bg-white dark:bg-[#15151A] border border-black/[0.06] dark:border-white/10 shadow-[0_4px_24px_rgba(0,0,0,0.03)] dark:shadow-[0_4px_24px_rgba(0,0,0,0.3)] p-5 flex flex-col justify-between">
           <div>
             {/* Header */}
@@ -907,6 +775,138 @@ export function BoardView() {
               <span>{pendingCount} pendiente{pendingCount === 1 ? '' : 's'} de {activeTaskProfile.name.split(' ')[0]}</span>
             )}
             <span>{profileScopeTasks.length} total</span>
+          </div>
+        </div>
+
+        {/* Card 2 (Derecha): Agenda Editorial (Apple Calendar Up Next Style) */}
+        <div className="rounded-3xl bg-white dark:bg-[#15151A] border border-black/[0.06] dark:border-white/10 shadow-[0_4px_24px_rgba(0,0,0,0.03)] dark:shadow-[0_4px_24px_rgba(0,0,0,0.3)] p-5 flex flex-col justify-between">
+          <div>
+            {/* Header */}
+            <div className="flex items-center justify-between pb-3.5 border-b border-black/[0.04] dark:border-white/[0.08]">
+              <div className="flex items-center gap-2.5">
+                <div className="w-8 h-8 rounded-full bg-black/[0.04] dark:bg-white/[0.08] flex items-center justify-center text-neutral-800 dark:text-neutral-200">
+                  <Calendar className="w-4 h-4" />
+                </div>
+                <div>
+                  <h4 className="font-bold text-sm text-black dark:text-white font-title">
+                    Agenda Editorial
+                  </h4>
+                  <p className="text-[11px] text-neutral-400 dark:text-neutral-500">
+                    Próximas salidas programadas
+                  </p>
+                </div>
+              </div>
+
+              <button
+                type="button"
+                onClick={() => setActiveTab('calendario')}
+                className="text-xs text-neutral-600 dark:text-neutral-300 hover:text-black dark:hover:text-white font-semibold flex items-center gap-1 cursor-pointer transition-colors"
+              >
+                <span>Ver calendario</span>
+                <ArrowRight className="w-3.5 h-3.5" />
+              </button>
+            </div>
+
+            {/* List */}
+            {upcomingSchedule.length === 0 ? (
+              <div className="py-12 text-center flex flex-col items-center justify-center">
+                <div className="w-10 h-10 rounded-full bg-black/[0.03] dark:bg-white/[0.05] flex items-center justify-center text-neutral-400 mb-2">
+                  <Calendar className="w-5 h-5 opacity-40" />
+                </div>
+                <p className="text-xs text-neutral-400">No hay publicaciones programadas pendientes.</p>
+              </div>
+            ) : (
+              <div className="space-y-2 mt-3.5">
+                {upcomingSchedule.slice(0, 4).map((item, idx) => {
+                  const parsed = parseBogotaDate(item.date);
+                  const dayName = new Intl.DateTimeFormat('es-CO', { weekday: 'short' }).format(parsed).toUpperCase().replace('.', '');
+                  const dayNum = parsed.getUTCDate();
+                  const channel = INITIAL_CHANNELS.find((ch) => ch.id === item.channelId);
+                  const stage = STAGES[item.stage];
+                  const chColor = channel?.id === 'tiktok' ? '#155DFC' : channel?.color || '#888';
+
+                  return (
+                    <div
+                      key={`${item.fichaId}-${item.channelId}-${idx}`}
+                      onClick={() => openFicha(item.fichaId)}
+                      className="p-3 rounded-2xl bg-black/[0.02] dark:bg-white/[0.03] hover:bg-black/[0.05] dark:hover:bg-white/[0.06] border border-black/[0.04] dark:border-white/[0.06] flex items-center justify-between gap-3 transition-all cursor-pointer group"
+                    >
+                      <div className="flex items-center gap-3 min-w-0">
+                        {/* Apple Calendar Tile */}
+                        <div className="w-11 h-11 rounded-xl bg-white dark:bg-white/[0.08] border border-black/[0.06] dark:border-white/10 flex flex-col items-center justify-center shrink-0 shadow-2xs group-hover:scale-105 transition-transform">
+                          <span className="text-[9px] font-bold text-neutral-400 dark:text-neutral-400 uppercase tracking-wider leading-none">
+                            {dayName}
+                          </span>
+                          <span className="text-sm font-bold text-black dark:text-white font-title leading-tight mt-0.5">
+                            {dayNum}
+                          </span>
+                        </div>
+
+                        {/* Title & Metadata */}
+                        <div className="min-w-0">
+                          <div className="text-xs font-semibold text-black dark:text-white truncate group-hover:text-black dark:group-hover:text-white">
+                            {item.title}
+                          </div>
+                          <div className="text-[11px] text-neutral-500 dark:text-neutral-400 flex items-center gap-1.5 mt-0.5 truncate">
+                            <span
+                              className="w-2 h-2 rounded-full shrink-0"
+                              style={{ backgroundColor: chColor }}
+                            />
+                            <span className="font-medium text-neutral-700 dark:text-neutral-300">
+                              {channel?.name || item.channelId}
+                            </span>
+                            {item.time && (
+                              <>
+                                <span>·</span>
+                                <span className="flex items-center gap-1">
+                                  <Clock className="w-3 h-3 text-neutral-400" />
+                                  <span>{item.time}</span>
+                                </span>
+                              </>
+                            )}
+                            {item.format && (
+                              <>
+                                <span>·</span>
+                                <span className="text-[10px] text-neutral-400">
+                                  {item.format}
+                                </span>
+                              </>
+                            )}
+                          </div>
+                        </div>
+                      </div>
+
+                      {/* Stage status pill */}
+                      <span
+                        className="px-2.5 py-0.5 rounded-full text-[10px] font-semibold uppercase shrink-0 border"
+                        style={{
+                          backgroundColor: stage ? `${stage.color}15` : '#88888815',
+                          color: stage?.color || '#888',
+                          borderColor: stage ? `${stage.color}30` : '#88888830',
+                        }}
+                      >
+                        {stage?.name || item.stage}
+                      </span>
+                    </div>
+                  );
+                })}
+
+                {/* Subtle add/schedule slot to balance card height */}
+                <button
+                  type="button"
+                  onClick={() => setActiveTab('calendario')}
+                  className="w-full p-2.5 rounded-2xl border border-dashed border-black/10 dark:border-white/10 hover:border-black/20 dark:hover:border-white/20 hover:bg-black/[0.02] dark:hover:bg-white/[0.03] flex items-center justify-center gap-2 text-xs font-medium text-neutral-400 hover:text-black dark:hover:text-white transition-all cursor-pointer"
+                >
+                  <Plus className="w-3.5 h-3.5" />
+                  <span>Programar nueva entrega en calendario</span>
+                </button>
+              </div>
+            )}
+          </div>
+
+          <div className="mt-4 pt-3 border-t border-black/[0.04] dark:border-white/[0.08] flex items-center justify-between text-[11px] text-neutral-400">
+            <span>Zona horaria Bogotá (UTC-5)</span>
+            <span>{upcomingSchedule.length} entrega{upcomingSchedule.length === 1 ? '' : 's'} en cola</span>
           </div>
         </div>
       </div>
