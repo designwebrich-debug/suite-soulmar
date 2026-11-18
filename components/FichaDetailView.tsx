@@ -27,6 +27,7 @@ import {
   FileEdit,
   Save,
   Image as ImageIcon,
+  Lock,
 } from 'lucide-react';
 import { getBogotaDateString, formatShortDate } from '@/lib/date-utils';
 
@@ -1077,30 +1078,54 @@ export function FichaDetailView({ fichaId }: Props) {
                       No hay tareas vinculadas a esta ficha.
                     </div>
                   ) : (
-                    fichaTasks.map((t) => (
-                      <div
-                        key={t.id}
-                        className="py-2.5 flex items-center justify-between gap-3"
-                      >
-                        <button
-                          type="button"
-                          onClick={() => toggleTaskStatus(t.id)}
-                          className="flex items-center gap-2.5 text-left cursor-pointer group"
+                    fichaTasks.map((t) => {
+                      const isMine = currentUser?.id === t.assigneeId;
+                      const assigneeName = profiles.find((p) => p.id === t.assigneeId)?.name || 'su responsable';
+
+                      return (
+                        <div
+                          key={t.id}
+                          className="py-2.5 flex items-center justify-between gap-3"
                         >
-                          {t.status === 'completada' ? (
-                            <CheckCircle2 className="w-4 h-4 text-black shrink-0" />
-                          ) : (
-                            <Circle className="w-4 h-4 text-neutral-400 group-hover:text-black shrink-0" />
-                          )}
-                          <span className={`text-xs ${t.status === 'completada' ? 'line-through text-neutral-400' : 'text-black'}`}>
-                            {t.title}
-                          </span>
-                        </button>
-                        <span className="text-[11px] text-neutral-500 font-mono">
-                          {t.dueDate}
-                        </span>
-                      </div>
-                    ))
+                          <button
+                            type="button"
+                            onClick={() => {
+                              if (!isMine) {
+                                showToast(`Esta tarea le corresponde a ${assigneeName}. Solo su perfil puede marcarla.`);
+                                return;
+                              }
+                              toggleTaskStatus(t.id);
+                            }}
+                            disabled={!isMine}
+                            className={`flex items-center gap-2.5 text-left ${
+                              isMine ? 'cursor-pointer group' : 'cursor-not-allowed opacity-60'
+                            }`}
+                            title={isMine ? 'Marcar tarea' : `Solo ${assigneeName} puede marcar esta tarea`}
+                          >
+                            {t.status === 'completada' ? (
+                              <CheckCircle2 className="w-4 h-4 text-black shrink-0" />
+                            ) : isMine ? (
+                              <Circle className="w-4 h-4 text-neutral-400 group-hover:text-black shrink-0" />
+                            ) : (
+                              <Lock className="w-3.5 h-3.5 text-neutral-400 shrink-0" />
+                            )}
+                            <span className={`text-xs ${t.status === 'completada' ? 'line-through text-neutral-400' : 'text-black'}`}>
+                              {t.title}
+                            </span>
+                          </button>
+                          <div className="flex items-center gap-2">
+                            {!isMine && (
+                              <span className="text-[10px] text-neutral-400">
+                                ({assigneeName.split(' ')[0]})
+                              </span>
+                            )}
+                            <span className="text-[11px] text-neutral-500 font-mono">
+                              {t.dueDate}
+                            </span>
+                          </div>
+                        </div>
+                      );
+                    })
                   )}
                 </div>
               </div>

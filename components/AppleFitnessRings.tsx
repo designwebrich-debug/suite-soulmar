@@ -3,7 +3,7 @@
 import React, { useState } from 'react';
 import { useSoulmar } from '@/context/soulmar-context';
 import { getWeekMonday, isDateInWeek, formatWeekRange, getBogotaDateString } from '@/lib/date-utils';
-import { CheckCircle2, Circle, X, AlertCircle, ArrowRight, BarChart2 } from 'lucide-react';
+import { CheckCircle2, Circle, X, AlertCircle, ArrowRight, BarChart2, Lock } from 'lucide-react';
 
 interface SingleRingProps {
   percent: number;
@@ -146,7 +146,7 @@ function ComparativeDualRing({
 }
 
 export function AppleFitnessRings() {
-  const { profiles, tasks, toggleTaskStatus, openFicha } = useSoulmar();
+  const { currentUser, showToast, profiles, tasks, toggleTaskStatus, openFicha } = useSoulmar();
   const currentMonday = getWeekMonday();
   const [selectedProfileId, setSelectedProfileId] = useState<string | null>(null);
 
@@ -372,9 +372,16 @@ export function AppleFitnessRings() {
                   style={{ backgroundColor: activeModalData.color }}
                 />
                 <div>
-                  <h3 className="font-semibold text-base text-black">
-                    Tareas de {activeModalData.profile.id === 'mariana-caicedo' ? 'Dra. Mariana' : activeModalData.profile.name}
-                  </h3>
+                  <div className="flex items-center gap-2">
+                    <h3 className="font-semibold text-base text-black">
+                      Tareas de {activeModalData.profile.id === 'mariana-caicedo' ? 'Dra. Mariana' : activeModalData.profile.name}
+                    </h3>
+                    {currentUser?.id !== activeModalData.profile.id && (
+                      <span className="text-[10px] uppercase font-bold px-2 py-0.5 rounded-full bg-neutral-100 text-neutral-600 border border-neutral-200">
+                        Solo lectura
+                      </span>
+                    )}
+                  </div>
                   <p className="text-xs text-neutral-500">
                     {activeModalData.profile.roleTitle} · {activeModalData.completed} de {activeModalData.total} completadas ({activeModalData.percent}%)
                   </p>
@@ -397,6 +404,8 @@ export function AppleFitnessRings() {
               ) : (
                 activeModalData.tasks.map((task) => {
                   const isDone = task.status === 'completada';
+                  const isMine = currentUser?.id === task.assigneeId;
+
                   return (
                     <div
                       key={task.id}
@@ -404,24 +413,49 @@ export function AppleFitnessRings() {
                         isDone ? 'bg-neutral-50 border-neutral-100' : 'bg-white border-neutral-200'
                       }`}
                     >
-                      <button
-                        onClick={() => toggleTaskStatus(task.id)}
-                        className="flex items-start gap-3 text-left flex-1 cursor-pointer group"
-                      >
-                        {isDone ? (
-                          <CheckCircle2 className="w-5 h-5 text-black shrink-0 mt-0.5" />
-                        ) : (
-                          <Circle className="w-5 h-5 text-neutral-400 group-hover:text-black shrink-0 mt-0.5 transition-colors" />
-                        )}
-                        <div>
-                          <div className={`text-sm font-medium ${isDone ? 'line-through text-neutral-400' : 'text-black'}`}>
+                      <div className="flex items-start gap-3 text-left flex-1 min-w-0">
+                        <button
+                          type="button"
+                          onClick={() => {
+                            if (!isMine) {
+                              showToast(`Esta tarea le corresponde a ${activeModalData.profile.name}. Solo su perfil puede marcarla.`);
+                              return;
+                            }
+                            toggleTaskStatus(task.id);
+                          }}
+                          disabled={!isMine}
+                          className={`mt-0.5 shrink-0 ${isMine ? 'cursor-pointer' : 'cursor-not-allowed opacity-50'}`}
+                          title={isMine ? 'Marcar tarea' : `Solo ${activeModalData.profile.name} puede marcar esta tarea`}
+                        >
+                          {isDone ? (
+                            <CheckCircle2 className="w-5 h-5 text-black shrink-0" />
+                          ) : isMine ? (
+                            <Circle className="w-5 h-5 text-neutral-400 group-hover:text-black shrink-0 transition-colors" />
+                          ) : (
+                            <Lock className="w-4 h-4 text-neutral-400 shrink-0 mt-0.5" />
+                          )}
+                        </button>
+
+                        <div className="min-w-0 flex-1">
+                          <div
+                            onClick={() => {
+                              if (!isMine) {
+                                showToast(`Esta tarea le corresponde a ${activeModalData.profile.name}. Solo su perfil puede marcarla.`);
+                                return;
+                              }
+                              toggleTaskStatus(task.id);
+                            }}
+                            className={`text-sm font-medium truncate ${
+                              isDone ? 'line-through text-neutral-400' : isMine ? 'text-black cursor-pointer' : 'text-neutral-700 cursor-default'
+                            }`}
+                          >
                             {task.title}
                           </div>
                           <div className="text-xs text-neutral-500 mt-0.5">
-                            Vence: {task.dueDate} {task.fichaId && `· Ficha: #${task.fichaId}`}
+                            Vence: {task.dueDate} {task.fichaId && `· Ficha: #${task.fichaId}`} {!isMine && '· (Solo lectura)'}
                           </div>
                         </div>
-                      </button>
+                      </div>
 
                       {task.fichaId && (
                         <button

@@ -36,7 +36,6 @@ import { getWeekMonday, isDateInWeek, formatShortDate, getBogotaDateString, pars
 export function BoardView() {
   const {
     currentUser,
-    switchUser,
     showToast,
     fichas,
     tasks,
@@ -687,13 +686,9 @@ export function BoardView() {
                     Tareas de <strong>{activeTaskProfile.name}</strong> (Solo lectura).
                   </span>
                 </div>
-                <button
-                  type="button"
-                  onClick={() => switchUser(selectedTaskProfileId)}
-                  className="px-2 py-0.5 rounded-lg bg-black text-white dark:bg-white dark:text-black text-[10px] font-bold shrink-0 hover:opacity-85 transition-opacity cursor-pointer"
-                >
-                  Activar perfil
-                </button>
+                <span className="px-2 py-0.5 rounded-full bg-amber-500/20 text-amber-800 dark:text-amber-200 text-[10px] font-bold uppercase tracking-wider shrink-0">
+                  Solo lectura
+                </span>
               </div>
             )}
 

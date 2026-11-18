@@ -10,7 +10,6 @@ export function ProfileModal() {
     setIsProfileModalOpen,
     currentUser,
     profiles,
-    switchUser,
     updateProfile,
     showToast,
   } = useSoulmar();
@@ -60,41 +59,25 @@ export function ProfileModal() {
           </button>
         </div>
 
-        {/* Quick User Switcher between the 2 authorized accounts */}
-        <div className="p-3.5 rounded-2xl bg-neutral-50 border border-neutral-200/80 space-y-2">
-          <div className="flex items-center justify-between text-xs font-semibold text-neutral-600">
-            <span>Cambiar usuario activo (Desarrollo / Validación):</span>
-            <span className="text-[10px] text-neutral-400 uppercase font-mono">2 cuentas</span>
+        {/* Active Profile Identity Card */}
+        {currentUser && (
+          <div className="p-3.5 rounded-2xl bg-neutral-50 border border-neutral-200/80 flex items-center justify-between gap-3">
+            <div className="flex items-center gap-3 min-w-0">
+              <img
+                src={currentUser.avatarUrl}
+                alt={currentUser.name}
+                className="w-10 h-10 rounded-full object-cover border border-black/10 shrink-0"
+              />
+              <div className="truncate">
+                <div className="text-sm font-bold text-black truncate">{currentUser.name}</div>
+                <div className="text-xs text-neutral-500 truncate">{currentUser.roleTitle}</div>
+              </div>
+            </div>
+            <span className="px-2.5 py-1 rounded-full bg-emerald-500/15 text-emerald-800 text-[10px] font-bold uppercase tracking-wider shrink-0">
+              Sesión activa
+            </span>
           </div>
-
-          <div className="grid grid-cols-2 gap-2">
-            {profiles.map((p) => {
-              const isActive = currentUser?.id === p.id;
-              return (
-                <button
-                  key={p.id}
-                  type="button"
-                  onClick={() => switchUser(p.id)}
-                  className={`p-2 rounded-xl text-left border flex items-center gap-2 transition-all cursor-pointer ${
-                    isActive
-                      ? 'bg-white border-black shadow-xs font-bold'
-                      : 'bg-white/60 border-neutral-200 hover:bg-white text-neutral-600'
-                  }`}
-                >
-                  <img
-                    src={p.avatarUrl}
-                    alt={p.name}
-                    className="w-7 h-7 rounded-full object-cover border border-black/10"
-                  />
-                  <div className="truncate">
-                    <div className="text-xs text-black truncate">{p.name}</div>
-                    <div className="text-[10px] text-neutral-400 truncate">{p.roleTitle}</div>
-                  </div>
-                </button>
-              );
-            })}
-          </div>
-        </div>
+        )}
 
         {/* Edit Current Profile Form */}
         {currentUser && (
