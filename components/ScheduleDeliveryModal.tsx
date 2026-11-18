@@ -480,8 +480,8 @@ export function ScheduleDeliveryModal({
                   onChange={(e) => setNewTitle(e.target.value)}
                   placeholder="¿Cuál es el título o tema de la entrega?"
                   autoFocus
-                  style={{ outline: 'none', border: 'none', boxShadow: 'none' }}
-                  className="w-full text-[17px] font-semibold text-neutral-900 dark:text-neutral-100 placeholder:text-neutral-400/80 dark:placeholder:text-neutral-500 bg-transparent border-0 outline-none p-0 focus:outline-none focus:ring-0 focus:border-0 leading-snug"
+                  style={{ outline: 'none', border: 'none', boxShadow: 'none', backgroundColor: 'transparent' }}
+                  className="w-full text-[17px] font-semibold text-neutral-900 dark:text-neutral-100 placeholder:text-neutral-400/80 dark:placeholder:text-neutral-500 bg-transparent !bg-transparent border-0 !border-0 outline-none p-0 focus:outline-none focus:ring-0 focus:border-0 leading-snug"
                 />
 
                 {/* Formats Pills */}
@@ -535,8 +535,8 @@ export function ScheduleDeliveryModal({
                         onChange={(e) => setFichaSearchQuery(e.target.value)}
                         placeholder="Buscar por título o formato..."
                         autoFocus
-                        style={{ outline: 'none', border: 'none', boxShadow: 'none' }}
-                        className="w-full bg-transparent text-xs text-neutral-900 dark:text-white placeholder:text-neutral-400 outline-none p-0 border-0 focus:ring-0"
+                        style={{ outline: 'none', border: 'none', boxShadow: 'none', backgroundColor: 'transparent' }}
+                        className="w-full bg-transparent !bg-transparent text-xs text-neutral-900 dark:text-white placeholder:text-neutral-400 outline-none p-0 border-0 focus:ring-0"
                       />
                     </div>
 

@@ -293,12 +293,20 @@ html.dark .btn-secondary:hover {
 }
 
 /* Form fields in Dark Mode */
-html.dark input:not([type="checkbox"]):not([type="radio"]),
-html.dark textarea,
-html.dark select {
+html.dark input:not([type="checkbox"]):not([type="radio"]):not(.bg-transparent):not([class*="bg-transparent"]):not(.search-seamless-input),
+html.dark textarea:not(.bg-transparent):not([class*="bg-transparent"]),
+html.dark select:not(.bg-transparent):not([class*="bg-transparent"]) {
   background-color: #181820;
   color: #ffffff;
   border-color: rgba(255, 255, 255, 0.12);
+}
+
+html.dark input.bg-transparent,
+html.dark input[class*="bg-transparent"],
+html.dark textarea.bg-transparent,
+html.dark textarea[class*="bg-transparent"] {
+  background-color: transparent !important;
+  border-color: transparent !important;
 }
 html.dark input::placeholder,
 html.dark textarea::placeholder {
