@@ -2,18 +2,17 @@
 
 import React, { useState, useEffect } from 'react';
 import { useSoulmar } from '@/context/soulmar-context';
-import { INITIAL_CHANNELS, CONTENT_FORMATS } from '@/lib/constants';
+import { CONTENT_FORMATS } from '@/lib/constants';
 import {
   X,
-  Calendar,
+  Calendar as CalendarIcon,
   Clock,
   Sparkles,
-  CheckCircle2,
   Layers,
   Check,
   Plus,
-  Send,
-  User,
+  ArrowRight,
+  Globe,
   ListTodo,
 } from 'lucide-react';
 import {
@@ -29,6 +28,92 @@ interface ScheduleDeliveryModalProps {
   defaultFichaId?: string;
 }
 
+// Brand SVG Glyphs (Silicon Valley standard icons)
+function InstagramIcon({ className = 'w-4 h-4' }: { className?: string }) {
+  return (
+    <svg className={className} viewBox="0 0 24 24" fill="currentColor">
+      <path d="M12 2.163c3.204 0 3.584.012 4.85.07 3.252.148 4.771 1.691 4.919 4.919.058 1.265.069 1.645.069 4.849 0 3.205-.012 3.584-.069 4.849-.149 3.225-1.664 4.771-4.919 4.919-1.266.058-1.644.07-4.85.07-3.204 0-3.584-.012-4.849-.07-3.26-.149-4.771-1.699-4.919-4.92-.058-1.265-.07-1.644-.07-4.849 0-3.204.013-3.583.07-4.849.149-3.227 1.664-4.771 4.919-4.919 1.266-.057 1.645-.069 4.849-.069zm0-2.163c-3.259 0-3.667.014-4.947.072-4.358.2-6.78 2.618-6.98 6.98-.059 1.281-.073 1.689-.073 4.948 0 3.259.014 3.668.072 4.948.2 4.358 2.618 6.78 6.98 6.98 1.281.058 1.689.072 4.948.072 3.259 0 3.668-.014 4.948-.072 4.354-.2 6.782-2.618 6.979-6.98.059-1.28.073-1.689.073-4.948 0-3.259-.014-3.667-.072-4.947-.196-4.354-2.617-6.78-6.979-6.98-1.281-.059-1.69-.073-4.949-.073zm0 5.838c-3.403 0-6.162 2.759-6.162 6.162s2.759 6.163 6.162 6.163 6.162-2.759 6.162-6.163c0-3.403-2.759-6.162-6.162-6.162zm0 10.162c-2.209 0-4-1.79-4-4 0-2.209 1.791-4 4-4s4 1.791 4 4c0 2.21-1.791 4-4 4zm6.406-11.845c-.796 0-1.441.645-1.441 1.44s.645 1.44 1.441 1.44c.795 0 1.439-.645 1.439-1.44s-.644-1.44-1.439-1.44z" />
+    </svg>
+  );
+}
+
+function YouTubeIcon({ className = 'w-4 h-4' }: { className?: string }) {
+  return (
+    <svg className={className} viewBox="0 0 24 24" fill="currentColor">
+      <path d="M23.498 6.186a3.016 3.016 0 0 0-2.122-2.136C19.505 3.545 12 3.545 12 3.545s-7.505 0-9.377.505A3.017 3.017 0 0 0 .502 6.186C0 8.07 0 12 0 12s0 3.93.502 5.814a3.016 3.016 0 0 0 2.122 2.136c1.871.505 9.376.505 9.376.505s7.505 0 9.377-.505a3.015 3.015 0 0 0 2.122-2.136C24 15.93 24 12 24 12s0-3.93-.502-5.814zM9.545 15.568V8.432L15.818 12l-6.273 3.568z" />
+    </svg>
+  );
+}
+
+function TikTokIcon({ className = 'w-4 h-4' }: { className?: string }) {
+  return (
+    <svg className={className} viewBox="0 0 24 24" fill="currentColor">
+      <path d="M12.525.02c1.31-.02 2.61-.01 3.91-.02.08 1.53.63 3.09 1.75 4.17 1.12 1.11 2.7 1.62 4.24 1.79v4.03c-1.44-.05-2.89-.35-4.2-.97-.57-.26-1.1-.59-1.62-.93-.01 2.92.01 5.84-.02 8.75-.08 1.4-.54 2.79-1.35 3.94-1.31 1.92-3.58 3.17-5.91 3.21-1.43.08-2.86-.31-4.08-1.03-2.02-1.19-3.44-3.37-3.65-5.71-.02-.5-.03-1-.01-1.49.18-1.9 1.12-3.72 2.58-4.96 1.66-1.44 3.98-2.13 6.15-1.72.02 1.48-.04 2.96-.04 4.44-.99-.32-2.15-.23-3.02.37-.63.41-1.11 1.04-1.36 1.75-.21.51-.24 1.07-.14 1.61.24 1.64 1.82 2.86 3.46 2.71 1.34-.04 2.53-.94 2.88-2.23.14-.53.18-1.08.18-1.63V.02z" />
+    </svg>
+  );
+}
+
+function LinkedInIcon({ className = 'w-4 h-4' }: { className?: string }) {
+  return (
+    <svg className={className} viewBox="0 0 24 24" fill="currentColor">
+      <path d="M19 0h-14c-2.761 0-5 2.239-5 5v14c0 2.761 2.239 5 5 5h14c2.762 0 5-2.239 5-5v-14c0-2.761-2.238-5-5-5zm-11 19h-3v-11h3v11zm-1.5-12.268c-.966 0-1.75-.79-1.75-1.764s.784-1.764 1.75-1.764 1.75.79 1.75 1.764-.783 1.764-1.75 1.764zm13.5 12.268h-3v-5.604c0-3.368-4-3.113-4 0v5.604h-3v-11h3v1.765c1.396-2.586 7-2.777 7 2.476v6.759z" />
+    </svg>
+  );
+}
+
+function FacebookIcon({ className = 'w-4 h-4' }: { className?: string }) {
+  return (
+    <svg className={className} viewBox="0 0 24 24" fill="currentColor">
+      <path d="M24 12.073c0-6.627-5.373-12-12-12s-12 5.373-12 12c0 5.99 4.388 10.954 10.125 11.854v-8.385H7.078v-3.47h3.047V9.43c0-3.007 1.792-4.669 4.533-4.669 1.312 0 2.686.235 2.686.235v2.953H15.83c-1.491 0-1.956.925-1.956 1.874v2.25h3.328l-.532 3.47h-2.796v8.385C19.612 23.027 24 18.062 24 12.073z" />
+    </svg>
+  );
+}
+
+const CHANNELS_CONFIG = [
+  {
+    id: 'instagram',
+    name: 'Instagram',
+    icon: InstagramIcon,
+    accent: 'from-[#F58529] via-[#DD2A7B] to-[#8134AF]',
+    tagColor: 'text-[#E1306C]',
+  },
+  {
+    id: 'youtube',
+    name: 'YouTube',
+    icon: YouTubeIcon,
+    accent: 'from-[#FF0000] to-[#CC0000]',
+    tagColor: 'text-[#FF0000]',
+  },
+  {
+    id: 'tiktok',
+    name: 'TikTok',
+    icon: TikTokIcon,
+    accent: 'from-[#00F2FE] to-[#4FACFE]',
+    tagColor: 'text-black dark:text-white',
+  },
+  {
+    id: 'linkedin',
+    name: 'LinkedIn',
+    icon: LinkedInIcon,
+    accent: 'from-[#0077B5] to-[#0A66C2]',
+    tagColor: 'text-[#0A66C2]',
+  },
+  {
+    id: 'facebook',
+    name: 'Facebook',
+    icon: FacebookIcon,
+    accent: 'from-[#1877F2] to-[#0D65D9]',
+    tagColor: 'text-[#1877F2]',
+  },
+  {
+    id: 'web',
+    name: 'Blog Web',
+    icon: Globe,
+    accent: 'from-[#10B981] to-[#059669]',
+    tagColor: 'text-[#10B981]',
+  },
+];
+
 export function ScheduleDeliveryModal({
   isOpen,
   onClose,
@@ -43,13 +128,12 @@ export function ScheduleDeliveryModal({
     createQuickFicha,
     createTask,
     showToast,
-    openFicha,
   } = useSoulmar();
 
   const todayBogota = getBogotaDateString();
 
-  // Mode: 'existente' (seleccionar una ficha actual) vs 'nueva' (crear nueva entrega)
-  const [mode, setMode] = useState<'existente' | 'nueva'>('nueva');
+  // Mode: 'nueva' (Crear y programar) vs 'existente' (Programar pieza existente)
+  const [mode, setMode] = useState<'nueva' | 'existente'>('nueva');
 
   // Existing ficha selection
   const [selectedFichaId, setSelectedFichaId] = useState<string>(
@@ -67,7 +151,7 @@ export function ScheduleDeliveryModal({
   const [assigneeId, setAssigneeId] = useState(currentUser?.id || 'rich-moshe');
   const [createProductionTask, setCreateProductionTask] = useState(true);
 
-  // Sync state when modal opens or defaults change
+  // Sync state when modal opens
   useEffect(() => {
     if (isOpen) {
       setScheduledDate(defaultDate || todayBogota);
@@ -79,11 +163,11 @@ export function ScheduleDeliveryModal({
         setSelectedFichaId(fichas[0].id);
       }
     }
-  }, [isOpen, defaultDate, defaultFichaId, currentUser, fichas]);
+  }, [isOpen, defaultDate, defaultFichaId, currentUser, fichas, todayBogota, mode]);
 
   if (!isOpen) return null;
 
-  // Quick date calculators
+  // Quick date helpers
   const getOffsetDate = (days: number): string => {
     const d = parseBogotaDate(todayBogota);
     d.setUTCDate(d.getUTCDate() + days);
@@ -116,7 +200,7 @@ export function ScheduleDeliveryModal({
     if (mode === 'nueva') {
       const cleanTitle = newTitle.trim();
       if (!cleanTitle) {
-        showToast('Por favor escribe el título o tema de la entrega');
+        showToast('Escribe el título de la entrega');
         return;
       }
       finalTitle = cleanTitle;
@@ -128,25 +212,24 @@ export function ScheduleDeliveryModal({
     } else {
       const existing = fichas.find((f) => f.id === selectedFichaId);
       if (!existing) {
-        showToast('Por favor selecciona una pieza existente');
+        showToast('Selecciona una pieza existente');
         return;
       }
       finalTitle = existing.title;
     }
 
-    // Schedule the channel delivery in the Ficha & Calendar
+    // Schedule channel in Ficha & Calendar
     updateChannelSchedule(targetFichaId, selectedChannel, {
       scheduledDate,
       scheduledTime,
     });
 
-    // Optionally create task in checklist
+    // Linked production task
     if (createProductionTask) {
-      const channelName =
-        INITIAL_CHANNELS.find((ch) => ch.id === selectedChannel)?.name ||
-        selectedChannel;
+      const channelObj = CHANNELS_CONFIG.find((ch) => ch.id === selectedChannel);
+      const channelLabel = channelObj ? channelObj.name : selectedChannel;
       createTask({
-        title: `Entrega en ${channelName}: ${finalTitle}`,
+        title: `Publicar en ${channelLabel}: ${finalTitle}`,
         assigneeId,
         dueDate: scheduledDate,
         fichaId: targetFichaId,
@@ -154,34 +237,36 @@ export function ScheduleDeliveryModal({
       });
     }
 
-    const channelName =
-      INITIAL_CHANNELS.find((ch) => ch.id === selectedChannel)?.name ||
-      selectedChannel;
-    showToast(
-      `Entrega programada para ${formatShortDate(scheduledDate)} en ${channelName}`
-    );
+    const channelObj = CHANNELS_CONFIG.find((ch) => ch.id === selectedChannel);
+    const channelLabel = channelObj ? channelObj.name : selectedChannel;
+    showToast(`Programado en ${channelLabel} · ${formatShortDate(scheduledDate)}`);
 
     onClose();
   };
 
   return (
-    <div className="fixed inset-0 z-50 bg-black/50 dark:bg-black/70 backdrop-blur-md flex items-center justify-center p-4 sm:p-6 animate-in fade-in duration-200">
-      <div
-        className="bg-white dark:bg-[#15151A] rounded-3xl max-w-lg w-full p-6 sm:p-7 shadow-[0_24px_64px_rgba(0,0,0,0.2)] dark:shadow-[0_24px_64px_rgba(0,0,0,0.7)] border border-black/[0.06] dark:border-white/10 animate-in zoom-in-95 duration-200 flex flex-col max-h-[92vh] overflow-hidden"
-        onClick={(e) => e.stopPropagation()}
-      >
-        {/* Header */}
-        <div className="flex items-center justify-between pb-4 border-b border-black/[0.05] dark:border-white/[0.08] shrink-0">
-          <div className="flex items-center gap-3">
-            <div className="w-10 h-10 rounded-2xl bg-black/[0.04] dark:bg-white/[0.08] flex items-center justify-center text-black dark:text-white shrink-0">
-              <Calendar className="w-5 h-5" />
+    <div
+      role="dialog"
+      aria-modal="true"
+      className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-5 bg-black/40 dark:bg-black/70 backdrop-blur-md animate-in fade-in duration-200"
+      onClick={(e) => {
+        if (e.target === e.currentTarget) onClose();
+      }}
+    >
+      <div className="relative w-full max-w-[560px] bg-white/95 dark:bg-[#1C1C1E]/95 backdrop-blur-2xl rounded-[32px] border border-black/[0.08] dark:border-white/[0.12] shadow-[0_24px_70px_rgba(0,0,0,0.18)] dark:shadow-[0_24px_80px_rgba(0,0,0,0.65)] overflow-hidden flex flex-col max-h-[90vh]">
+        
+        {/* Apple Modal Header */}
+        <div className="px-6 pt-5 pb-3 flex items-center justify-between shrink-0">
+          <div className="flex items-center gap-2.5">
+            <div className="w-8 h-8 rounded-full bg-neutral-100 dark:bg-white/[0.08] flex items-center justify-center text-neutral-900 dark:text-neutral-100 shadow-2xs">
+              <CalendarIcon className="w-4 h-4" />
             </div>
             <div>
-              <h3 className="font-bold text-base text-black dark:text-white font-title leading-tight">
-                Programar Entrega en Calendario
-              </h3>
-              <p className="text-xs text-neutral-400 dark:text-neutral-500">
-                Salida oficial en agenda editorial y checklist de tareas
+              <h2 className="text-[17px] font-semibold tracking-tight text-neutral-900 dark:text-neutral-100 leading-tight">
+                Programar Entrega
+              </h2>
+              <p className="text-[11px] font-medium text-neutral-400 dark:text-neutral-500">
+                Agenda Editorial · Suite Soulmar
               </p>
             </div>
           </div>
@@ -189,73 +274,70 @@ export function ScheduleDeliveryModal({
           <button
             type="button"
             onClick={onClose}
-            className="w-8 h-8 rounded-full flex items-center justify-center text-neutral-400 hover:text-black dark:hover:text-white hover:bg-black/[0.04] dark:hover:bg-white/[0.08] transition-colors cursor-pointer"
-            aria-label="Cerrar modal"
+            className="w-7 h-7 rounded-full bg-neutral-100 dark:bg-white/[0.08] text-neutral-500 hover:text-neutral-900 dark:hover:text-white flex items-center justify-center transition-all hover:scale-105 active:scale-95 cursor-pointer"
+            aria-label="Cerrar"
           >
             <X className="w-4 h-4" />
           </button>
         </div>
 
-        {/* Scrollable Form Body */}
-        <form onSubmit={handleSubmit} className="flex-1 overflow-y-auto py-4 space-y-5 pr-1">
-          {/* Step 1: Mode Selector (Apple Segmented Control) */}
-          <div>
-            <label className="text-[11px] font-bold uppercase tracking-wider text-neutral-400 dark:text-neutral-500 block mb-2">
-              1. Pieza Editorial
-            </label>
-            <div className="grid grid-cols-2 p-1 bg-black/[0.04] dark:bg-white/[0.06] rounded-2xl border border-black/[0.04] dark:border-white/10">
-              <button
-                type="button"
-                onClick={() => setMode('nueva')}
-                className={`py-2 px-3 rounded-xl text-xs font-semibold transition-all cursor-pointer flex items-center justify-center gap-1.5 ${
-                  mode === 'nueva'
-                    ? 'bg-white text-black dark:bg-white/[0.2] dark:text-white shadow-2xs font-bold'
-                    : 'text-neutral-500 hover:text-black dark:text-neutral-400 dark:hover:text-white'
-                }`}
-              >
-                <Plus className="w-3.5 h-3.5" />
-                <span>Nueva entrega / idea</span>
-              </button>
-              <button
-                type="button"
-                onClick={() => setMode('existente')}
-                className={`py-2 px-3 rounded-xl text-xs font-semibold transition-all cursor-pointer flex items-center justify-center gap-1.5 ${
-                  mode === 'existente'
-                    ? 'bg-white text-black dark:bg-white/[0.2] dark:text-white shadow-2xs font-bold'
-                    : 'text-neutral-500 hover:text-black dark:text-neutral-400 dark:hover:text-white'
-                }`}
-              >
-                <Layers className="w-3.5 h-3.5" />
-                <span>Pieza ya existente ({fichas.length})</span>
-              </button>
-            </div>
+        {/* Apple Segmented Switcher (Nueva vs Existente) */}
+        <div className="px-6 pb-4 shrink-0">
+          <div className="p-1 rounded-full bg-neutral-100 dark:bg-white/[0.06] flex items-center border border-black/[0.03] dark:border-white/[0.04]">
+            <button
+              type="button"
+              onClick={() => setMode('nueva')}
+              className={`flex-1 py-1.5 rounded-full text-[12px] font-medium transition-all cursor-pointer flex items-center justify-center gap-1.5 ${
+                mode === 'nueva'
+                  ? 'bg-white dark:bg-[#2C2C2E] text-neutral-900 dark:text-white shadow-xs font-semibold'
+                  : 'text-neutral-500 hover:text-neutral-900 dark:text-neutral-400 dark:hover:text-white'
+              }`}
+            >
+              <Plus className="w-3.5 h-3.5" />
+              <span>Nueva entrega</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => setMode('existente')}
+              className={`flex-1 py-1.5 rounded-full text-[12px] font-medium transition-all cursor-pointer flex items-center justify-center gap-1.5 ${
+                mode === 'existente'
+                  ? 'bg-white dark:bg-[#2C2C2E] text-neutral-900 dark:text-white shadow-xs font-semibold'
+                  : 'text-neutral-500 hover:text-neutral-900 dark:text-neutral-400 dark:hover:text-white'
+              }`}
+            >
+              <Layers className="w-3.5 h-3.5" />
+              <span>Ficha existente ({fichas.length})</span>
+            </button>
+          </div>
+        </div>
 
-            {/* Mode Conditional Inputs */}
+        {/* Modal Scrollable Body */}
+        <form onSubmit={handleSubmit} className="px-6 pb-6 overflow-y-auto space-y-4 text-left flex-1 custom-scrollbar">
+
+          {/* SECTION: Title / Piece Selector */}
+          <div className="bg-neutral-50/80 dark:bg-white/[0.03] rounded-2xl p-4 border border-black/[0.04] dark:border-white/[0.06] transition-all">
             {mode === 'nueva' ? (
-              <div className="mt-3 space-y-2.5">
-                <div>
-                  <input
-                    type="text"
-                    value={newTitle}
-                    onChange={(e) => setNewTitle(e.target.value)}
-                    placeholder="Ej: Di que no con amor y límites claros..."
-                    className="w-full px-3.5 py-2.5 rounded-2xl bg-black/[0.02] dark:bg-white/[0.04] border border-black/[0.08] dark:border-white/10 text-xs text-black dark:text-white placeholder:text-neutral-400 focus:outline-none focus:border-black dark:focus:border-white/30 transition-colors"
-                    required={mode === 'nueva'}
-                    autoFocus
-                  />
-                </div>
+              <div className="space-y-3">
+                <input
+                  type="text"
+                  value={newTitle}
+                  onChange={(e) => setNewTitle(e.target.value)}
+                  placeholder="¿Cuál es el título o tema de la entrega?"
+                  autoFocus
+                  className="w-full text-[16px] sm:text-[17px] font-semibold text-neutral-900 dark:text-neutral-100 placeholder:text-neutral-400/80 dark:placeholder:text-neutral-500 bg-transparent border-0 outline-none p-0 focus:ring-0 leading-snug"
+                />
 
                 {/* Formats Pills */}
-                <div className="flex flex-wrap gap-1.5">
+                <div className="flex items-center gap-1.5 overflow-x-auto pt-1 pb-0.5 no-scrollbar">
                   {CONTENT_FORMATS.slice(0, 6).map((fmt) => (
                     <button
                       key={fmt}
                       type="button"
                       onClick={() => setNewFormat(fmt)}
-                      className={`px-3 py-1 rounded-full text-[11px] font-medium transition-all cursor-pointer ${
+                      className={`px-3 py-1 rounded-full text-[11px] font-medium shrink-0 transition-all cursor-pointer ${
                         newFormat === fmt
-                          ? 'bg-black text-white dark:bg-white dark:text-black font-semibold shadow-2xs'
-                          : 'bg-black/[0.03] dark:bg-white/[0.06] text-neutral-600 dark:text-neutral-400 hover:text-black dark:hover:text-white'
+                          ? 'bg-neutral-900 text-white dark:bg-white dark:text-neutral-900 font-semibold shadow-2xs'
+                          : 'bg-white dark:bg-white/[0.06] text-neutral-600 dark:text-neutral-400 border border-black/[0.04] dark:border-white/[0.04] hover:bg-neutral-100 dark:hover:bg-white/[0.1]'
                       }`}
                     >
                       {fmt}
@@ -264,15 +346,18 @@ export function ScheduleDeliveryModal({
                 </div>
               </div>
             ) : (
-              <div className="mt-3">
+              <div className="space-y-2">
+                <label className="text-[11px] font-medium text-neutral-400 dark:text-neutral-500 block">
+                  Selecciona la pieza de tu biblioteca
+                </label>
                 <select
                   value={selectedFichaId}
                   onChange={(e) => setSelectedFichaId(e.target.value)}
-                  className="w-full px-3.5 py-2.5 rounded-2xl bg-black/[0.02] dark:bg-white/[0.04] border border-black/[0.08] dark:border-white/10 text-xs text-black dark:text-white focus:outline-none focus:border-black dark:focus:border-white/30 transition-colors"
+                  className="w-full bg-white dark:bg-[#2C2C2E] border border-black/[0.06] dark:border-white/[0.1] rounded-xl px-3.5 py-2.5 text-[13px] font-semibold text-neutral-900 dark:text-white outline-none focus:ring-1 focus:ring-neutral-400 cursor-pointer shadow-2xs"
                 >
                   {fichas.map((f) => (
                     <option key={f.id} value={f.id}>
-                      {f.title} ({f.format} · {f.stage})
+                      [{f.format}] {f.title}
                     </option>
                   ))}
                 </select>
@@ -280,106 +365,114 @@ export function ScheduleDeliveryModal({
             )}
           </div>
 
-          {/* Step 2: Channel Selector */}
-          <div>
-            <label className="text-[11px] font-bold uppercase tracking-wider text-neutral-400 dark:text-neutral-500 block mb-2">
-              2. Canal de Publicación
-            </label>
-            <div className="grid grid-cols-3 sm:grid-cols-6 gap-2">
-              {INITIAL_CHANNELS.map((ch) => {
-                const isSelected = selectedChannel === ch.id;
-                const dotColor =
-                  ch.id === 'tiktok' ? '#155DFC' : ch.color || '#888';
+          {/* SECTION: Social Channels (Authentic Apple Grid) */}
+          <div className="space-y-2">
+            <span className="text-[11px] font-semibold tracking-wider uppercase text-neutral-400 dark:text-neutral-500 px-1">
+              Canal de Salida
+            </span>
 
+            <div className="grid grid-cols-3 sm:grid-cols-6 gap-2">
+              {CHANNELS_CONFIG.map((ch) => {
+                const isSelected = selectedChannel === ch.id;
+                const IconComponent = ch.icon;
                 return (
                   <button
                     key={ch.id}
                     type="button"
                     onClick={() => setSelectedChannel(ch.id)}
-                    className={`p-2.5 rounded-2xl border text-center flex flex-col items-center justify-center gap-1.5 transition-all cursor-pointer ${
+                    className={`relative p-2.5 rounded-2xl border flex flex-col items-center justify-center gap-1.5 transition-all cursor-pointer group ${
                       isSelected
-                        ? 'border-black dark:border-white bg-black/[0.04] dark:bg-white/[0.08] shadow-2xs'
-                        : 'border-black/[0.06] dark:border-white/10 bg-black/[0.01] dark:bg-white/[0.02] hover:bg-black/[0.03] dark:hover:bg-white/[0.04]'
+                        ? 'border-neutral-900 dark:border-white bg-white dark:bg-[#2C2C2E] shadow-sm scale-[1.02]'
+                        : 'border-black/[0.04] dark:border-white/[0.06] bg-neutral-50/70 dark:bg-white/[0.02] hover:bg-white dark:hover:bg-white/[0.05] hover:border-black/[0.08]'
                     }`}
                   >
-                    <span
-                      className="w-3 h-3 rounded-full shrink-0 shadow-2xs"
-                      style={{ backgroundColor: dotColor }}
-                    />
-                    <span
-                      className={`text-[11px] leading-tight ${
+                    <div
+                      className={`w-7 h-7 rounded-xl flex items-center justify-center transition-transform group-hover:scale-110 ${
                         isSelected
-                          ? 'font-bold text-black dark:text-white'
-                          : 'text-neutral-600 dark:text-neutral-400'
+                          ? 'bg-neutral-900 text-white dark:bg-white dark:text-neutral-900 shadow-2xs'
+                          : 'bg-black/[0.04] dark:bg-white/[0.08] text-neutral-600 dark:text-neutral-300'
                       }`}
                     >
-                      {ch.name}
+                      <IconComponent className="w-3.5 h-3.5" />
+                    </div>
+                    <span
+                      className={`text-[11px] tracking-tight truncate max-w-full ${
+                        isSelected
+                          ? 'font-bold text-neutral-900 dark:text-white'
+                          : 'font-medium text-neutral-500 dark:text-neutral-400'
+                      }`}
+                    >
+                      {ch.name.replace('Blog ', '')}
                     </span>
+
+                    {isSelected && (
+                      <div className="absolute -top-1 -right-1 w-3.5 h-3.5 rounded-full bg-neutral-900 dark:bg-white text-white dark:text-neutral-900 flex items-center justify-center shadow-xs">
+                        <Check className="w-2.5 h-2.5 stroke-[3]" />
+                      </div>
+                    )}
                   </button>
                 );
               })}
             </div>
           </div>
 
-          {/* Step 3: Date & Time Picker */}
-          <div>
-            <label className="text-[11px] font-bold uppercase tracking-wider text-neutral-400 dark:text-neutral-500 block mb-2">
-              3. Fecha y Hora de Salida
-            </label>
-
-            {/* Quick date shortcuts */}
-            <div className="flex flex-wrap gap-1.5 mb-2.5">
-              {quickDates.map((qd) => (
-                <button
-                  key={qd.label}
-                  type="button"
-                  onClick={() => setScheduledDate(qd.date)}
-                  className={`px-3 py-1 rounded-full text-[11px] font-medium transition-all cursor-pointer ${
-                    scheduledDate === qd.date
-                      ? 'bg-black text-white dark:bg-white dark:text-black font-semibold'
-                      : 'bg-black/[0.03] dark:bg-white/[0.06] text-neutral-600 dark:text-neutral-400 hover:text-black dark:hover:text-white'
-                  }`}
-                >
-                  {qd.label}
-                </button>
-              ))}
+          {/* SECTION: Date & Time (Apple Inset Group) */}
+          <div className="bg-neutral-50/80 dark:bg-white/[0.03] rounded-2xl p-4 border border-black/[0.04] dark:border-white/[0.06] space-y-3.5">
+            <div className="flex items-center justify-between">
+              <span className="text-[11px] font-semibold tracking-wider uppercase text-neutral-400 dark:text-neutral-500">
+                Fecha & Hora de Publicación
+              </span>
+              
+              {/* Quick Date Chips */}
+              <div className="flex items-center gap-1">
+                {quickDates.map((qd) => (
+                  <button
+                    key={qd.label}
+                    type="button"
+                    onClick={() => setScheduledDate(qd.date)}
+                    className={`px-2 py-0.5 rounded-full text-[10px] font-medium transition-all cursor-pointer ${
+                      scheduledDate === qd.date
+                        ? 'bg-neutral-900 text-white dark:bg-white dark:text-neutral-900 font-semibold'
+                        : 'text-neutral-500 hover:text-neutral-900 dark:text-neutral-400 dark:hover:text-white hover:bg-black/[0.04] dark:hover:bg-white/[0.06]'
+                    }`}
+                  >
+                    {qd.label}
+                  </button>
+                ))}
+              </div>
             </div>
 
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
-              <div>
-                <label className="text-[10px] text-neutral-400 block mb-1">
-                  Fecha (Bogotá UTC-5)
-                </label>
+              {/* Date Input */}
+              <div className="flex items-center gap-2.5 px-3 py-2 rounded-xl bg-white dark:bg-[#2C2C2E] border border-black/[0.06] dark:border-white/[0.08] shadow-2xs">
+                <CalendarIcon className="w-4 h-4 text-neutral-400 shrink-0" />
                 <input
                   type="date"
                   value={scheduledDate}
                   onChange={(e) => setScheduledDate(e.target.value)}
-                  className="w-full px-3.5 py-2 rounded-2xl bg-black/[0.02] dark:bg-white/[0.04] border border-black/[0.08] dark:border-white/10 text-xs text-black dark:text-white focus:outline-none focus:border-black dark:focus:border-white/30"
-                  required
+                  className="w-full bg-transparent text-[13px] font-semibold text-neutral-900 dark:text-white outline-none cursor-pointer"
                 />
               </div>
 
-              <div>
-                <label className="text-[10px] text-neutral-400 block mb-1">
-                  Hora de publicación
-                </label>
-                <div className="flex items-center gap-1.5">
-                  <input
-                    type="time"
-                    value={scheduledTime}
-                    onChange={(e) => setScheduledTime(e.target.value)}
-                    className="w-full px-3.5 py-2 rounded-2xl bg-black/[0.02] dark:bg-white/[0.04] border border-black/[0.08] dark:border-white/10 text-xs text-black dark:text-white focus:outline-none focus:border-black dark:focus:border-white/30"
-                    required
-                  />
+              {/* Time Selector */}
+              <div className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-white dark:bg-[#2C2C2E] border border-black/[0.06] dark:border-white/[0.08] shadow-2xs">
+                <Clock className="w-4 h-4 text-neutral-400 shrink-0" />
+                <input
+                  type="time"
+                  value={scheduledTime}
+                  onChange={(e) => setScheduledTime(e.target.value)}
+                  className="bg-transparent text-[13px] font-semibold text-neutral-900 dark:text-white outline-none cursor-pointer w-20"
+                />
+                <div className="flex-1 flex items-center justify-end gap-1">
                   {timePresets.map((tp) => (
                     <button
                       key={tp}
                       type="button"
                       onClick={() => setScheduledTime(tp)}
-                      className={`px-2 py-1.5 rounded-xl text-[10px] font-mono shrink-0 transition-all cursor-pointer ${
+                      className={`px-1.5 py-0.5 rounded-md text-[10px] font-medium transition-all cursor-pointer ${
                         scheduledTime === tp
-                          ? 'bg-black text-white dark:bg-white dark:text-black font-bold'
-                          : 'bg-black/[0.03] dark:bg-white/[0.06] text-neutral-500 hover:text-black dark:hover:text-white'
+                          ? 'bg-neutral-900 text-white dark:bg-white dark:text-neutral-900 font-bold'
+                          : 'text-neutral-400 hover:text-neutral-800 dark:hover:text-white hover:bg-black/[0.03]'
                       }`}
                     >
                       {tp}
@@ -390,11 +483,12 @@ export function ScheduleDeliveryModal({
             </div>
           </div>
 
-          {/* Step 4: Responsible Assignee */}
-          <div>
-            <label className="text-[11px] font-bold uppercase tracking-wider text-neutral-400 dark:text-neutral-500 block mb-2">
-              4. Responsable de la Entrega
-            </label>
+          {/* SECTION: Assignee (Segmented iOS Selector) */}
+          <div className="space-y-2">
+            <span className="text-[11px] font-semibold tracking-wider uppercase text-neutral-400 dark:text-neutral-500 px-1">
+              Responsable de Producción
+            </span>
+
             <div className="grid grid-cols-2 gap-2.5">
               {profiles.map((p) => {
                 const isSelected = assigneeId === p.id;
@@ -403,10 +497,10 @@ export function ScheduleDeliveryModal({
                     key={p.id}
                     type="button"
                     onClick={() => setAssigneeId(p.id)}
-                    className={`p-3 rounded-2xl border flex items-center gap-3 transition-all cursor-pointer text-left ${
+                    className={`p-2.5 rounded-2xl border flex items-center gap-3 transition-all cursor-pointer text-left ${
                       isSelected
-                        ? 'border-black dark:border-white bg-black/[0.04] dark:bg-white/[0.08] shadow-2xs font-bold'
-                        : 'border-black/[0.06] dark:border-white/10 bg-black/[0.01] dark:bg-white/[0.02] hover:bg-black/[0.03] dark:hover:bg-white/[0.04]'
+                        ? 'border-neutral-900 dark:border-white bg-white dark:bg-[#2C2C2E] shadow-sm font-semibold'
+                        : 'border-black/[0.04] dark:border-white/[0.06] bg-neutral-50/70 dark:bg-white/[0.02] hover:bg-white dark:hover:bg-white/[0.04]'
                     }`}
                   >
                     <img
@@ -415,15 +509,17 @@ export function ScheduleDeliveryModal({
                       className="w-8 h-8 rounded-full object-cover border border-black/10 dark:border-white/10 shrink-0"
                     />
                     <div className="min-w-0 flex-1">
-                      <div className="text-xs font-semibold text-black dark:text-white truncate">
+                      <div className="text-[13px] font-semibold text-neutral-900 dark:text-white truncate">
                         {p.name}
                       </div>
-                      <div className="text-[10px] text-neutral-400 truncate">
-                        {p.roleTitle.split('&')[0]}
+                      <div className="text-[10px] text-neutral-400 dark:text-neutral-500 truncate">
+                        {p.id === 'rich-moshe' ? 'Admin / Productor' : 'Doctora / Clínica'}
                       </div>
                     </div>
                     {isSelected && (
-                      <Check className="w-4 h-4 text-black dark:text-white shrink-0" />
+                      <div className="w-5 h-5 rounded-full bg-neutral-900 dark:bg-white text-white dark:text-neutral-900 flex items-center justify-center shrink-0 shadow-2xs">
+                        <Check className="w-3 h-3 stroke-[2.5]" />
+                      </div>
                     )}
                   </button>
                 );
@@ -431,42 +527,54 @@ export function ScheduleDeliveryModal({
             </div>
           </div>
 
-          {/* Step 5: Linked Task Checkbox */}
-          <div className="pt-2">
-            <label className="flex items-start gap-3 p-3.5 rounded-2xl bg-black/[0.02] dark:bg-white/[0.03] border border-black/[0.05] dark:border-white/10 cursor-pointer select-none group">
-              <input
-                type="checkbox"
-                checked={createProductionTask}
-                onChange={(e) => setCreateProductionTask(e.target.checked)}
-                className="mt-0.5 rounded border-neutral-300 dark:border-neutral-600 text-black dark:text-white focus:ring-0 cursor-pointer"
-              />
-              <div className="text-xs">
-                <span className="font-semibold text-black dark:text-white flex items-center gap-1.5">
-                  <ListTodo className="w-3.5 h-3.5 text-neutral-500" />
-                  Crear tarea en Checklist de Producción
-                </span>
-                <p className="text-[11px] text-neutral-400 dark:text-neutral-500 mt-0.5">
-                  Aparecerá en el checklist del responsable con su fecha más cercana y enlace directo a la pieza.
+          {/* SECTION: Production Task Toggle (Authentic iOS Switch) */}
+          <div className="pt-1">
+            <div
+              onClick={() => setCreateProductionTask(!createProductionTask)}
+              className="flex items-center justify-between p-3.5 rounded-2xl bg-neutral-50/80 dark:bg-white/[0.03] border border-black/[0.04] dark:border-white/[0.06] cursor-pointer select-none transition-all hover:bg-neutral-100/70 dark:hover:bg-white/[0.05]"
+            >
+              <div className="space-y-0.5 pr-3">
+                <div className="text-[13px] font-semibold text-neutral-900 dark:text-white flex items-center gap-1.5">
+                  <ListTodo className="w-4 h-4 text-neutral-500" />
+                  <span>Añadir a Checklist de Producción</span>
+                </div>
+                <p className="text-[11px] text-neutral-400 dark:text-neutral-500">
+                  Crea automáticamente la tarea en la fecha programada.
                 </p>
               </div>
-            </label>
+
+              {/* iOS Switch */}
+              <div
+                className={`w-11 h-6 rounded-full transition-colors duration-200 relative shrink-0 p-0.5 ${
+                  createProductionTask
+                    ? 'bg-[#34C759]'
+                    : 'bg-neutral-200 dark:bg-neutral-700'
+                }`}
+              >
+                <div
+                  className={`w-5 h-5 rounded-full bg-white shadow-md transform transition-transform duration-200 ${
+                    createProductionTask ? 'translate-x-5' : 'translate-x-0'
+                  }`}
+                />
+              </div>
+            </div>
           </div>
 
-          {/* Action Buttons */}
-          <div className="pt-3 border-t border-black/[0.05] dark:border-white/[0.08] flex items-center justify-end gap-2.5 shrink-0">
+          {/* Apple Modal Action Buttons */}
+          <div className="pt-2 flex items-center justify-end gap-3 shrink-0">
             <button
               type="button"
               onClick={onClose}
-              className="px-4 py-2.5 rounded-full text-xs font-semibold text-neutral-600 dark:text-neutral-400 hover:text-black dark:hover:text-white hover:bg-black/[0.04] dark:hover:bg-white/[0.08] transition-colors cursor-pointer"
+              className="px-4 py-2.5 rounded-full text-[13px] font-medium text-neutral-500 hover:text-neutral-900 dark:text-neutral-400 dark:hover:text-white hover:bg-black/[0.04] dark:hover:bg-white/[0.06] transition-all cursor-pointer"
             >
               Cancelar
             </button>
             <button
               type="submit"
-              className="px-5 py-2.5 rounded-full bg-black text-white dark:bg-white dark:text-black text-xs font-bold hover:opacity-90 active:scale-95 transition-all shadow-sm flex items-center gap-2 cursor-pointer"
+              className="px-5 py-2.5 rounded-full bg-neutral-900 hover:bg-black dark:bg-white dark:hover:bg-neutral-100 text-white dark:text-neutral-900 text-[13px] font-semibold tracking-tight shadow-md hover:shadow-lg active:scale-95 transition-all flex items-center gap-2 cursor-pointer"
             >
-              <Send className="w-3.5 h-3.5" />
               <span>Programar entrega</span>
+              <ArrowRight className="w-3.5 h-3.5" />
             </button>
           </div>
         </form>
