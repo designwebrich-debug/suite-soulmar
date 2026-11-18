@@ -273,7 +273,7 @@ export function CalendarView() {
       {calendarMode === 'mes' && (
         <div className="card-perla bg-white p-5">
           {/* Day of Week Headers */}
-          <div className="grid grid-cols-7 gap-2 mb-2 text-center text-xs font-bold uppercase tracking-wider text-neutral-500">
+          <div className="grid grid-cols-7 gap-2 mb-2 text-center text-xs font-bold uppercase tracking-wider text-neutral-400 dark:text-neutral-500">
             {['Lun', 'Mar', 'Mié', 'Jue', 'Vie', 'Sáb', 'Dom'].map((d) => (
               <div key={d} className="py-1">
                 {d}
@@ -285,7 +285,10 @@ export function CalendarView() {
           <div className="grid grid-cols-7 gap-2">
             {/* Empty slots before first day */}
             {Array.from({ length: startOffset }).map((_, idx) => (
-              <div key={`empty-${idx}`} className="h-24 sm:h-28 rounded-2xl bg-white/40 opacity-40" />
+              <div
+                key={`empty-${idx}`}
+                className="h-24 sm:h-28 rounded-2xl border border-dashed border-black/[0.04] dark:border-white/[0.04] bg-black/[0.01] dark:bg-white/[0.01] opacity-40"
+              />
             ))}
 
             {/* Days of current month */}
@@ -303,25 +306,29 @@ export function CalendarView() {
                 <div
                   key={cellDateStr}
                   onClick={() => setSelectedDateStr(cellDateStr)}
-                  className={`h-24 sm:h-28 p-2 rounded-2xl border transition-all cursor-pointer flex flex-col justify-between overflow-hidden ${
+                  className={`h-24 sm:h-28 p-2 rounded-2xl transition-all cursor-pointer flex flex-col justify-between overflow-hidden relative group ${
                     isSelected
-                      ? 'bg-white border-black shadow-xs ring-1 ring-black'
+                      ? 'bg-white dark:bg-[#24242e] border-2 border-black dark:border-white shadow-md ring-2 ring-black/5 dark:ring-white/10 z-10 scale-[1.02]'
                       : isToday
-                      ? 'bg-white border-neutral-300'
-                      : 'bg-white/90 border-transparent hover:border-neutral-200'
+                      ? 'bg-white dark:bg-[#202028] border-2 border-black/80 dark:border-white/80 shadow-xs'
+                      : 'bg-[#F8F9FA] hover:bg-white dark:bg-[#1c1c24] dark:hover:bg-[#22222c] border border-black/[0.07] dark:border-white/[0.08] hover:border-black/20 dark:hover:border-white/20 shadow-[0_1px_3px_rgba(0,0,0,0.02)]'
                   }`}
                 >
                   {/* Day header */}
                   <div className="flex items-center justify-between text-xs">
                     <span
-                      className={`font-mono font-bold w-6 h-6 rounded-full flex items-center justify-center ${
-                        isToday ? 'bg-black text-white' : 'text-neutral-700'
+                      className={`font-mono font-bold w-6 h-6 rounded-full flex items-center justify-center transition-all ${
+                        isToday
+                          ? 'bg-black text-white dark:bg-white dark:text-black shadow-2xs'
+                          : isSelected
+                          ? 'bg-black/10 dark:bg-white/20 text-black dark:text-white'
+                          : 'text-neutral-700 dark:text-neutral-300'
                       }`}
                     >
                       {dayNum}
                     </span>
                     {dayEntries.length > 0 && (
-                      <span className="text-[10px] font-bold text-neutral-400">
+                      <span className="text-[10px] font-bold px-1.5 py-0.5 rounded-full bg-black/[0.05] dark:bg-white/[0.1] text-neutral-600 dark:text-neutral-300">
                         {dayEntries.length}
                       </span>
                     )}
@@ -338,8 +345,8 @@ export function CalendarView() {
                         }}
                         className={`px-1.5 py-0.5 rounded text-[10px] truncate font-medium flex items-center gap-1 cursor-pointer transition-transform hover:scale-102 ${
                           item.isPublished
-                            ? 'bg-purple-100 text-purple-900 border border-purple-200 font-semibold'
-                            : 'bg-blue-50 text-blue-900 border border-blue-100'
+                            ? 'bg-purple-100 text-purple-900 border border-purple-200 dark:bg-purple-950/50 dark:text-purple-300 dark:border-purple-800/40 font-semibold'
+                            : 'bg-blue-50 text-blue-900 border border-blue-100 dark:bg-blue-950/50 dark:text-blue-300 dark:border-blue-800/40'
                         }`}
                         title={`${item.title} (${item.channelId.toUpperCase()})`}
                       >
@@ -350,7 +357,7 @@ export function CalendarView() {
                       </div>
                     ))}
                     {dayEntries.length > 2 && (
-                      <span className="text-[10px] text-neutral-400 block text-right font-semibold">
+                      <span className="text-[10px] text-neutral-400 dark:text-neutral-500 block text-right font-semibold">
                         +{dayEntries.length - 2} más
                       </span>
                     )}
@@ -521,7 +528,7 @@ export function CalendarView() {
                     setSelectedDateStr(getBogotaDateString(newDate));
                     setCalendarMode('mes');
                   }}
-                  className="p-4 rounded-2xl bg-white border border-neutral-100 hover:border-black transition-all cursor-pointer shadow-2xs group flex flex-col justify-between"
+                  className="p-4 rounded-2xl bg-[#F8F9FA] hover:bg-white dark:bg-[#1c1c24] dark:hover:bg-[#22222c] border border-black/[0.07] dark:border-white/[0.08] hover:border-black/30 dark:hover:border-white/30 transition-all cursor-pointer shadow-[0_1px_2px_rgba(0,0,0,0.02)] group flex flex-col justify-between"
                 >
                   <div className="flex items-center justify-between pb-2 border-b border-black/5">
                     <span className="font-bold text-xs text-black group-hover:underline">
