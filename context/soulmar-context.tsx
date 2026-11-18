@@ -74,6 +74,7 @@ interface SoulmarContextType {
   updateFicha: (id: string, updates: Partial<EditorialFicha>, expectedVersion?: number) => { success: boolean; conflict?: boolean };
   changeFichaStage: (fichaId: string, newStage: StageId, note?: string) => void;
   updateChannelSchedule: (fichaId: string, channelId: string, schedule: { scheduledDate: string; scheduledTime?: string }) => void;
+  removeChannelSchedule: (fichaId: string, channelId: string) => void;
   registerChannelPublication: (fichaId: string, channelId: string, data: { publishedDate: string; publishedUrl?: string }) => void;
   cancelChannel: (fichaId: string, channelId: string, reason: string) => void;
   
@@ -473,6 +474,37 @@ export function SoulmarProvider({ children }: { children: React.ReactNode }) {
     showToast(`${channelId.toUpperCase()} programado en calendario`);
   }, [logEvent, showToast]);
 
+  // Remove channel schedule (unschedule delivery)
+  const removeChannelSchedule = useCallback((fichaId: string, channelId: string) => {
+    setFichas((prev) =>
+      prev.map((f) => {
+        if (f.id !== fichaId) return f;
+        const currentChannel = f.channels[channelId];
+        if (!currentChannel) return f;
+
+        const updatedChannel: ChannelDistribution = {
+          ...currentChannel,
+          status: 'pendiente',
+          scheduledDate: undefined,
+          scheduledTime: undefined,
+        };
+
+        return {
+          ...f,
+          channels: {
+            ...f.channels,
+            [channelId]: updatedChannel,
+          },
+          version: f.version + 1,
+          updatedAt: new Date().toISOString(),
+        };
+      })
+    );
+
+    logEvent('Entrega desprogramada', 'canal', `${fichaId}-${channelId}`, `Entrega en ${channelId.toUpperCase()} retirada del calendario`);
+    showToast(`Entrega eliminada de la agenda`);
+  }, [logEvent, showToast]);
+
   // Register Channel Publication
   const registerChannelPublication = useCallback((fichaId: string, channelId: string, data: { publishedDate: string; publishedUrl?: string }) => {
     setFichas((prev) =>
@@ -772,6 +804,7 @@ export function SoulmarProvider({ children }: { children: React.ReactNode }) {
       updateFicha,
       changeFichaStage,
       updateChannelSchedule,
+      removeChannelSchedule,
       registerChannelPublication,
       cancelChannel,
 
@@ -827,6 +860,7 @@ export function SoulmarProvider({ children }: { children: React.ReactNode }) {
       updateFicha,
       changeFichaStage,
       updateChannelSchedule,
+      removeChannelSchedule,
       registerChannelPublication,
       cancelChannel,
       createTask,

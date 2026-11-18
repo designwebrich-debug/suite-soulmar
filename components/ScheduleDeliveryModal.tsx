@@ -592,8 +592,8 @@ export function ScheduleDeliveryModal({
                     onClick={() => setSelectedChannel(ch.id)}
                     className={`relative h-12 rounded-2xl flex items-center justify-center transition-all cursor-pointer group active:scale-95 ${
                       isSelected
-                        ? `bg-white dark:bg-[#242426] border-2 ${ch.activeRing} scale-[1.04]`
-                        : 'bg-neutral-100/70 dark:bg-white/[0.04] border border-black/[0.04] dark:border-white/[0.06] hover:bg-neutral-100 dark:hover:bg-white/[0.08] hover:scale-105'
+                        ? 'bg-white dark:bg-[#2C2C2E] border-2 border-neutral-900 dark:border-white shadow-sm scale-[1.04]'
+                        : 'bg-white dark:bg-[#2C2C2E] border border-black/[0.08] dark:border-white/[0.1] shadow-2xs hover:border-black/20 dark:hover:border-white/20 hover:scale-105'
                     }`}
                   >
                     {/* Official Brand Glyph */}
@@ -602,9 +602,7 @@ export function ScheduleDeliveryModal({
                     </div>
 
                     {isSelected && (
-                      <div
-                        className={`absolute -top-1 -right-1 w-3.5 h-3.5 rounded-full ${ch.badgeBg} text-white flex items-center justify-center shadow-xs`}
-                      >
+                      <div className="absolute -top-1 -right-1 w-3.5 h-3.5 rounded-full bg-neutral-900 dark:bg-white text-white dark:text-neutral-900 flex items-center justify-center shadow-xs">
                         <Check className="w-2.5 h-2.5 stroke-[3]" />
                       </div>
                     )}

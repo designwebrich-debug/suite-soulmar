@@ -31,6 +31,7 @@ import {
   Plus,
   ShieldAlert,
   Lock,
+  Trash2,
 } from 'lucide-react';
 import { getWeekMonday, isDateInWeek, formatShortDate, getBogotaDateString, parseBogotaDate } from '@/lib/date-utils';
 
@@ -54,6 +55,7 @@ export function BoardView() {
     openFicha,
     toggleTaskStatus,
     setIsQuickCaptureOpen,
+    removeChannelSchedule,
   } = useSoulmar();
 
   const currentMonday = getWeekMonday();
@@ -878,17 +880,33 @@ export function BoardView() {
                         </div>
                       </div>
 
-                      {/* Stage status pill (High contrast for light & dark mode) */}
-                      <span
-                        className="px-2.5 py-0.5 rounded-full text-[10px] font-bold uppercase shrink-0 border"
-                        style={{
-                          backgroundColor: stage?.badgeBg || 'rgba(0,0,0,0.04)',
-                          color: stage?.textColor || '#1c1917',
-                          borderColor: stage ? `${stage.color}40` : 'rgba(0,0,0,0.08)',
-                        }}
-                      >
-                        {stage?.name || item.stage}
-                      </span>
+                      <div className="flex items-center gap-1.5 shrink-0">
+                        {/* Stage status pill (High contrast for light & dark mode) */}
+                        <span
+                          className="px-2.5 py-0.5 rounded-full text-[10px] font-bold uppercase shrink-0 border"
+                          style={{
+                            backgroundColor: stage?.badgeBg || 'rgba(0,0,0,0.04)',
+                            color: stage?.textColor || '#1c1917',
+                            borderColor: stage ? `${stage.color}40` : 'rgba(0,0,0,0.08)',
+                          }}
+                        >
+                          {stage?.name || item.stage}
+                        </span>
+
+                        {/* Intuitive Delete Schedule Button */}
+                        <button
+                          type="button"
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            removeChannelSchedule(item.fichaId, item.channelId);
+                          }}
+                          className="w-7 h-7 rounded-xl flex items-center justify-center text-neutral-400 hover:text-red-500 hover:bg-red-50 dark:hover:bg-red-500/10 transition-all cursor-pointer opacity-75 hover:opacity-100"
+                          title="Eliminar entrega de la agenda"
+                          aria-label="Eliminar entrega"
+                        >
+                          <Trash2 className="w-3.5 h-3.5" />
+                        </button>
+                      </div>
                     </div>
                   );
                 })}
