@@ -4,6 +4,7 @@ import React, { useState } from 'react';
 import { useSoulmar } from '@/context/soulmar-context';
 import { STAGES, INITIAL_CHANNELS } from '@/lib/constants';
 import { StageId } from '@/types/soulmar';
+import { SocialChannelCards } from './SocialChannelCards';
 import {
   ChevronLeft,
   ChevronRight,
@@ -186,6 +187,9 @@ export function CalendarView() {
           </button>
         </div>
       </div>
+
+      {/* 5 Social Media Performance Cards */}
+      <SocialChannelCards />
 
       {/* Date Navigation & Filters Bar */}
       <div className="card-perla bg-white p-4 flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3">
