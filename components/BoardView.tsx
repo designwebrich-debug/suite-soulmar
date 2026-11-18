@@ -8,6 +8,7 @@ import { AppleFitnessRings } from './AppleFitnessRings';
 import { SocialChannelCards } from './SocialChannelCards';
 import { DailyPublicationsChart } from './DailyPublicationsChart';
 import { FichaProgressMilestone } from './FichaProgressMilestone';
+import { ScheduleDeliveryModal } from './ScheduleDeliveryModal';
 import {
   Lightbulb,
   PenTool,
@@ -126,6 +127,7 @@ export function BoardView() {
   const [taskFilter, setTaskFilter] = useState<'hoy' | 'semana'>('semana');
   const [showCompletedTasks, setShowCompletedTasks] = useState(false);
   const [showAllPendingTasks, setShowAllPendingTasks] = useState(false);
+  const [isScheduleModalOpen, setIsScheduleModalOpen] = useState(false);
   const todayBogota = getBogotaDateString();
 
   // Profile separation: default to active currentUser or rich-moshe
@@ -894,7 +896,7 @@ export function BoardView() {
                 {/* Subtle add/schedule slot to balance card height */}
                 <button
                   type="button"
-                  onClick={() => setActiveTab('calendario')}
+                  onClick={() => setIsScheduleModalOpen(true)}
                   className="w-full p-2.5 rounded-2xl border border-dashed border-black/10 dark:border-white/10 hover:border-black/20 dark:hover:border-white/20 hover:bg-black/[0.02] dark:hover:bg-white/[0.03] flex items-center justify-center gap-2 text-xs font-medium text-neutral-400 hover:text-black dark:hover:text-white transition-all cursor-pointer"
                 >
                   <Plus className="w-3.5 h-3.5" />
@@ -910,6 +912,12 @@ export function BoardView() {
           </div>
         </div>
       </div>
+
+      {/* Apple Design Premium Quick Schedule Modal */}
+      <ScheduleDeliveryModal
+        isOpen={isScheduleModalOpen}
+        onClose={() => setIsScheduleModalOpen(false)}
+      />
     </div>
   );
 }
