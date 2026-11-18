@@ -52,12 +52,14 @@ export function CalendarView() {
   // Calendar Mode: 'mes' | 'agenda' | 'ano'
   const [calendarMode, setCalendarMode] = useState<'mes' | 'agenda' | 'ano'>('mes');
 
-  // Currently focused date (defaults to today in America/Bogota)
+  // Currently focused navigation month (defaults to today in America/Bogota)
   const todayStr = getBogotaDateString();
-  const [selectedDateStr, setSelectedDateStr] = useState<string>(todayStr);
+  const [navDateStr, setNavDateStr] = useState<string>(todayStr);
+  // Selected day to filter details below (null = all month entries, toggleable on click)
+  const [selectedDateStr, setSelectedDateStr] = useState<string | null>(null);
 
-  // Parse year and month
-  const selectedDate = parseBogotaDate(selectedDateStr);
+  // Parse year and month from navigation date
+  const selectedDate = parseBogotaDate(navDateStr);
   const currentYear = selectedDate.getUTCFullYear();
   const currentMonth = selectedDate.getUTCMonth(); // 0-indexed
 
@@ -106,27 +108,28 @@ export function CalendarView() {
 
   // Navigation handlers
   const handlePrev = () => {
-    const d = parseBogotaDate(selectedDateStr);
+    const d = parseBogotaDate(navDateStr);
     if (calendarMode === 'ano') {
       d.setUTCFullYear(d.getUTCFullYear() - 1);
     } else {
       d.setUTCMonth(d.getUTCMonth() - 1);
     }
-    setSelectedDateStr(getBogotaDateString(d));
+    setNavDateStr(getBogotaDateString(d));
   };
 
   const handleNext = () => {
-    const d = parseBogotaDate(selectedDateStr);
+    const d = parseBogotaDate(navDateStr);
     if (calendarMode === 'ano') {
       d.setUTCFullYear(d.getUTCFullYear() + 1);
     } else {
       d.setUTCMonth(d.getUTCMonth() + 1);
     }
-    setSelectedDateStr(getBogotaDateString(d));
+    setNavDateStr(getBogotaDateString(d));
   };
 
   const handleToday = () => {
-    setSelectedDateStr(todayStr);
+    setNavDateStr(todayStr);
+    setSelectedDateStr(null);
   };
 
   // Month Grid Calculation
@@ -145,8 +148,10 @@ export function CalendarView() {
 
   const monthNameCapitalized = monthName.charAt(0).toUpperCase() + monthName.slice(1);
 
-  // Group entries for the selected day
-  const selectedDayEntries = filteredEntries.filter((e) => e.dateStr === selectedDateStr);
+  // Group entries for the selected day (if a day is selected)
+  const selectedDayEntries = selectedDateStr
+    ? filteredEntries.filter((e) => e.dateStr === selectedDateStr)
+    : [];
 
   return (
     <div className="space-y-6 animate-in fade-in duration-150">
@@ -305,13 +310,11 @@ export function CalendarView() {
               return (
                 <div
                   key={cellDateStr}
-                  onClick={() => setSelectedDateStr(cellDateStr)}
+                  onClick={() => setSelectedDateStr((prev) => (prev === cellDateStr ? null : cellDateStr))}
                   className={`h-24 sm:h-28 p-2 rounded-2xl transition-all cursor-pointer flex flex-col justify-between overflow-hidden relative group ${
                     isSelected
-                      ? 'bg-white dark:bg-[#24242e] border-2 border-black dark:border-white shadow-md ring-2 ring-black/5 dark:ring-white/10 z-10 scale-[1.02]'
-                      : isToday
-                      ? 'bg-white dark:bg-[#202028] border-2 border-black/80 dark:border-white/80 shadow-xs'
-                      : 'bg-[#F8F9FA] hover:bg-white dark:bg-[#1c1c24] dark:hover:bg-[#22222c] border border-black/[0.07] dark:border-white/[0.08] hover:border-black/20 dark:hover:border-white/20 shadow-[0_1px_3px_rgba(0,0,0,0.02)]'
+                      ? 'bg-white dark:bg-[#202028] border-2 border-neutral-900/80 dark:border-white/80 shadow-xs'
+                      : 'bg-[#F8F9FA] hover:bg-white dark:bg-[#1c1c24] dark:hover:bg-[#22222c] border border-black/[0.07] dark:border-white/[0.08] hover:border-black/25 dark:hover:border-white/25 shadow-[0_1px_3px_rgba(0,0,0,0.02)]'
                   }`}
                 >
                   {/* Day header */}
@@ -321,7 +324,7 @@ export function CalendarView() {
                         isToday
                           ? 'bg-black text-white dark:bg-white dark:text-black shadow-2xs'
                           : isSelected
-                          ? 'bg-black/10 dark:bg-white/20 text-black dark:text-white'
+                          ? 'bg-black/15 text-black dark:bg-white/25 dark:text-white font-bold'
                           : 'text-neutral-700 dark:text-neutral-300'
                       }`}
                     >
@@ -368,22 +371,40 @@ export function CalendarView() {
           </div>
 
           {/* Selected Day Expanded Drawer / Details */}
-          <div className="mt-6 pt-5 border-t border-black/5">
-            <h4 className="text-xs font-bold uppercase tracking-wider text-black mb-3">
-              Detalle del {formatLongDate(selectedDateStr)} ({selectedDayEntries.length} entradas)
-            </h4>
+          <div className="mt-6 pt-5 border-t border-black/5 dark:border-white/5">
+            <div className="flex items-center justify-between mb-3">
+              <h4 className="text-xs font-bold uppercase tracking-wider text-black dark:text-white">
+                {selectedDateStr ? (
+                  <>Detalle del {formatLongDate(selectedDateStr)} ({selectedDayEntries.length} entrega{selectedDayEntries.length === 1 ? '' : 's'})</>
+                ) : (
+                  <>Próximas entregas de {monthNameCapitalized} ({filteredEntries.length} en total)</>
+                )}
+              </h4>
+              {selectedDateStr && (
+                <button
+                  type="button"
+                  onClick={() => setSelectedDateStr(null)}
+                  className="text-[11px] text-neutral-400 hover:text-black dark:hover:text-white transition-colors cursor-pointer flex items-center gap-1"
+                >
+                  <X className="w-3 h-3" />
+                  <span>Deseleccionar día</span>
+                </button>
+              )}
+            </div>
 
-            {selectedDayEntries.length === 0 ? (
+            {(selectedDateStr ? selectedDayEntries : filteredEntries).length === 0 ? (
               <p className="text-xs text-neutral-400 italic">
-                No hay publicaciones programadas ni realizadas en esta fecha.
+                {selectedDateStr
+                  ? 'No hay publicaciones programadas ni realizadas en esta fecha.'
+                  : 'No hay entregas para este mes.'}
               </p>
             ) : (
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                {selectedDayEntries.map((item, idx) => (
+                {(selectedDateStr ? selectedDayEntries : filteredEntries.slice(0, 6)).map((item, idx) => (
                   <div
                     key={`${item.fichaId}-${item.channelId}-${idx}`}
                     onClick={() => openFicha(item.fichaId)}
-                    className="p-3.5 rounded-xl bg-white border border-neutral-200 flex items-start justify-between gap-3 hover:border-black transition-colors cursor-pointer group shadow-2xs"
+                    className="p-3.5 rounded-xl bg-white dark:bg-[#1e1e24] border border-neutral-200 dark:border-white/[0.08] flex items-start justify-between gap-3 hover:border-black dark:hover:border-white/30 transition-colors cursor-pointer group shadow-2xs"
                   >
                     <div>
                       <div className="flex items-center gap-2 mb-1">
