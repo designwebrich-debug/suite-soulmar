@@ -15,7 +15,7 @@ import { InterventionModal } from '@/components/InterventionModal';
 import { ProfileModal } from '@/components/ProfileModal';
 import { Lock, ShieldCheck, Check, Sparkles, UserCheck } from 'lucide-react';
 
-export default function SuiteSoulmarApp() {
+function SuiteSoulmarMain() {
   const {
     currentUser,
     profiles,
@@ -137,5 +137,19 @@ export default function SuiteSoulmarApp() {
         </div>
       )}
     </div>
+  );
+}
+
+export default function SuiteSoulmarApp() {
+  return (
+    <React.Suspense
+      fallback={
+        <div className="min-h-screen bg-[#F9F9FB] dark:bg-[#0c0c0e] flex items-center justify-center">
+          <div className="w-8 h-8 rounded-full border-2 border-neutral-300 border-t-neutral-900 dark:border-neutral-700 dark:border-t-white animate-spin" />
+        </div>
+      }
+    >
+      <SuiteSoulmarMain />
+    </React.Suspense>
   );
 }

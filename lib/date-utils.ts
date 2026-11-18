@@ -6,9 +6,6 @@
 
 // Helper to get formatted date string in America/Bogota YYYY-MM-DD
 export function getBogotaDateString(date?: Date): string {
-  if (!date && typeof window === 'undefined') {
-    return '2026-11-16';
-  }
   const d = date || new Date();
   const formatter = new Intl.DateTimeFormat('en-CA', {
     timeZone: 'America/Bogota',
