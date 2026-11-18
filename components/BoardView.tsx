@@ -8,7 +8,6 @@ import { AppleFitnessRings } from './AppleFitnessRings';
 import { SocialChannelCards } from './SocialChannelCards';
 import { DailyPublicationsChart } from './DailyPublicationsChart';
 import { FichaProgressMilestone } from './FichaProgressMilestone';
-import { SmartSearchBar } from './SmartSearchBar';
 import {
   Lightbulb,
   PenTool,
@@ -291,10 +290,7 @@ export function BoardView() {
         </div>
       </div>
 
-      {/* 4. Intelligent Search & Voice Filter Bar (Apple Liquid Glass) */}
-      <SmartSearchBar />
-
-      {/* 5. Apple Two-Column Overview: Agenda de Publicación & Checklist de Producción */}
+      {/* Apple Two-Column Overview: Agenda de Publicación & Checklist de Producción */}
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-5 items-stretch">
         {/* Card 1: Agenda Editorial (Apple Calendar Up Next Style) */}
         <div className="rounded-3xl bg-white dark:bg-[#15151A] border border-black/[0.06] dark:border-white/10 shadow-[0_4px_24px_rgba(0,0,0,0.03)] dark:shadow-[0_4px_24px_rgba(0,0,0,0.3)] p-5 flex flex-col justify-between">
