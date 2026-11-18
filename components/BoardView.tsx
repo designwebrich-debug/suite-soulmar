@@ -878,13 +878,13 @@ export function BoardView() {
                         </div>
                       </div>
 
-                      {/* Stage status pill */}
+                      {/* Stage status pill (High contrast for light & dark mode) */}
                       <span
-                        className="px-2.5 py-0.5 rounded-full text-[10px] font-semibold uppercase shrink-0 border"
+                        className="px-2.5 py-0.5 rounded-full text-[10px] font-bold uppercase shrink-0 border"
                         style={{
-                          backgroundColor: stage ? `${stage.color}15` : '#88888815',
-                          color: stage?.color || '#888',
-                          borderColor: stage ? `${stage.color}30` : '#88888830',
+                          backgroundColor: stage?.badgeBg || 'rgba(0,0,0,0.04)',
+                          color: stage?.textColor || '#1c1917',
+                          borderColor: stage ? `${stage.color}40` : 'rgba(0,0,0,0.08)',
                         }}
                       >
                         {stage?.name || item.stage}
@@ -897,7 +897,7 @@ export function BoardView() {
                 <button
                   type="button"
                   onClick={() => setIsScheduleModalOpen(true)}
-                  className="w-full p-2.5 rounded-2xl border border-dashed border-black/10 dark:border-white/10 hover:border-black/20 dark:hover:border-white/20 hover:bg-black/[0.02] dark:hover:bg-white/[0.03] flex items-center justify-center gap-2 text-xs font-medium text-neutral-400 hover:text-black dark:hover:text-white transition-all cursor-pointer"
+                  className="w-full p-2.5 rounded-2xl border border-dashed border-black/15 dark:border-white/15 hover:border-black/30 dark:hover:border-white/30 hover:bg-black/[0.02] dark:hover:bg-white/[0.03] flex items-center justify-center gap-2 text-xs font-semibold text-neutral-600 dark:text-neutral-300 hover:text-black dark:hover:text-white transition-all cursor-pointer"
                 >
                   <Plus className="w-3.5 h-3.5" />
                   <span>Programar nueva entrega en calendario</span>

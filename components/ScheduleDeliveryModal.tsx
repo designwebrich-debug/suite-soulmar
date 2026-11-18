@@ -73,55 +73,55 @@ function FacebookIcon({ className = 'w-5 h-5' }: { className?: string }) {
   );
 }
 
-// Brand channels configuration with official brand colors & styles
+// Brand channels configuration - Apple HIG: Clean uniform canvas with subtle brand accent
 const CHANNELS_CONFIG = [
   {
     id: 'instagram',
     name: 'Instagram',
     icon: InstagramIcon,
-    brandColor: '#E4405F',
-    unselectedClass: 'bg-[#E4405F]/[0.08] text-[#E4405F] border-[#E4405F]/20 hover:bg-[#E4405F]/[0.15]',
-    selectedClass: 'bg-[#E4405F] text-white shadow-md shadow-[#E4405F]/35 border-transparent scale-[1.04]',
+    color: '#E4405F',
+    activeRing: 'border-[#E4405F] shadow-[0_4px_16px_rgba(228,64,95,0.22)]',
+    badgeBg: 'bg-[#E4405F]',
   },
   {
     id: 'youtube',
     name: 'YouTube',
     icon: YouTubeIcon,
-    brandColor: '#FF0000',
-    unselectedClass: 'bg-[#FF0000]/[0.08] text-[#FF0000] border-[#FF0000]/20 hover:bg-[#FF0000]/[0.15]',
-    selectedClass: 'bg-[#FF0000] text-white shadow-md shadow-[#FF0000]/35 border-transparent scale-[1.04]',
+    color: '#FF0000',
+    activeRing: 'border-[#FF0000] shadow-[0_4px_16px_rgba(255,0,0,0.22)]',
+    badgeBg: 'bg-[#FF0000]',
   },
   {
     id: 'tiktok',
     name: 'TikTok',
     icon: TikTokIcon,
-    brandColor: '#2563EB',
-    unselectedClass: 'bg-[#2563EB]/[0.08] text-[#2563EB] dark:text-[#38BDF8] border-[#2563EB]/20 hover:bg-[#2563EB]/[0.15]',
-    selectedClass: 'bg-[#2563EB] text-white shadow-md shadow-[#2563EB]/35 border-transparent scale-[1.04]',
+    color: '#2563EB',
+    activeRing: 'border-[#2563EB] shadow-[0_4px_16px_rgba(37,99,235,0.22)]',
+    badgeBg: 'bg-[#2563EB]',
   },
   {
     id: 'linkedin',
     name: 'LinkedIn',
     icon: LinkedInIcon,
-    brandColor: '#0A66C2',
-    unselectedClass: 'bg-[#0A66C2]/[0.08] text-[#0A66C2] border-[#0A66C2]/20 hover:bg-[#0A66C2]/[0.15]',
-    selectedClass: 'bg-[#0A66C2] text-white shadow-md shadow-[#0A66C2]/35 border-transparent scale-[1.04]',
+    color: '#0A66C2',
+    activeRing: 'border-[#0A66C2] shadow-[0_4px_16px_rgba(10,102,194,0.22)]',
+    badgeBg: 'bg-[#0A66C2]',
   },
   {
     id: 'facebook',
     name: 'Facebook',
     icon: FacebookIcon,
-    brandColor: '#1877F2',
-    unselectedClass: 'bg-[#1877F2]/[0.08] text-[#1877F2] border-[#1877F2]/20 hover:bg-[#1877F2]/[0.15]',
-    selectedClass: 'bg-[#1877F2] text-white shadow-md shadow-[#1877F2]/35 border-transparent scale-[1.04]',
+    color: '#1877F2',
+    activeRing: 'border-[#1877F2] shadow-[0_4px_16px_rgba(24,119,242,0.22)]',
+    badgeBg: 'bg-[#1877F2]',
   },
   {
     id: 'web',
     name: 'Blog Web',
     icon: Globe,
-    brandColor: '#10B981',
-    unselectedClass: 'bg-[#10B981]/[0.08] text-[#10B981] border-[#10B981]/20 hover:bg-[#10B981]/[0.15]',
-    selectedClass: 'bg-[#10B981] text-white shadow-md shadow-[#10B981]/35 border-transparent scale-[1.04]',
+    color: '#10B981',
+    activeRing: 'border-[#10B981] shadow-[0_4px_16px_rgba(16,185,129,0.22)]',
+    badgeBg: 'bg-[#10B981]',
   },
 ];
 
@@ -574,7 +574,7 @@ export function ScheduleDeliveryModal({
             )}
           </div>
 
-          {/* 2. CHANNELS: LOGOS WITH AUTHENTIC BRAND COLORS (No text names) */}
+          {/* 2. CHANNELS: APPLE HIG - UNIFIED CALM CANVAS WITH REFINED BRAND ACCENT */}
           <div className="space-y-1.5">
             <span className="text-[11px] font-semibold tracking-wider uppercase text-neutral-400 dark:text-neutral-500 px-1">
               Canal de Salida
@@ -590,16 +590,21 @@ export function ScheduleDeliveryModal({
                     type="button"
                     title={ch.name}
                     onClick={() => setSelectedChannel(ch.id)}
-                    className={`relative h-12 rounded-2xl border flex items-center justify-center transition-all cursor-pointer group active:scale-95 ${
+                    className={`relative h-12 rounded-2xl flex items-center justify-center transition-all cursor-pointer group active:scale-95 ${
                       isSelected
-                        ? ch.selectedClass
-                        : ch.unselectedClass
+                        ? `bg-white dark:bg-[#242426] border-2 ${ch.activeRing} scale-[1.04]`
+                        : 'bg-neutral-100/70 dark:bg-white/[0.04] border border-black/[0.04] dark:border-white/[0.06] hover:bg-neutral-100 dark:hover:bg-white/[0.08] hover:scale-105'
                     }`}
                   >
-                    <IconComponent className="w-5 h-5 transition-transform group-hover:scale-110" />
+                    {/* Official Brand Glyph */}
+                    <div style={{ color: ch.color }}>
+                      <IconComponent className="w-5 h-5 transition-transform group-hover:scale-110" />
+                    </div>
 
                     {isSelected && (
-                      <div className="absolute -top-1 -right-1 w-3.5 h-3.5 rounded-full bg-white text-black flex items-center justify-center shadow-md">
+                      <div
+                        className={`absolute -top-1 -right-1 w-3.5 h-3.5 rounded-full ${ch.badgeBg} text-white flex items-center justify-center shadow-xs`}
+                      >
                         <Check className="w-2.5 h-2.5 stroke-[3]" />
                       </div>
                     )}
@@ -714,7 +719,7 @@ export function ScheduleDeliveryModal({
                     Hora de salida
                   </span>
                   <span className="text-[10px] text-neutral-400 dark:text-neutral-500">
-                    Hora exacta (UTC-5 Bogotá)
+                    Hora exacta
                   </span>
                 </div>
               </div>
