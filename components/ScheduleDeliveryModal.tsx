@@ -1,23 +1,27 @@
 'use client';
 
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import { useSoulmar } from '@/context/soulmar-context';
 import { CONTENT_FORMATS } from '@/lib/constants';
 import {
   X,
   Calendar as CalendarIcon,
   Clock,
-  Sparkles,
   Layers,
   Check,
   Plus,
   ArrowRight,
   Globe,
   ListTodo,
+  ChevronLeft,
+  ChevronRight,
+  ChevronDown,
+  Search,
 } from 'lucide-react';
 import {
   getBogotaDateString,
   parseBogotaDate,
+  formatLongDate,
   formatShortDate,
 } from '@/lib/date-utils';
 
@@ -28,8 +32,8 @@ interface ScheduleDeliveryModalProps {
   defaultFichaId?: string;
 }
 
-// Brand SVG Glyphs (Silicon Valley standard icons)
-function InstagramIcon({ className = 'w-4 h-4' }: { className?: string }) {
+// Authentic Vector SVG Brand Glyphs (Silicon Valley standard - Logos ONLY)
+function InstagramIcon({ className = 'w-5 h-5' }: { className?: string }) {
   return (
     <svg className={className} viewBox="0 0 24 24" fill="currentColor">
       <path d="M12 2.163c3.204 0 3.584.012 4.85.07 3.252.148 4.771 1.691 4.919 4.919.058 1.265.069 1.645.069 4.849 0 3.205-.012 3.584-.069 4.849-.149 3.225-1.664 4.771-4.919 4.919-1.266.058-1.644.07-4.85.07-3.204 0-3.584-.012-4.849-.07-3.26-.149-4.771-1.699-4.919-4.92-.058-1.265-.07-1.644-.07-4.849 0-3.204.013-3.583.07-4.849.149-3.227 1.664-4.771 4.919-4.919 1.266-.057 1.645-.069 4.849-.069zm0-2.163c-3.259 0-3.667.014-4.947.072-4.358.2-6.78 2.618-6.98 6.98-.059 1.281-.073 1.689-.073 4.948 0 3.259.014 3.668.072 4.948.2 4.358 2.618 6.78 6.98 6.98 1.281.058 1.689.072 4.948.072 3.259 0 3.668-.014 4.948-.072 4.354-.2 6.782-2.618 6.979-6.98.059-1.28.073-1.689.073-4.948 0-3.259-.014-3.667-.072-4.947-.196-4.354-2.617-6.78-6.979-6.98-1.281-.059-1.69-.073-4.949-.073zm0 5.838c-3.403 0-6.162 2.759-6.162 6.162s2.759 6.163 6.162 6.163 6.162-2.759 6.162-6.163c0-3.403-2.759-6.162-6.162-6.162zm0 10.162c-2.209 0-4-1.79-4-4 0-2.209 1.791-4 4-4s4 1.791 4 4c0 2.21-1.791 4-4 4zm6.406-11.845c-.796 0-1.441.645-1.441 1.44s.645 1.44 1.441 1.44c.795 0 1.439-.645 1.439-1.44s-.644-1.44-1.439-1.44z" />
@@ -37,7 +41,7 @@ function InstagramIcon({ className = 'w-4 h-4' }: { className?: string }) {
   );
 }
 
-function YouTubeIcon({ className = 'w-4 h-4' }: { className?: string }) {
+function YouTubeIcon({ className = 'w-5 h-5' }: { className?: string }) {
   return (
     <svg className={className} viewBox="0 0 24 24" fill="currentColor">
       <path d="M23.498 6.186a3.016 3.016 0 0 0-2.122-2.136C19.505 3.545 12 3.545 12 3.545s-7.505 0-9.377.505A3.017 3.017 0 0 0 .502 6.186C0 8.07 0 12 0 12s0 3.93.502 5.814a3.016 3.016 0 0 0 2.122 2.136c1.871.505 9.376.505 9.376.505s7.505 0 9.377-.505a3.015 3.015 0 0 0 2.122-2.136C24 15.93 24 12 24 12s0-3.93-.502-5.814zM9.545 15.568V8.432L15.818 12l-6.273 3.568z" />
@@ -45,7 +49,7 @@ function YouTubeIcon({ className = 'w-4 h-4' }: { className?: string }) {
   );
 }
 
-function TikTokIcon({ className = 'w-4 h-4' }: { className?: string }) {
+function TikTokIcon({ className = 'w-5 h-5' }: { className?: string }) {
   return (
     <svg className={className} viewBox="0 0 24 24" fill="currentColor">
       <path d="M12.525.02c1.31-.02 2.61-.01 3.91-.02.08 1.53.63 3.09 1.75 4.17 1.12 1.11 2.7 1.62 4.24 1.79v4.03c-1.44-.05-2.89-.35-4.2-.97-.57-.26-1.1-.59-1.62-.93-.01 2.92.01 5.84-.02 8.75-.08 1.4-.54 2.79-1.35 3.94-1.31 1.92-3.58 3.17-5.91 3.21-1.43.08-2.86-.31-4.08-1.03-2.02-1.19-3.44-3.37-3.65-5.71-.02-.5-.03-1-.01-1.49.18-1.9 1.12-3.72 2.58-4.96 1.66-1.44 3.98-2.13 6.15-1.72.02 1.48-.04 2.96-.04 4.44-.99-.32-2.15-.23-3.02.37-.63.41-1.11 1.04-1.36 1.75-.21.51-.24 1.07-.14 1.61.24 1.64 1.82 2.86 3.46 2.71 1.34-.04 2.53-.94 2.88-2.23.14-.53.18-1.08.18-1.63V.02z" />
@@ -53,7 +57,7 @@ function TikTokIcon({ className = 'w-4 h-4' }: { className?: string }) {
   );
 }
 
-function LinkedInIcon({ className = 'w-4 h-4' }: { className?: string }) {
+function LinkedInIcon({ className = 'w-5 h-5' }: { className?: string }) {
   return (
     <svg className={className} viewBox="0 0 24 24" fill="currentColor">
       <path d="M19 0h-14c-2.761 0-5 2.239-5 5v14c0 2.761 2.239 5 5 5h14c2.762 0 5-2.239 5-5v-14c0-2.761-2.238-5-5-5zm-11 19h-3v-11h3v11zm-1.5-12.268c-.966 0-1.75-.79-1.75-1.764s.784-1.764 1.75-1.764 1.75.79 1.75 1.764-.783 1.764-1.75 1.764zm13.5 12.268h-3v-5.604c0-3.368-4-3.113-4 0v5.604h-3v-11h3v1.765c1.396-2.586 7-2.777 7 2.476v6.759z" />
@@ -61,7 +65,7 @@ function LinkedInIcon({ className = 'w-4 h-4' }: { className?: string }) {
   );
 }
 
-function FacebookIcon({ className = 'w-4 h-4' }: { className?: string }) {
+function FacebookIcon({ className = 'w-5 h-5' }: { className?: string }) {
   return (
     <svg className={className} viewBox="0 0 24 24" fill="currentColor">
       <path d="M24 12.073c0-6.627-5.373-12-12-12s-12 5.373-12 12c0 5.99 4.388 10.954 10.125 11.854v-8.385H7.078v-3.47h3.047V9.43c0-3.007 1.792-4.669 4.533-4.669 1.312 0 2.686.235 2.686.235v2.953H15.83c-1.491 0-1.956.925-1.956 1.874v2.25h3.328l-.532 3.47h-2.796v8.385C19.612 23.027 24 18.062 24 12.073z" />
@@ -74,43 +78,37 @@ const CHANNELS_CONFIG = [
     id: 'instagram',
     name: 'Instagram',
     icon: InstagramIcon,
-    accent: 'from-[#F58529] via-[#DD2A7B] to-[#8134AF]',
-    tagColor: 'text-[#E1306C]',
+    hoverText: 'hover:text-[#E1306C]',
   },
   {
     id: 'youtube',
     name: 'YouTube',
     icon: YouTubeIcon,
-    accent: 'from-[#FF0000] to-[#CC0000]',
-    tagColor: 'text-[#FF0000]',
+    hoverText: 'hover:text-[#FF0000]',
   },
   {
     id: 'tiktok',
     name: 'TikTok',
     icon: TikTokIcon,
-    accent: 'from-[#00F2FE] to-[#4FACFE]',
-    tagColor: 'text-black dark:text-white',
+    hoverText: 'hover:text-black dark:hover:text-white',
   },
   {
     id: 'linkedin',
     name: 'LinkedIn',
     icon: LinkedInIcon,
-    accent: 'from-[#0077B5] to-[#0A66C2]',
-    tagColor: 'text-[#0A66C2]',
+    hoverText: 'hover:text-[#0A66C2]',
   },
   {
     id: 'facebook',
     name: 'Facebook',
     icon: FacebookIcon,
-    accent: 'from-[#1877F2] to-[#0D65D9]',
-    tagColor: 'text-[#1877F2]',
+    hoverText: 'hover:text-[#1877F2]',
   },
   {
     id: 'web',
     name: 'Blog Web',
     icon: Globe,
-    accent: 'from-[#10B981] to-[#059669]',
-    tagColor: 'text-[#10B981]',
+    hoverText: 'hover:text-[#10B981]',
   },
 ];
 
@@ -132,13 +130,16 @@ export function ScheduleDeliveryModal({
 
   const todayBogota = getBogotaDateString();
 
-  // Mode: 'nueva' (Crear y programar) vs 'existente' (Programar pieza existente)
+  // Mode: 'nueva' vs 'existente'
   const [mode, setMode] = useState<'nueva' | 'existente'>('nueva');
 
   // Existing ficha selection
   const [selectedFichaId, setSelectedFichaId] = useState<string>(
     defaultFichaId || (fichas.length > 0 ? fichas[0].id : '')
   );
+  const [isFichaDropdownOpen, setIsFichaDropdownOpen] = useState(false);
+  const [fichaSearchQuery, setFichaSearchQuery] = useState('');
+  const fichaDropdownRef = useRef<HTMLDivElement>(null);
 
   // New piece fields
   const [newTitle, setNewTitle] = useState('');
@@ -151,11 +152,34 @@ export function ScheduleDeliveryModal({
   const [assigneeId, setAssigneeId] = useState(currentUser?.id || 'rich-moshe');
   const [createProductionTask, setCreateProductionTask] = useState(true);
 
+  // Calendar navigation state (year & month)
+  const initialDateObj = parseBogotaDate(defaultDate || todayBogota);
+  const [currentYear, setCurrentYear] = useState(initialDateObj.getUTCFullYear());
+  const [currentMonth, setCurrentMonth] = useState(initialDateObj.getUTCMonth()); // 0-indexed
+
+  // Close dropdown when clicking outside
+  useEffect(() => {
+    function handleClickOutside(e: MouseEvent) {
+      if (fichaDropdownRef.current && !fichaDropdownRef.current.contains(e.target as Node)) {
+        setIsFichaDropdownOpen(false);
+      }
+    }
+    document.addEventListener('mousedown', handleClickOutside);
+    return () => document.removeEventListener('mousedown', handleClickOutside);
+  }, []);
+
   // Sync state when modal opens
   useEffect(() => {
     if (isOpen) {
-      setScheduledDate(defaultDate || todayBogota);
+      const activeDate = defaultDate || todayBogota;
+      setScheduledDate(activeDate);
+      const parsed = parseBogotaDate(activeDate);
+      setCurrentYear(parsed.getUTCFullYear());
+      setCurrentMonth(parsed.getUTCMonth());
       setAssigneeId(currentUser?.id || 'rich-moshe');
+      setIsFichaDropdownOpen(false);
+      setFichaSearchQuery('');
+
       if (defaultFichaId) {
         setSelectedFichaId(defaultFichaId);
         setMode('existente');
@@ -167,7 +191,7 @@ export function ScheduleDeliveryModal({
 
   if (!isOpen) return null;
 
-  // Quick date helpers
+  // Quick date calculators
   const getOffsetDate = (days: number): string => {
     const d = parseBogotaDate(todayBogota);
     d.setUTCDate(d.getUTCDate() + days);
@@ -189,7 +213,76 @@ export function ScheduleDeliveryModal({
     { label: 'Próx. Lunes', date: getNextMonday() },
   ];
 
-  const timePresets = ['08:00', '12:00', '18:00', '20:00'];
+  const timePresets = ['09:00', '12:00', '15:00', '18:00', '20:00'];
+
+  // Calendar month navigation
+  const prevMonth = () => {
+    if (currentMonth === 0) {
+      setCurrentMonth(11);
+      setCurrentYear((y) => y - 1);
+    } else {
+      setCurrentMonth((m) => m - 1);
+    }
+  };
+
+  const nextMonth = () => {
+    if (currentMonth === 11) {
+      setCurrentMonth(0);
+      setCurrentYear((y) => y + 1);
+    } else {
+      setCurrentMonth((m) => m + 1);
+    }
+  };
+
+  // Generate days for custom Apple Calendar
+  const monthName = new Intl.DateTimeFormat('es-CO', {
+    month: 'long',
+    year: 'numeric',
+  }).format(new Date(Date.UTC(currentYear, currentMonth, 1)));
+
+  // Days in month calculation
+  const firstDayOfMonth = new Date(Date.UTC(currentYear, currentMonth, 1)).getUTCDay();
+  // Monday as 0: (day + 6) % 7
+  const startingDayIndex = (firstDayOfMonth + 6) % 7;
+  const daysInCurrentMonth = new Date(Date.UTC(currentYear, currentMonth + 1, 0)).getUTCDate();
+
+  const calendarDays: Array<{
+    dateStr: string;
+    dayNum: number;
+    isCurrentMonth: boolean;
+  }> = [];
+
+  // Previous month trailing days
+  const prevMonthTotalDays = new Date(Date.UTC(currentYear, currentMonth, 0)).getUTCDate();
+  for (let i = startingDayIndex - 1; i >= 0; i--) {
+    const day = prevMonthTotalDays - i;
+    const m = currentMonth === 0 ? 12 : currentMonth;
+    const y = currentMonth === 0 ? currentYear - 1 : currentYear;
+    const dateStr = `${y}-${String(m).padStart(2, '0')}-${String(day).padStart(2, '0')}`;
+    calendarDays.push({ dateStr, dayNum: day, isCurrentMonth: false });
+  }
+
+  // Current month days
+  for (let d = 1; d <= daysInCurrentMonth; d++) {
+    const dateStr = `${currentYear}-${String(currentMonth + 1).padStart(2, '0')}-${String(d).padStart(2, '0')}`;
+    calendarDays.push({ dateStr, dayNum: d, isCurrentMonth: true });
+  }
+
+  // Next month leading days to complete full grid (multiple of 7)
+  const remainingCells = (7 - (calendarDays.length % 7)) % 7;
+  for (let n = 1; n <= remainingCells; n++) {
+    const m = currentMonth === 11 ? 1 : currentMonth + 2;
+    const y = currentMonth === 11 ? currentYear + 1 : currentYear;
+    const dateStr = `${y}-${String(m).padStart(2, '0')}-${String(n).padStart(2, '0')}`;
+    calendarDays.push({ dateStr, dayNum: n, isCurrentMonth: false });
+  }
+
+  const handleSelectDate = (dateStr: string) => {
+    setScheduledDate(dateStr);
+    const parsed = parseBogotaDate(dateStr);
+    setCurrentYear(parsed.getUTCFullYear());
+    setCurrentMonth(parsed.getUTCMonth());
+  };
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
@@ -244,19 +337,25 @@ export function ScheduleDeliveryModal({
     onClose();
   };
 
+  const selectedFicha = fichas.find((f) => f.id === selectedFichaId);
+  const filteredFichas = fichas.filter((f) =>
+    f.title.toLowerCase().includes(fichaSearchQuery.toLowerCase()) ||
+    f.format.toLowerCase().includes(fichaSearchQuery.toLowerCase())
+  );
+
   return (
     <div
       role="dialog"
       aria-modal="true"
-      className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-5 bg-black/40 dark:bg-black/70 backdrop-blur-md animate-in fade-in duration-200"
+      className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-5 bg-black/50 dark:bg-black/75 backdrop-blur-md animate-in fade-in duration-200"
       onClick={(e) => {
         if (e.target === e.currentTarget) onClose();
       }}
     >
-      <div className="relative w-full max-w-[560px] bg-white/95 dark:bg-[#1C1C1E]/95 backdrop-blur-2xl rounded-[32px] border border-black/[0.08] dark:border-white/[0.12] shadow-[0_24px_70px_rgba(0,0,0,0.18)] dark:shadow-[0_24px_80px_rgba(0,0,0,0.65)] overflow-hidden flex flex-col max-h-[90vh]">
-        
+      <div className="relative w-full max-w-[540px] bg-white/95 dark:bg-[#1C1C1E]/95 backdrop-blur-2xl rounded-[32px] border border-black/[0.08] dark:border-white/[0.12] shadow-[0_24px_70px_rgba(0,0,0,0.18)] dark:shadow-[0_24px_80px_rgba(0,0,0,0.65)] overflow-hidden flex flex-col max-h-[92vh]">
+
         {/* Apple Modal Header */}
-        <div className="px-6 pt-5 pb-3 flex items-center justify-between shrink-0">
+        <div className="px-6 pt-5 pb-3 flex items-center justify-between shrink-0 border-b border-black/[0.03] dark:border-white/[0.04]">
           <div className="flex items-center gap-2.5">
             <div className="w-8 h-8 rounded-full bg-neutral-100 dark:bg-white/[0.08] flex items-center justify-center text-neutral-900 dark:text-neutral-100 shadow-2xs">
               <CalendarIcon className="w-4 h-4" />
@@ -282,7 +381,7 @@ export function ScheduleDeliveryModal({
         </div>
 
         {/* Apple Segmented Switcher (Nueva vs Existente) */}
-        <div className="px-6 pb-4 shrink-0">
+        <div className="px-6 pt-4 pb-2 shrink-0">
           <div className="p-1 rounded-full bg-neutral-100 dark:bg-white/[0.06] flex items-center border border-black/[0.03] dark:border-white/[0.04]">
             <button
               type="button"
@@ -311,11 +410,11 @@ export function ScheduleDeliveryModal({
           </div>
         </div>
 
-        {/* Modal Scrollable Body */}
-        <form onSubmit={handleSubmit} className="px-6 pb-6 overflow-y-auto space-y-4 text-left flex-1 custom-scrollbar">
+        {/* Scrollable Form Body */}
+        <form onSubmit={handleSubmit} className="px-6 py-3 overflow-y-auto space-y-4 text-left flex-1 custom-scrollbar">
 
-          {/* SECTION: Title / Piece Selector */}
-          <div className="bg-neutral-50/80 dark:bg-white/[0.03] rounded-2xl p-4 border border-black/[0.04] dark:border-white/[0.06] transition-all">
+          {/* 1. TITLE INPUT / EXISTING SELECTOR (Completely borderless, zero black box) */}
+          <div className="bg-neutral-50/80 dark:bg-white/[0.03] rounded-2xl p-4 border border-black/[0.04] dark:border-white/[0.06]">
             {mode === 'nueva' ? (
               <div className="space-y-3">
                 <input
@@ -324,7 +423,8 @@ export function ScheduleDeliveryModal({
                   onChange={(e) => setNewTitle(e.target.value)}
                   placeholder="¿Cuál es el título o tema de la entrega?"
                   autoFocus
-                  className="w-full text-[16px] sm:text-[17px] font-semibold text-neutral-900 dark:text-neutral-100 placeholder:text-neutral-400/80 dark:placeholder:text-neutral-500 bg-transparent border-0 outline-none p-0 focus:ring-0 leading-snug"
+                  style={{ outline: 'none', border: 'none', boxShadow: 'none' }}
+                  className="w-full text-[17px] font-semibold text-neutral-900 dark:text-neutral-100 placeholder:text-neutral-400/80 dark:placeholder:text-neutral-500 bg-transparent border-0 outline-none p-0 focus:outline-none focus:ring-0 focus:border-0 leading-snug"
                 />
 
                 {/* Formats Pills */}
@@ -346,32 +446,84 @@ export function ScheduleDeliveryModal({
                 </div>
               </div>
             ) : (
-              <div className="space-y-2">
-                <label className="text-[11px] font-medium text-neutral-400 dark:text-neutral-500 block">
-                  Selecciona la pieza de tu biblioteca
-                </label>
-                <select
-                  value={selectedFichaId}
-                  onChange={(e) => setSelectedFichaId(e.target.value)}
-                  className="w-full bg-white dark:bg-[#2C2C2E] border border-black/[0.06] dark:border-white/[0.1] rounded-xl px-3.5 py-2.5 text-[13px] font-semibold text-neutral-900 dark:text-white outline-none focus:ring-1 focus:ring-neutral-400 cursor-pointer shadow-2xs"
+              /* Custom Apple Popover Dropdown for Existing Pieces (NO generic browser select) */
+              <div className="relative" ref={fichaDropdownRef}>
+                <span className="text-[11px] font-medium text-neutral-400 dark:text-neutral-500 block mb-1.5">
+                  Pieza editorial de tu biblioteca
+                </span>
+
+                <button
+                  type="button"
+                  onClick={() => setIsFichaDropdownOpen(!isFichaDropdownOpen)}
+                  className="w-full bg-white dark:bg-[#2C2C2E] border border-black/[0.06] dark:border-white/[0.1] rounded-xl px-3.5 py-2.5 flex items-center justify-between text-left transition-all hover:border-black/20 dark:hover:border-white/20 shadow-2xs cursor-pointer"
                 >
-                  {fichas.map((f) => (
-                    <option key={f.id} value={f.id}>
-                      [{f.format}] {f.title}
-                    </option>
-                  ))}
-                </select>
+                  <div className="flex items-center gap-2 min-w-0">
+                    <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-neutral-100 dark:bg-white/10 text-neutral-700 dark:text-neutral-300 shrink-0">
+                      {selectedFicha?.format || 'Ficha'}
+                    </span>
+                    <span className="text-[13px] font-semibold text-neutral-900 dark:text-white truncate">
+                      {selectedFicha?.title || 'Seleccionar una pieza...'}
+                    </span>
+                  </div>
+                  <ChevronDown className={`w-4 h-4 text-neutral-400 shrink-0 transition-transform ${isFichaDropdownOpen ? 'rotate-180' : ''}`} />
+                </button>
+
+                {isFichaDropdownOpen && (
+                  <div className="absolute top-full left-0 right-0 mt-2 z-30 bg-white/95 dark:bg-[#2C2C2E]/95 backdrop-blur-2xl rounded-2xl border border-black/[0.08] dark:border-white/[0.12] shadow-xl p-2 space-y-1.5 animate-in fade-in zoom-in-95 duration-150">
+                    <div className="flex items-center gap-2 px-2.5 py-1.5 bg-neutral-100/80 dark:bg-white/[0.06] rounded-xl">
+                      <Search className="w-3.5 h-3.5 text-neutral-400 shrink-0" />
+                      <input
+                        type="text"
+                        value={fichaSearchQuery}
+                        onChange={(e) => setFichaSearchQuery(e.target.value)}
+                        placeholder="Buscar por título o formato..."
+                        autoFocus
+                        style={{ outline: 'none', border: 'none', boxShadow: 'none' }}
+                        className="w-full bg-transparent text-xs text-neutral-900 dark:text-white placeholder:text-neutral-400 outline-none p-0 border-0 focus:ring-0"
+                      />
+                    </div>
+
+                    <div className="max-h-48 overflow-y-auto space-y-0.5 custom-scrollbar">
+                      {filteredFichas.map((f) => (
+                        <button
+                          key={f.id}
+                          type="button"
+                          onClick={() => {
+                            setSelectedFichaId(f.id);
+                            setIsFichaDropdownOpen(false);
+                          }}
+                          className={`w-full px-3 py-2 rounded-xl text-left flex items-center justify-between text-xs transition-colors cursor-pointer ${
+                            selectedFichaId === f.id
+                              ? 'bg-neutral-900 text-white dark:bg-white dark:text-neutral-900 font-semibold'
+                              : 'text-neutral-700 dark:text-neutral-300 hover:bg-neutral-100 dark:hover:bg-white/[0.06]'
+                          }`}
+                        >
+                          <div className="flex items-center gap-2 truncate">
+                            <span className="opacity-70 text-[10px] font-mono">[{f.format}]</span>
+                            <span className="truncate">{f.title}</span>
+                          </div>
+                          {selectedFichaId === f.id && <Check className="w-3.5 h-3.5 shrink-0" />}
+                        </button>
+                      ))}
+                      {filteredFichas.length === 0 && (
+                        <div className="py-3 text-center text-xs text-neutral-400">
+                          No se encontraron piezas
+                        </div>
+                      )}
+                    </div>
+                  </div>
+                )}
               </div>
             )}
           </div>
 
-          {/* SECTION: Social Channels (Authentic Apple Grid) */}
-          <div className="space-y-2">
+          {/* 2. CHANNELS: LOGOS ONLY (No text names, authentic Apple squircles) */}
+          <div className="space-y-1.5">
             <span className="text-[11px] font-semibold tracking-wider uppercase text-neutral-400 dark:text-neutral-500 px-1">
               Canal de Salida
             </span>
 
-            <div className="grid grid-cols-3 sm:grid-cols-6 gap-2">
+            <div className="grid grid-cols-6 gap-2">
               {CHANNELS_CONFIG.map((ch) => {
                 const isSelected = selectedChannel === ch.id;
                 const IconComponent = ch.icon;
@@ -379,31 +531,15 @@ export function ScheduleDeliveryModal({
                   <button
                     key={ch.id}
                     type="button"
+                    title={ch.name}
                     onClick={() => setSelectedChannel(ch.id)}
-                    className={`relative p-2.5 rounded-2xl border flex flex-col items-center justify-center gap-1.5 transition-all cursor-pointer group ${
+                    className={`relative h-12 rounded-2xl border flex items-center justify-center transition-all cursor-pointer group ${
                       isSelected
-                        ? 'border-neutral-900 dark:border-white bg-white dark:bg-[#2C2C2E] shadow-sm scale-[1.02]'
-                        : 'border-black/[0.04] dark:border-white/[0.06] bg-neutral-50/70 dark:bg-white/[0.02] hover:bg-white dark:hover:bg-white/[0.05] hover:border-black/[0.08]'
+                        ? 'border-neutral-900 dark:border-white bg-neutral-900 text-white dark:bg-white dark:text-neutral-900 shadow-md scale-[1.03]'
+                        : 'border-black/[0.04] dark:border-white/[0.06] bg-neutral-50/70 dark:bg-white/[0.02] text-neutral-600 dark:text-neutral-300 hover:bg-white dark:hover:bg-white/[0.05] hover:scale-105 active:scale-95'
                     }`}
                   >
-                    <div
-                      className={`w-7 h-7 rounded-xl flex items-center justify-center transition-transform group-hover:scale-110 ${
-                        isSelected
-                          ? 'bg-neutral-900 text-white dark:bg-white dark:text-neutral-900 shadow-2xs'
-                          : 'bg-black/[0.04] dark:bg-white/[0.08] text-neutral-600 dark:text-neutral-300'
-                      }`}
-                    >
-                      <IconComponent className="w-3.5 h-3.5" />
-                    </div>
-                    <span
-                      className={`text-[11px] tracking-tight truncate max-w-full ${
-                        isSelected
-                          ? 'font-bold text-neutral-900 dark:text-white'
-                          : 'font-medium text-neutral-500 dark:text-neutral-400'
-                      }`}
-                    >
-                      {ch.name.replace('Blog ', '')}
-                    </span>
+                    <IconComponent className={`w-5 h-5 transition-transform group-hover:scale-110 ${!isSelected ? ch.hoverText : ''}`} />
 
                     {isSelected && (
                       <div className="absolute -top-1 -right-1 w-3.5 h-3.5 rounded-full bg-neutral-900 dark:bg-white text-white dark:text-neutral-900 flex items-center justify-center shadow-xs">
@@ -416,23 +552,25 @@ export function ScheduleDeliveryModal({
             </div>
           </div>
 
-          {/* SECTION: Date & Time (Apple Inset Group) */}
-          <div className="bg-neutral-50/80 dark:bg-white/[0.03] rounded-2xl p-4 border border-black/[0.04] dark:border-white/[0.06] space-y-3.5">
-            <div className="flex items-center justify-between">
+          {/* 3. CUSTOM APPLE CALENDAR & TIME (Zero generic menus, clean Apple layout) */}
+          <div className="bg-neutral-50/80 dark:bg-white/[0.03] rounded-2xl p-4 border border-black/[0.04] dark:border-white/[0.06] space-y-3">
+            
+            {/* Header: Quick Date Chips + Selected Date Banner */}
+            <div className="flex flex-wrap items-center justify-between gap-2">
               <span className="text-[11px] font-semibold tracking-wider uppercase text-neutral-400 dark:text-neutral-500">
-                Fecha & Hora de Publicación
+                Fecha & Hora de Salida
               </span>
-              
+
               {/* Quick Date Chips */}
               <div className="flex items-center gap-1">
                 {quickDates.map((qd) => (
                   <button
                     key={qd.label}
                     type="button"
-                    onClick={() => setScheduledDate(qd.date)}
-                    className={`px-2 py-0.5 rounded-full text-[10px] font-medium transition-all cursor-pointer ${
+                    onClick={() => handleSelectDate(qd.date)}
+                    className={`px-2.5 py-0.5 rounded-full text-[11px] font-medium transition-all cursor-pointer ${
                       scheduledDate === qd.date
-                        ? 'bg-neutral-900 text-white dark:bg-white dark:text-neutral-900 font-semibold'
+                        ? 'bg-neutral-900 text-white dark:bg-white dark:text-neutral-900 font-semibold shadow-2xs'
                         : 'text-neutral-500 hover:text-neutral-900 dark:text-neutral-400 dark:hover:text-white hover:bg-black/[0.04] dark:hover:bg-white/[0.06]'
                     }`}
                   >
@@ -442,49 +580,115 @@ export function ScheduleDeliveryModal({
               </div>
             </div>
 
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
-              {/* Date Input */}
-              <div className="flex items-center gap-2.5 px-3 py-2 rounded-xl bg-white dark:bg-[#2C2C2E] border border-black/[0.06] dark:border-white/[0.08] shadow-2xs">
-                <CalendarIcon className="w-4 h-4 text-neutral-400 shrink-0" />
-                <input
-                  type="date"
-                  value={scheduledDate}
-                  onChange={(e) => setScheduledDate(e.target.value)}
-                  className="w-full bg-transparent text-[13px] font-semibold text-neutral-900 dark:text-white outline-none cursor-pointer"
-                />
-              </div>
+            {/* Custom Interactive Apple Calendar Card */}
+            <div className="bg-white dark:bg-[#2C2C2E] rounded-2xl p-3 border border-black/[0.04] dark:border-white/[0.06] shadow-2xs space-y-2.5">
+              
+              {/* Calendar Month & Navigation */}
+              <div className="flex items-center justify-between px-1">
+                <span className="text-[13px] font-semibold capitalize text-neutral-900 dark:text-white">
+                  {monthName}
+                </span>
 
-              {/* Time Selector */}
-              <div className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-white dark:bg-[#2C2C2E] border border-black/[0.06] dark:border-white/[0.08] shadow-2xs">
-                <Clock className="w-4 h-4 text-neutral-400 shrink-0" />
-                <input
-                  type="time"
-                  value={scheduledTime}
-                  onChange={(e) => setScheduledTime(e.target.value)}
-                  className="bg-transparent text-[13px] font-semibold text-neutral-900 dark:text-white outline-none cursor-pointer w-20"
-                />
-                <div className="flex-1 flex items-center justify-end gap-1">
-                  {timePresets.map((tp) => (
-                    <button
-                      key={tp}
-                      type="button"
-                      onClick={() => setScheduledTime(tp)}
-                      className={`px-1.5 py-0.5 rounded-md text-[10px] font-medium transition-all cursor-pointer ${
-                        scheduledTime === tp
-                          ? 'bg-neutral-900 text-white dark:bg-white dark:text-neutral-900 font-bold'
-                          : 'text-neutral-400 hover:text-neutral-800 dark:hover:text-white hover:bg-black/[0.03]'
-                      }`}
-                    >
-                      {tp}
-                    </button>
-                  ))}
+                <div className="flex items-center gap-1">
+                  <button
+                    type="button"
+                    onClick={prevMonth}
+                    className="w-7 h-7 rounded-full flex items-center justify-center text-neutral-500 hover:text-neutral-900 dark:hover:text-white hover:bg-neutral-100 dark:hover:bg-white/10 transition-colors cursor-pointer"
+                    aria-label="Mes anterior"
+                  >
+                    <ChevronLeft className="w-4 h-4" />
+                  </button>
+                  <button
+                    type="button"
+                    onClick={nextMonth}
+                    className="w-7 h-7 rounded-full flex items-center justify-center text-neutral-500 hover:text-neutral-900 dark:hover:text-white hover:bg-neutral-100 dark:hover:bg-white/10 transition-colors cursor-pointer"
+                    aria-label="Mes siguiente"
+                  >
+                    <ChevronRight className="w-4 h-4" />
+                  </button>
                 </div>
               </div>
+
+              {/* Days of week header */}
+              <div className="grid grid-cols-7 text-center">
+                {['L', 'M', 'M', 'J', 'V', 'S', 'D'].map((d, idx) => (
+                  <span key={idx} className="text-[10px] font-bold text-neutral-400 dark:text-neutral-500 py-1">
+                    {d}
+                  </span>
+                ))}
+              </div>
+
+              {/* Days grid */}
+              <div className="grid grid-cols-7 gap-1 text-center">
+                {calendarDays.map((cd, idx) => {
+                  const isSelected = scheduledDate === cd.dateStr;
+                  const isToday = todayBogota === cd.dateStr;
+
+                  return (
+                    <button
+                      key={idx}
+                      type="button"
+                      onClick={() => handleSelectDate(cd.dateStr)}
+                      className={`h-7 rounded-full text-[11px] font-medium flex items-center justify-center relative transition-all cursor-pointer ${
+                        isSelected
+                          ? 'bg-neutral-900 text-white dark:bg-white dark:text-neutral-900 font-bold shadow-xs scale-105'
+                          : cd.isCurrentMonth
+                          ? 'text-neutral-800 dark:text-neutral-200 hover:bg-neutral-100 dark:hover:bg-white/10'
+                          : 'text-neutral-300 dark:text-neutral-600 hover:bg-neutral-50 dark:hover:bg-white/[0.04]'
+                      }`}
+                    >
+                      <span>{cd.dayNum}</span>
+                      {isToday && !isSelected && (
+                        <span className="absolute bottom-0.5 w-1 h-1 rounded-full bg-emerald-500" />
+                      )}
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+
+            {/* Apple Time Selector (Clean presets, no overflow, zero generic popups) */}
+            <div className="pt-1 flex flex-wrap items-center justify-between gap-2.5">
+              <div className="flex items-center gap-2">
+                <Clock className="w-4 h-4 text-neutral-400 shrink-0" />
+                <span className="text-xs font-semibold text-neutral-700 dark:text-neutral-300">
+                  Hora:
+                </span>
+                <span className="px-2.5 py-1 rounded-xl bg-white dark:bg-[#2C2C2E] border border-black/[0.06] dark:border-white/[0.08] text-xs font-bold font-mono text-neutral-900 dark:text-white shadow-2xs">
+                  {scheduledTime}
+                </span>
+              </div>
+
+              {/* Presets */}
+              <div className="flex items-center gap-1 overflow-x-auto no-scrollbar">
+                {timePresets.map((tp) => (
+                  <button
+                    key={tp}
+                    type="button"
+                    onClick={() => setScheduledTime(tp)}
+                    className={`px-2 py-1 rounded-lg text-[11px] font-mono transition-all cursor-pointer shrink-0 ${
+                      scheduledTime === tp
+                        ? 'bg-neutral-900 text-white dark:bg-white dark:text-neutral-900 font-bold shadow-2xs'
+                        : 'bg-white dark:bg-white/[0.06] text-neutral-600 dark:text-neutral-400 border border-black/[0.04] dark:border-white/[0.04] hover:bg-neutral-100 dark:hover:bg-white/[0.1]'
+                    }`}
+                  >
+                    {tp}
+                  </button>
+                ))}
+              </div>
+            </div>
+
+            {/* Friendly confirmation banner */}
+            <div className="text-[11px] font-medium text-neutral-400 dark:text-neutral-500 px-1 pt-0.5 flex items-center justify-between">
+              <span>Entrega fijada para el:</span>
+              <span className="font-semibold text-neutral-700 dark:text-neutral-300">
+                {formatLongDate(scheduledDate)} · {scheduledTime}
+              </span>
             </div>
           </div>
 
-          {/* SECTION: Assignee (Segmented iOS Selector) */}
-          <div className="space-y-2">
+          {/* 4. RESPONSIBLE PERSONA */}
+          <div className="space-y-1.5">
             <span className="text-[11px] font-semibold tracking-wider uppercase text-neutral-400 dark:text-neutral-500 px-1">
               Responsable de Producción
             </span>
@@ -527,8 +731,8 @@ export function ScheduleDeliveryModal({
             </div>
           </div>
 
-          {/* SECTION: Production Task Toggle (Authentic iOS Switch) */}
-          <div className="pt-1">
+          {/* 5. CHECKLIST TASK (iOS Switch) */}
+          <div className="pt-0.5">
             <div
               onClick={() => setCreateProductionTask(!createProductionTask)}
               className="flex items-center justify-between p-3.5 rounded-2xl bg-neutral-50/80 dark:bg-white/[0.03] border border-black/[0.04] dark:border-white/[0.06] cursor-pointer select-none transition-all hover:bg-neutral-100/70 dark:hover:bg-white/[0.05]"
