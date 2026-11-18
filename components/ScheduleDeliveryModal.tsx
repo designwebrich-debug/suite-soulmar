@@ -125,6 +125,38 @@ const CHANNELS_CONFIG = [
   },
 ];
 
+// 12-hour converter helpers
+function parse24to12(time24: string) {
+  const [hStr, mStr] = (time24 || '18:00').split(':');
+  let h = parseInt(hStr || '18', 10);
+  const m = mStr ? mStr.slice(0, 2) : '00';
+  const period: 'AM' | 'PM' = h >= 12 ? 'PM' : 'AM';
+  if (h === 0) h = 12;
+  else if (h > 12) h -= 12;
+  return {
+    hour: String(h).padStart(2, '0'),
+    minute: m.padStart(2, '0'),
+    period,
+  };
+}
+
+function format12to24(hourStr: string, minStr: string, period: 'AM' | 'PM') {
+  let h = parseInt(hourStr || '12', 10);
+  if (isNaN(h) || h < 1) h = 12;
+  if (h > 12) h = 12;
+  let m = parseInt(minStr || '00', 10);
+  if (isNaN(m) || m < 0) m = 0;
+  if (m > 59) m = 59;
+
+  let h24 = h;
+  if (period === 'AM') {
+    if (h === 12) h24 = 0;
+  } else {
+    if (h !== 12) h24 = h + 12;
+  }
+  return `${String(h24).padStart(2, '0')}:${String(m).padStart(2, '0')}`;
+}
+
 export function ScheduleDeliveryModal({
   isOpen,
   onClose,
@@ -162,6 +194,16 @@ export function ScheduleDeliveryModal({
   const [selectedChannel, setSelectedChannel] = useState('instagram');
   const [scheduledDate, setScheduledDate] = useState(defaultDate || todayBogota);
   const [scheduledTime, setScheduledTime] = useState('18:00');
+
+  // Exact 12h Time State (Hour, Minute, AM/PM)
+  const initial12 = parse24to12('18:00');
+  const [timeHour, setTimeHour] = useState(initial12.hour);
+  const [timeMinute, setTimeMinute] = useState(initial12.minute);
+  const [timePeriod, setTimePeriod] = useState<'AM' | 'PM'>(initial12.period);
+
+  const hourInputRef = useRef<HTMLInputElement>(null);
+  const minuteInputRef = useRef<HTMLInputElement>(null);
+
   const [assigneeId, setAssigneeId] = useState(currentUser?.id || 'rich-moshe');
   const [createProductionTask, setCreateProductionTask] = useState(true);
 
@@ -192,6 +234,12 @@ export function ScheduleDeliveryModal({
       setAssigneeId(currentUser?.id || 'rich-moshe');
       setIsFichaDropdownOpen(false);
       setFichaSearchQuery('');
+
+      // Initialize 12-hour time
+      const t12 = parse24to12(scheduledTime);
+      setTimeHour(t12.hour);
+      setTimeMinute(t12.minute);
+      setTimePeriod(t12.period);
 
       if (defaultFichaId) {
         setSelectedFichaId(defaultFichaId);
@@ -317,10 +365,13 @@ export function ScheduleDeliveryModal({
       finalTitle = existing.title;
     }
 
+    // Compute final 24h time
+    const final24 = format12to24(timeHour, timeMinute, timePeriod);
+
     // Schedule channel in Ficha & Calendar
     updateChannelSchedule(targetFichaId, selectedChannel, {
       scheduledDate,
-      scheduledTime: scheduledTime || '18:00',
+      scheduledTime: final24,
     });
 
     // Linked production task
@@ -558,7 +609,7 @@ export function ScheduleDeliveryModal({
             </div>
           </div>
 
-          {/* 3. CUSTOM APPLE CALENDAR + EXACT TIME (No presets, direct time input) */}
+          {/* 3. CUSTOM APPLE CALENDAR + INTUITIVE 12-HOUR TIME SELECTOR */}
           <div className="bg-neutral-50/80 dark:bg-white/[0.03] rounded-2xl p-4 border border-black/[0.04] dark:border-white/[0.06] space-y-3">
             
             {/* Header: Quick Date Chips */}
@@ -652,30 +703,122 @@ export function ScheduleDeliveryModal({
               </div>
             </div>
 
-            {/* EXACT TIME INPUT ONLY (Zero preset pills, direct clean entry) */}
-            <div className="p-3 rounded-2xl bg-white dark:bg-[#2C2C2E] border border-black/[0.04] dark:border-white/[0.06] shadow-2xs flex items-center justify-between">
-              <div className="flex items-center gap-2.5">
+            {/* INTUITIVE 12-HOUR TIME CONTROLS: [HH] : [MM] [AM|PM] */}
+            <div className="p-3 rounded-2xl bg-white dark:bg-[#2C2C2E] border border-black/[0.04] dark:border-white/[0.06] shadow-2xs flex items-center justify-between gap-3">
+              <div className="flex items-center gap-2.5 min-w-0">
                 <div className="w-8 h-8 rounded-full bg-neutral-100 dark:bg-white/[0.08] flex items-center justify-center text-neutral-600 dark:text-neutral-300 shrink-0">
                   <Clock className="w-4 h-4" />
                 </div>
-                <div>
+                <div className="min-w-0">
                   <span className="text-[12px] font-semibold text-neutral-900 dark:text-white block leading-tight">
-                    Hora exacta de salida
+                    Hora de salida
                   </span>
                   <span className="text-[10px] text-neutral-400 dark:text-neutral-500">
-                    Escribe la hora que desees (UTC-5 Bogotá)
+                    Hora exacta (UTC-5 Bogotá)
                   </span>
                 </div>
               </div>
 
-              <div className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-neutral-100/80 dark:bg-white/[0.08] border border-black/[0.04] dark:border-white/[0.06]">
+              {/* Time Inputs: Hour : Minute + AM/PM Toggle */}
+              <div className="flex items-center gap-1.5 p-1 rounded-2xl bg-neutral-100/80 dark:bg-white/[0.06] border border-black/[0.04] dark:border-white/[0.06] shrink-0">
+                {/* Hour */}
                 <input
-                  type="time"
-                  value={scheduledTime}
-                  onChange={(e) => setScheduledTime(e.target.value)}
+                  type="text"
+                  inputMode="numeric"
+                  maxLength={2}
+                  value={timeHour}
+                  ref={hourInputRef}
+                  onChange={(e) => {
+                    const val = e.target.value.replace(/\D/g, '');
+                    if (val.length <= 2) {
+                      setTimeHour(val);
+                      if (val.length === 2 && minuteInputRef.current) {
+                        minuteInputRef.current.focus();
+                        minuteInputRef.current.select();
+                      }
+                      if (val) {
+                        setScheduledTime(format12to24(val, timeMinute, timePeriod));
+                      }
+                    }
+                  }}
+                  onBlur={() => {
+                    let num = parseInt(timeHour, 10);
+                    if (isNaN(num) || num < 1) num = 12;
+                    if (num > 12) num = 12;
+                    const cleanH = String(num).padStart(2, '0');
+                    setTimeHour(cleanH);
+                    setScheduledTime(format12to24(cleanH, timeMinute, timePeriod));
+                  }}
+                  placeholder="06"
                   style={{ outline: 'none', border: 'none', boxShadow: 'none' }}
-                  className="bg-transparent text-[15px] font-mono font-bold text-neutral-900 dark:text-white outline-none border-none p-0 focus:ring-0 focus:outline-none cursor-pointer"
+                  className="w-10 h-8 rounded-xl bg-white dark:bg-[#1C1C1E] text-center font-mono font-bold text-[14px] text-neutral-900 dark:text-white shadow-2xs border border-black/[0.04] dark:border-white/[0.08] outline-none p-0 focus:ring-1 focus:ring-neutral-400"
                 />
+
+                {/* Colon */}
+                <span className="font-mono font-bold text-sm text-neutral-400 dark:text-neutral-500 select-none">
+                  :
+                </span>
+
+                {/* Minute */}
+                <input
+                  type="text"
+                  inputMode="numeric"
+                  maxLength={2}
+                  value={timeMinute}
+                  ref={minuteInputRef}
+                  onChange={(e) => {
+                    const val = e.target.value.replace(/\D/g, '');
+                    if (val.length <= 2) {
+                      setTimeMinute(val);
+                      if (val) {
+                        setScheduledTime(format12to24(timeHour, val, timePeriod));
+                      }
+                    }
+                  }}
+                  onBlur={() => {
+                    let num = parseInt(timeMinute, 10);
+                    if (isNaN(num) || num < 0) num = 0;
+                    if (num > 59) num = 59;
+                    const cleanM = String(num).padStart(2, '0');
+                    setTimeMinute(cleanM);
+                    setScheduledTime(format12to24(timeHour, cleanM, timePeriod));
+                  }}
+                  placeholder="00"
+                  style={{ outline: 'none', border: 'none', boxShadow: 'none' }}
+                  className="w-10 h-8 rounded-xl bg-white dark:bg-[#1C1C1E] text-center font-mono font-bold text-[14px] text-neutral-900 dark:text-white shadow-2xs border border-black/[0.04] dark:border-white/[0.08] outline-none p-0 focus:ring-1 focus:ring-neutral-400"
+                />
+
+                {/* AM / PM Toggle */}
+                <div className="flex items-center p-0.5 rounded-xl bg-white/70 dark:bg-[#1C1C1E]/70 border border-black/[0.04] dark:border-white/[0.06] ml-1">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setTimePeriod('AM');
+                      setScheduledTime(format12to24(timeHour, timeMinute, 'AM'));
+                    }}
+                    className={`px-2 py-1 rounded-lg text-[11px] font-bold font-mono transition-all cursor-pointer ${
+                      timePeriod === 'AM'
+                        ? 'bg-neutral-900 text-white dark:bg-white dark:text-neutral-900 shadow-2xs'
+                        : 'text-neutral-400 hover:text-neutral-700 dark:hover:text-neutral-200'
+                    }`}
+                  >
+                    AM
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setTimePeriod('PM');
+                      setScheduledTime(format12to24(timeHour, timeMinute, 'PM'));
+                    }}
+                    className={`px-2 py-1 rounded-lg text-[11px] font-bold font-mono transition-all cursor-pointer ${
+                      timePeriod === 'PM'
+                        ? 'bg-neutral-900 text-white dark:bg-white dark:text-neutral-900 shadow-2xs'
+                        : 'text-neutral-400 hover:text-neutral-700 dark:hover:text-neutral-200'
+                    }`}
+                  >
+                    PM
+                  </button>
+                </div>
               </div>
             </div>
 
@@ -683,7 +826,7 @@ export function ScheduleDeliveryModal({
             <div className="text-[11px] font-medium text-neutral-400 dark:text-neutral-500 px-1 pt-0.5 flex items-center justify-between">
               <span>Entrega fijada para el:</span>
               <span className="font-semibold text-neutral-700 dark:text-neutral-300">
-                {formatLongDate(scheduledDate)} · {scheduledTime}
+                {formatLongDate(scheduledDate)} · {timeHour}:{timeMinute} {timePeriod === 'PM' ? 'p.m.' : 'a.m.'}
               </span>
             </div>
           </div>
