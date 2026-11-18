@@ -28,11 +28,16 @@ import {
   ChevronDown,
   FileText,
   Plus,
+  ShieldAlert,
+  Lock,
 } from 'lucide-react';
 import { getWeekMonday, isDateInWeek, formatShortDate, getBogotaDateString, parseBogotaDate } from '@/lib/date-utils';
 
 export function BoardView() {
   const {
+    currentUser,
+    switchUser,
+    showToast,
     fichas,
     tasks,
     profiles,
@@ -123,24 +128,140 @@ export function BoardView() {
   const [showCompletedTasks, setShowCompletedTasks] = useState(false);
   const todayBogota = getBogotaDateString();
 
-  // Tasks for the Checklist: Hoy vs Semana
-  const scopeTasks = tasks.filter((t) => {
+  // Profile separation: default to active currentUser or rich-moshe
+  const [selectedTaskProfileId, setSelectedTaskProfileId] = useState<string>(
+    currentUser?.id || 'rich-moshe'
+  );
+
+  React.useEffect(() => {
+    if (currentUser?.id) {
+      setSelectedTaskProfileId(currentUser.id);
+    }
+  }, [currentUser?.id]);
+
+  const richProfile = profiles.find((p) => p.id === 'rich-moshe') || profiles[0];
+  const marianaProfile = profiles.find((p) => p.id === 'mariana-caicedo') || profiles[1];
+  const activeTaskProfile =
+    profiles.find((p) => p.id === selectedTaskProfileId) || richProfile;
+  const isMyChecklist = currentUser?.id === selectedTaskProfileId;
+
+  // Sorting: Tareas más cercanas a la fecha de hoy de PRIMERAS
+  // 1. Vence hoy (diffDays === 0) -> Primer lugar absoluto
+  // 2. Próximas a vencer en el futuro (diffDays > 0) -> Ordenadas cronológicamente de menor a mayor (mañana, pasado mañana...)
+  // 3. Tareas vencidas pendientes (diffDays < 0) -> Ordenadas de la más reciente vencida hacia atrás
+  const sortTasksByProximity = (taskList: typeof tasks) => {
+    return [...taskList].sort((a, b) => {
+      const timeA = new Date(a.dueDate + 'T00:00:00').getTime();
+      const timeB = new Date(b.dueDate + 'T00:00:00').getTime();
+      const todayTime = new Date(todayBogota + 'T00:00:00').getTime();
+      const diffA = Math.round((timeA - todayTime) / 86400000);
+      const diffB = Math.round((timeB - todayTime) / 86400000);
+
+      const rankA = diffA === 0 ? 0 : diffA > 0 ? 1 : 2;
+      const rankB = diffB === 0 ? 0 : diffB > 0 ? 1 : 2;
+
+      if (rankA !== rankB) {
+        return rankA - rankB;
+      }
+
+      if (rankA === 1) {
+        // Futuro próximo: menor diferencia en días va de primeras (+1, +2, +3...)
+        return diffA - diffB;
+      }
+
+      if (rankA === 2) {
+        // Vencidas: de la más reciente (ayer -1) hacia atrás
+        return diffB - diffA;
+      }
+
+      return a.title.localeCompare(b.title);
+    });
+  };
+
+  const getDueDateBadge = (dueDate: string) => {
+    const dueTime = new Date(dueDate + 'T00:00:00').getTime();
+    const todayTime = new Date(todayBogota + 'T00:00:00').getTime();
+    const diffDays = Math.round((dueTime - todayTime) / 86400000);
+
+    if (diffDays === 0) {
+      return {
+        label: 'Vence hoy',
+        className:
+          'bg-amber-500/15 text-amber-700 dark:text-amber-300 font-bold px-2 py-0.5 rounded-md text-[10px] border border-amber-500/20',
+      };
+    }
+    if (diffDays === 1) {
+      return {
+        label: 'Mañana',
+        className:
+          'bg-blue-500/10 text-blue-700 dark:text-blue-300 font-semibold px-2 py-0.5 rounded-md text-[10px] border border-blue-500/15',
+      };
+    }
+    if (diffDays < 0) {
+      return {
+        label: `Vencida · ${formatShortDate(dueDate)}`,
+        className:
+          'bg-rose-500/15 text-rose-700 dark:text-rose-300 font-bold px-2 py-0.5 rounded-md text-[10px] border border-rose-500/20',
+      };
+    }
+    return {
+      label: formatShortDate(dueDate),
+      className: 'text-neutral-500 dark:text-neutral-400 font-mono text-[10px]',
+    };
+  };
+
+  const handleToggleTask = (taskId: string, taskAssigneeId: string) => {
+    if (currentUser && taskAssigneeId !== currentUser.id) {
+      const assigneeName =
+        profiles.find((p) => p.id === taskAssigneeId)?.name || 'su responsable';
+      showToast(
+        `Esta tarea le corresponde a ${assigneeName}. Solo su perfil puede marcarla como lista o pendiente.`
+      );
+      return;
+    }
+    toggleTaskStatus(taskId);
+  };
+
+  // Scope tasks: filtradas estrictamente por el perfil seleccionado
+  const profileScopeTasks = tasks.filter((t) => {
     if (t.status === 'cancelada') return false;
+    if (t.assigneeId !== selectedTaskProfileId) return false;
     if (taskFilter === 'hoy') {
-      return t.dueDate === todayBogota || (t.isRolledOverToCurrentWeek && t.status === 'pendiente');
+      return (
+        t.dueDate === todayBogota ||
+        (t.isRolledOverToCurrentWeek && t.status === 'pendiente')
+      );
     }
     return isDateInWeek(t.dueDate, currentMonday) || t.isRolledOverToCurrentWeek;
   });
 
-  const pendingTasks = scopeTasks
-    .filter((t) => t.status === 'pendiente')
-    .sort((a, b) => a.dueDate.localeCompare(b.dueDate));
+  const pendingTasks = sortTasksByProximity(
+    profileScopeTasks.filter((t) => t.status === 'pendiente')
+  );
 
-  const completedTasks = scopeTasks
-    .filter((t) => t.status === 'completada')
-    .sort((a, b) => b.dueDate.localeCompare(a.dueDate));
+  const completedTasks = sortTasksByProximity(
+    profileScopeTasks.filter((t) => t.status === 'completada')
+  );
 
   const pendingCount = pendingTasks.length;
+
+  const getProfilePendingCount = (profileId: string) => {
+    return tasks.filter((t) => {
+      if (t.status !== 'pendiente' || t.assigneeId !== profileId) return false;
+      if (taskFilter === 'hoy') {
+        return (
+          t.dueDate === todayBogota ||
+          (t.isRolledOverToCurrentWeek && t.status === 'pendiente')
+        );
+      }
+      return isDateInWeek(t.dueDate, currentMonday) || t.isRolledOverToCurrentWeek;
+    }).length;
+  };
+
+  const richPendingCount = getProfilePendingCount(richProfile?.id || 'rich-moshe');
+  const marianaPendingCount = getProfilePendingCount(
+    marianaProfile?.id || 'mariana-caicedo'
+  );
 
   const hasActiveFilters =
     filterStage !== 'all' || filterChannel !== 'all' || filterAssignee !== 'all' || searchQuery.trim() !== '';
@@ -478,16 +599,114 @@ export function BoardView() {
               </div>
             </div>
 
+            {/* Profile Tabs: Rich Moshé vs Dra. Mariana (Separación estricta de tareas por perfil) */}
+            <div className="mt-3.5 grid grid-cols-2 gap-2 p-1 bg-black/[0.03] dark:bg-white/[0.04] rounded-2xl border border-black/[0.04] dark:border-white/[0.06]">
+              {/* Tab Rich Moshé */}
+              <button
+                type="button"
+                onClick={() => setSelectedTaskProfileId(richProfile.id)}
+                className={`flex items-center justify-between p-2 rounded-xl transition-all cursor-pointer ${
+                  selectedTaskProfileId === richProfile.id
+                    ? 'bg-white dark:bg-white/[0.12] text-black dark:text-white shadow-2xs font-semibold'
+                    : 'text-neutral-500 hover:text-black dark:text-neutral-400 dark:hover:text-white hover:bg-black/[0.02] dark:hover:bg-white/[0.02]'
+                }`}
+              >
+                <div className="flex items-center gap-2 min-w-0">
+                  <img
+                    src={richProfile.avatarUrl}
+                    alt={richProfile.name}
+                    className="w-5 h-5 rounded-full object-contain p-0.5 border border-black/10 dark:border-white/10 shrink-0 bg-white"
+                  />
+                  <span className="text-xs truncate">
+                    {richProfile.name}
+                  </span>
+                  {currentUser?.id === richProfile.id && (
+                    <span className="text-[9px] px-1 py-0.2 rounded bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 font-bold uppercase tracking-wider shrink-0">
+                      Tú
+                    </span>
+                  )}
+                </div>
+                {richPendingCount > 0 && (
+                  <span
+                    className={`ml-1.5 px-1.5 py-0.2 rounded-full text-[10px] font-bold shrink-0 ${
+                      selectedTaskProfileId === richProfile.id
+                        ? 'bg-black text-white dark:bg-white dark:text-black'
+                        : 'bg-black/10 text-neutral-700 dark:bg-white/10 dark:text-neutral-300'
+                    }`}
+                  >
+                    {richPendingCount}
+                  </span>
+                )}
+              </button>
+
+              {/* Tab Dra. Mariana */}
+              <button
+                type="button"
+                onClick={() => setSelectedTaskProfileId(marianaProfile.id)}
+                className={`flex items-center justify-between p-2 rounded-xl transition-all cursor-pointer ${
+                  selectedTaskProfileId === marianaProfile.id
+                    ? 'bg-white dark:bg-white/[0.12] text-black dark:text-white shadow-2xs font-semibold'
+                    : 'text-neutral-500 hover:text-black dark:text-neutral-400 dark:hover:text-white hover:bg-black/[0.02] dark:hover:bg-white/[0.02]'
+                }`}
+              >
+                <div className="flex items-center gap-2 min-w-0">
+                  <img
+                    src={marianaProfile.avatarUrl}
+                    alt={marianaProfile.name}
+                    className="w-5 h-5 rounded-full object-cover border border-black/10 dark:border-white/10 shrink-0"
+                  />
+                  <span className="text-xs truncate">
+                    Dra. Mariana
+                  </span>
+                  {currentUser?.id === marianaProfile.id && (
+                    <span className="text-[9px] px-1 py-0.2 rounded bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 font-bold uppercase tracking-wider shrink-0">
+                      Tú
+                    </span>
+                  )}
+                </div>
+                {marianaPendingCount > 0 && (
+                  <span
+                    className={`ml-1.5 px-1.5 py-0.2 rounded-full text-[10px] font-bold shrink-0 ${
+                      selectedTaskProfileId === marianaProfile.id
+                        ? 'bg-black text-white dark:bg-white dark:text-black'
+                        : 'bg-black/10 text-neutral-700 dark:bg-white/10 dark:text-neutral-300'
+                    }`}
+                  >
+                    {marianaPendingCount}
+                  </span>
+                )}
+              </button>
+            </div>
+
+            {/* Read-Only Safety Banner if inspecting the other profile */}
+            {!isMyChecklist && (
+              <div className="mt-2.5 px-3 py-2 rounded-xl bg-amber-500/[0.08] dark:bg-amber-400/[0.1] border border-amber-500/20 text-amber-900 dark:text-amber-200 text-xs flex items-center justify-between gap-2">
+                <div className="flex items-center gap-2 min-w-0">
+                  <ShieldAlert className="w-4 h-4 text-amber-600 dark:text-amber-400 shrink-0" />
+                  <span className="truncate">
+                    Tareas de <strong>{activeTaskProfile.name}</strong> (Solo lectura).
+                  </span>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => switchUser(selectedTaskProfileId)}
+                  className="px-2 py-0.5 rounded-lg bg-black text-white dark:bg-white dark:text-black text-[10px] font-bold shrink-0 hover:opacity-85 transition-opacity cursor-pointer"
+                >
+                  Activar perfil
+                </button>
+              </div>
+            )}
+
             {/* Pending Tasks List */}
             <div className="mt-3.5 space-y-1.5">
               {pendingTasks.length === 0 ? (
                 <div className="py-8 text-center text-xs text-neutral-400 font-body">
-                  🎉 ¡No hay tareas pendientes para este período!
+                  🎉 ¡{activeTaskProfile.name.split(' ')[0]} no tiene tareas pendientes para este período!
                 </div>
               ) : (
                 pendingTasks.map((task) => {
-                  const assignee = profiles.find((p) => p.id === task.assigneeId);
-                  const isToday = task.dueDate === todayBogota;
+                  const isMine = currentUser?.id === task.assigneeId;
+                  const badge = getDueDateBadge(task.dueDate);
 
                   return (
                     <div
@@ -495,46 +714,48 @@ export function BoardView() {
                       className="p-2.5 rounded-2xl hover:bg-black/[0.03] dark:hover:bg-white/[0.04] flex items-center justify-between gap-3 transition-colors group"
                     >
                       <div className="flex items-center gap-3 min-w-0 flex-1">
-                        {/* Apple Checkbox */}
+                        {/* Apple Checkbox with safety protection */}
                         <button
                           type="button"
-                          onClick={() => toggleTaskStatus(task.id)}
-                          className="w-4.5 h-4.5 rounded-full border-2 border-neutral-300 dark:border-neutral-600 hover:border-black dark:hover:border-white transition-all flex items-center justify-center shrink-0 cursor-pointer active:scale-90"
+                          onClick={() => handleToggleTask(task.id, task.assigneeId)}
+                          disabled={!isMine}
+                          className={`w-4.5 h-4.5 rounded-full border-2 transition-all flex items-center justify-center shrink-0 active:scale-90 ${
+                            isMine
+                              ? 'border-neutral-300 dark:border-neutral-600 hover:border-black dark:hover:border-white cursor-pointer'
+                              : 'border-neutral-200 dark:border-neutral-700 opacity-40 cursor-not-allowed'
+                          }`}
                           aria-label="Marcar como completada"
-                        />
+                          title={
+                            isMine
+                              ? 'Marcar como completada'
+                              : `Esta tarea le corresponde a ${activeTaskProfile.name}`
+                          }
+                        >
+                          {!isMine && <Lock className="w-2.5 h-2.5 text-neutral-400" />}
+                        </button>
 
-                        {/* Title and Assignee Info */}
+                        {/* Title and Due Date Badge */}
                         <div className="min-w-0 flex-1">
                           <div
-                            onClick={() => toggleTaskStatus(task.id)}
-                            className="text-xs font-semibold text-neutral-900 dark:text-neutral-100 hover:text-black dark:hover:text-white cursor-pointer truncate"
+                            onClick={() => isMine && handleToggleTask(task.id, task.assigneeId)}
+                            className={`text-xs font-semibold truncate ${
+                              isMine
+                                ? 'text-neutral-900 dark:text-neutral-100 hover:text-black dark:hover:text-white cursor-pointer'
+                                : 'text-neutral-700 dark:text-neutral-300 cursor-default'
+                            }`}
                           >
                             {task.title}
                           </div>
 
                           <div className="text-[11px] text-neutral-500 dark:text-neutral-400 flex items-center gap-2 mt-0.5">
-                            {assignee && (
-                              <div className="flex items-center gap-1.5">
-                                <img
-                                  src={assignee.avatarUrl}
-                                  alt={assignee.name}
-                                  className="w-4 h-4 rounded-full object-cover border border-black/10 dark:border-white/10"
-                                />
-                                <span className="text-neutral-600 dark:text-neutral-300 font-medium">
-                                  {assignee.name.split(' ')[0]}
-                                </span>
-                              </div>
-                            )}
-                            <span className="text-neutral-300 dark:text-neutral-600">·</span>
-                            <span
-                              className={`text-[10px] ${
-                                isToday
-                                  ? 'text-amber-600 dark:text-amber-400 font-semibold'
-                                  : 'text-neutral-400 dark:text-neutral-500 font-mono'
-                              }`}
-                            >
-                              {isToday ? 'Vence hoy' : formatShortDate(task.dueDate)}
+                            <span className={badge.className}>
+                              {badge.label}
                             </span>
+                            {!isMine && (
+                              <span className="text-[10px] text-neutral-400 flex items-center gap-1">
+                                · Asignada a {activeTaskProfile.name.split(' ')[0]}
+                              </span>
+                            )}
                           </div>
                         </div>
                       </div>
@@ -575,39 +796,53 @@ export function BoardView() {
 
                   {showCompletedTasks && (
                     <div className="mt-1 space-y-1 pl-1">
-                      {completedTasks.map((task) => (
-                        <div
-                          key={task.id}
-                          className="py-1.5 px-2.5 rounded-xl flex items-center justify-between gap-3 opacity-60 hover:opacity-100 transition-opacity"
-                        >
-                          <div className="flex items-center gap-3 min-w-0 flex-1">
-                            <button
-                              type="button"
-                              onClick={() => toggleTaskStatus(task.id)}
-                              className="w-4 h-4 rounded-full bg-emerald-500/20 text-emerald-600 dark:text-emerald-400 flex items-center justify-center shrink-0 cursor-pointer"
-                              title="Marcar como pendiente"
-                            >
-                              <Check className="w-2.5 h-2.5 stroke-[3]" />
-                            </button>
-                            <span
-                              onClick={() => toggleTaskStatus(task.id)}
-                              className="text-xs line-through text-neutral-400 cursor-pointer truncate"
-                            >
-                              {task.title}
-                            </span>
-                          </div>
+                      {completedTasks.map((task) => {
+                        const isMine = currentUser?.id === task.assigneeId;
+                        return (
+                          <div
+                            key={task.id}
+                            className="py-1.5 px-2.5 rounded-xl flex items-center justify-between gap-3 opacity-60 hover:opacity-100 transition-opacity"
+                          >
+                            <div className="flex items-center gap-3 min-w-0 flex-1">
+                              <button
+                                type="button"
+                                onClick={() => handleToggleTask(task.id, task.assigneeId)}
+                                disabled={!isMine}
+                                className={`w-4 h-4 rounded-full flex items-center justify-center shrink-0 ${
+                                  isMine
+                                    ? 'bg-emerald-500/20 text-emerald-600 dark:text-emerald-400 hover:bg-emerald-500/30 cursor-pointer'
+                                    : 'bg-neutral-200 dark:bg-neutral-800 text-neutral-400 opacity-50 cursor-not-allowed'
+                                }`}
+                                title={
+                                  isMine
+                                    ? 'Marcar como pendiente'
+                                    : `Solo ${activeTaskProfile.name} puede desmarcar esta tarea`
+                                }
+                              >
+                                <Check className="w-2.5 h-2.5 stroke-[3]" />
+                              </button>
+                              <span
+                                onClick={() => isMine && handleToggleTask(task.id, task.assigneeId)}
+                                className={`text-xs line-through text-neutral-400 truncate ${
+                                  isMine ? 'cursor-pointer' : 'cursor-default'
+                                }`}
+                              >
+                                {task.title}
+                              </span>
+                            </div>
 
-                          {task.fichaId && (
-                            <button
-                              type="button"
-                              onClick={() => openFicha(task.fichaId!)}
-                              className="text-[10px] text-neutral-400 hover:text-black dark:hover:text-white cursor-pointer shrink-0"
-                            >
-                              Ficha
-                            </button>
-                          )}
-                        </div>
-                      ))}
+                            {task.fichaId && (
+                              <button
+                                type="button"
+                                onClick={() => openFicha(task.fichaId!)}
+                                className="text-[10px] text-neutral-400 hover:text-black dark:hover:text-white cursor-pointer shrink-0"
+                              >
+                                Ficha
+                              </button>
+                            )}
+                          </div>
+                        );
+                      })}
                     </div>
                   )}
                 </div>
@@ -616,8 +851,8 @@ export function BoardView() {
           </div>
 
           <div className="mt-4 pt-3 border-t border-black/[0.04] dark:border-white/[0.08] flex items-center justify-between text-[11px] text-neutral-400">
-            <span>{pendingCount} pendiente{pendingCount === 1 ? '' : 's'}</span>
-            <span>{scopeTasks.length} total</span>
+            <span>{pendingCount} pendiente{pendingCount === 1 ? '' : 's'} de {activeTaskProfile.name.split(' ')[0]}</span>
+            <span>{profileScopeTasks.length} total</span>
           </div>
         </div>
       </div>

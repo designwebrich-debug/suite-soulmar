@@ -567,8 +567,15 @@ export function SoulmarProvider({ children }: { children: React.ReactNode }) {
   }, [logEvent, showToast]);
 
   const toggleTaskStatus = useCallback((taskId: string) => {
-    setTasks((prev) =>
-      prev.map((t) => {
+    let blockedAssigneeName: string | null = null;
+    setTasks((prev) => {
+      const target = prev.find((t) => t.id === taskId);
+      if (target && currentUser && target.assigneeId !== currentUser.id) {
+        const assignee = profiles.find((p) => p.id === target.assigneeId);
+        blockedAssigneeName = assignee?.name || 'su responsable';
+        return prev;
+      }
+      return prev.map((t) => {
         if (t.id !== taskId) return t;
         const isCurrentlyCompleted = t.status === 'completada';
         const newStatus = isCurrentlyCompleted ? 'pendiente' : 'completada';
@@ -577,10 +584,15 @@ export function SoulmarProvider({ children }: { children: React.ReactNode }) {
           status: newStatus,
           completedAt: newStatus === 'completada' ? new Date().toISOString() : undefined,
         };
-      })
-    );
+      });
+    });
+
+    if (blockedAssigneeName) {
+      showToast(`Esta tarea le corresponde a ${blockedAssigneeName}. Solo su perfil puede marcarla como lista o pendiente.`);
+      return;
+    }
     showToast('Estado de tarea actualizado');
-  }, [showToast]);
+  }, [currentUser, profiles, showToast]);
 
   const cancelTask = useCallback((taskId: string, reason: string) => {
     setTasks((prev) =>

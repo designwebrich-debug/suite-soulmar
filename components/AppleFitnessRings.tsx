@@ -2,7 +2,7 @@
 
 import React, { useState } from 'react';
 import { useSoulmar } from '@/context/soulmar-context';
-import { getWeekMonday, isDateInWeek, formatWeekRange } from '@/lib/date-utils';
+import { getWeekMonday, isDateInWeek, formatWeekRange, getBogotaDateString } from '@/lib/date-utils';
 import { CheckCircle2, Circle, X, AlertCircle, ArrowRight, BarChart2 } from 'lucide-react';
 
 interface SingleRingProps {
@@ -176,6 +176,28 @@ export function AppleFitnessRings() {
   const marianaCompleted = marianaTasks.filter((t) => t.status === 'completada').length;
   const marianaPercent = marianaTotal > 0 ? Math.round((marianaCompleted / marianaTotal) * 100) : 0;
 
+  const todayBogota = getBogotaDateString();
+  const sortTasksByProximity = (taskList: typeof tasks) => {
+    return [...taskList].sort((a, b) => {
+      if (a.status !== b.status) {
+        return a.status === 'completada' ? 1 : -1;
+      }
+      const timeA = new Date(a.dueDate + 'T00:00:00').getTime();
+      const timeB = new Date(b.dueDate + 'T00:00:00').getTime();
+      const todayTime = new Date(todayBogota + 'T00:00:00').getTime();
+      const diffA = Math.round((timeA - todayTime) / 86400000);
+      const diffB = Math.round((timeB - todayTime) / 86400000);
+
+      const rankA = diffA === 0 ? 0 : diffA > 0 ? 1 : 2;
+      const rankB = diffB === 0 ? 0 : diffB > 0 ? 1 : 2;
+
+      if (rankA !== rankB) return rankA - rankB;
+      if (rankA === 1) return diffA - diffB;
+      if (rankA === 2) return diffB - diffA;
+      return a.title.localeCompare(b.title);
+    });
+  };
+
   // Active modal data
   const isRichSelected = selectedProfileId === richProfile.id;
   const activeModalData = selectedProfileId
@@ -183,7 +205,7 @@ export function AppleFitnessRings() {
         profile: isRichSelected ? richProfile : marianaProfile,
         color: isRichSelected ? '#C1FF38' : '#A78BF7',
         colorBadge: isRichSelected ? 'bg-[#C1FF38] text-[#131314]' : 'bg-[#A78BF7] text-white',
-        tasks: isRichSelected ? richTasks : marianaTasks,
+        tasks: sortTasksByProximity(isRichSelected ? richTasks : marianaTasks),
         completed: isRichSelected ? richCompleted : marianaCompleted,
         total: isRichSelected ? richTotal : marianaTotal,
         percent: isRichSelected ? richPercent : marianaPercent,
