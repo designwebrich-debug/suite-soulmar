@@ -11,6 +11,7 @@ import {
   FichaComment,
   ChannelItem,
   StageId,
+  TaskStatus,
   ChannelDistribution,
 } from '@/types/soulmar';
 import { OFFICIAL_PROFILES, INITIAL_CHANNELS } from '@/lib/constants';
@@ -22,6 +23,20 @@ import {
   SEED_HISTORY,
 } from '@/lib/mock-data';
 import { getBogotaDateString, getWeekMonday, isDateInWeek } from '@/lib/date-utils';
+import { isSupabaseConfigured, supabase } from '@/lib/supabase';
+import {
+  fetchAllSupabaseData,
+  dbUpsertFicha,
+  dbDeleteFicha,
+  dbUpsertTask,
+  dbDeleteTask,
+  dbUpsertIntervention,
+  dbUpsertAsset,
+  dbDeleteAsset,
+  dbUpsertActivity,
+  dbUpsertComment,
+  dbUpsertProfile,
+} from '@/lib/supabase-service';
 
 const STORAGE_KEY = 'suite_soulmar_v6_clean';
 
@@ -80,6 +95,8 @@ interface SoulmarContextType {
   removeChannelSchedule: (fichaId: string, channelId: string) => void;
   registerChannelPublication: (fichaId: string, channelId: string, data: { publishedDate: string; publishedUrl?: string }) => void;
   cancelChannel: (fichaId: string, channelId: string, reason: string) => void;
+  deleteFicha: (fichaId: string) => void;
+  isSupabaseConnected: boolean;
   
   // Task operations
   createTask: (data: Omit<WeeklyTask, 'id' | 'createdAt' | 'status'>) => void;
@@ -219,10 +236,12 @@ export function SoulmarProvider({ children }: { children: React.ReactNode }) {
     }
   }, [setTheme]);
 
-  // Hydration from LocalStorage
+  // Hydration from LocalStorage & Cloud Supabase Sync
   const [isHydrated, setIsHydrated] = useState(false);
+  const [isSupabaseConnected, setIsSupabaseConnected] = useState(isSupabaseConfigured);
 
   useEffect(() => {
+    // 1. Instant local hydration (prevents blank screen)
     try {
       const stored = localStorage.getItem(STORAGE_KEY);
       if (stored) {
@@ -245,6 +264,52 @@ export function SoulmarProvider({ children }: { children: React.ReactNode }) {
       console.warn('Could not read from localStorage:', e);
     }
     setIsHydrated(true);
+
+    // 2. Cloud Supabase background sync + Realtime subscriptions
+    if (isSupabaseConfigured) {
+      fetchAllSupabaseData().then((data) => {
+        if (data) {
+          setIsSupabaseConnected(true);
+          if (data.fichas) setFichas(data.fichas);
+          if (data.assets) setAssets(data.assets);
+          if (data.tasks) setTasks(data.tasks);
+          if (data.interventions) setInterventions(data.interventions);
+          if (data.history) setHistory(data.history);
+          if (data.comments) setComments(data.comments);
+          if (data.profiles && data.profiles.length > 0) setProfiles(data.profiles);
+        }
+      });
+
+      if (supabase) {
+        const channel = supabase
+          .channel('public:suite_soulmar_realtime')
+          .on('postgres_changes', { event: '*', schema: 'public', table: 'editorial_fichas' }, () => {
+            fetchAllSupabaseData().then((d) => d && setFichas(d.fichas));
+          })
+          .on('postgres_changes', { event: '*', schema: 'public', table: 'channel_distributions' }, () => {
+            fetchAllSupabaseData().then((d) => d && setFichas(d.fichas));
+          })
+          .on('postgres_changes', { event: '*', schema: 'public', table: 'weekly_tasks' }, () => {
+            fetchAllSupabaseData().then((d) => d && setTasks(d.tasks));
+          })
+          .on('postgres_changes', { event: '*', schema: 'public', table: 'assets' }, () => {
+            fetchAllSupabaseData().then((d) => d && setAssets(d.assets));
+          })
+          .on('postgres_changes', { event: '*', schema: 'public', table: 'company_interventions' }, () => {
+            fetchAllSupabaseData().then((d) => d && setInterventions(d.interventions));
+          })
+          .on('postgres_changes', { event: '*', schema: 'public', table: 'ficha_comments' }, () => {
+            fetchAllSupabaseData().then((d) => d && setComments(d.comments));
+          })
+          .subscribe();
+
+        return () => {
+          if (supabase) {
+            supabase.removeChannel(channel);
+          }
+        };
+      }
+    }
   }, []);
 
   // Save to LocalStorage on changes
@@ -281,6 +346,7 @@ export function SoulmarProvider({ children }: { children: React.ReactNode }) {
       metadata,
     };
     setHistory((prev) => [newEvent, ...prev]);
+    dbUpsertActivity(newEvent);
   }, [currentUser]);
 
   // Auth & Profile actions
@@ -316,6 +382,7 @@ export function SoulmarProvider({ children }: { children: React.ReactNode }) {
         if (currentUser?.id === profileId) {
           setCurrentUser(updated);
         }
+        dbUpsertProfile(updated);
         return updated;
       })
     );
@@ -388,6 +455,7 @@ export function SoulmarProvider({ children }: { children: React.ReactNode }) {
     };
 
     setFichas((prev) => [newFicha, ...prev]);
+    dbUpsertFicha(newFicha);
     logEvent('Idea capturada', 'ficha', newFicha.id, `Ficha "${finalTitle}" creada en Planificación`);
     showToast(`"${finalTitle}" guardada en Planificación`);
     setSelectedFichaId(newFicha.id);
@@ -410,6 +478,7 @@ export function SoulmarProvider({ children }: { children: React.ReactNode }) {
           version: f.version + 1,
           updatedAt: new Date().toISOString(),
         };
+        dbUpsertFicha(updated);
         return updated;
       })
     );
@@ -429,13 +498,15 @@ export function SoulmarProvider({ children }: { children: React.ReactNode }) {
     setFichas((prev) =>
       prev.map((f) => {
         if (f.id !== fichaId) return f;
-        return {
+        const updated = {
           ...f,
           stage: newStage,
           changeRequestNote: note !== undefined ? note : f.changeRequestNote,
           version: f.version + 1,
           updatedAt: new Date().toISOString(),
         };
+        dbUpsertFicha(updated);
+        return updated;
       })
     );
 
@@ -467,7 +538,7 @@ export function SoulmarProvider({ children }: { children: React.ReactNode }) {
           status: currentChannel.status === 'publicada' ? 'publicada' : 'programada',
         };
 
-        return {
+        const updated = {
           ...f,
           channels: {
             ...f.channels,
@@ -476,6 +547,8 @@ export function SoulmarProvider({ children }: { children: React.ReactNode }) {
           version: f.version + 1,
           updatedAt: new Date().toISOString(),
         };
+        dbUpsertFicha(updated);
+        return updated;
       })
     );
 
@@ -498,7 +571,7 @@ export function SoulmarProvider({ children }: { children: React.ReactNode }) {
           scheduledTime: undefined,
         };
 
-        return {
+        const updated = {
           ...f,
           channels: {
             ...f.channels,
@@ -507,6 +580,8 @@ export function SoulmarProvider({ children }: { children: React.ReactNode }) {
           version: f.version + 1,
           updatedAt: new Date().toISOString(),
         };
+        dbUpsertFicha(updated);
+        return updated;
       })
     );
 
@@ -542,13 +617,15 @@ export function SoulmarProvider({ children }: { children: React.ReactNode }) {
 
         const newStage = allPublished ? 'publicada' : f.stage;
 
-        return {
+        const updated = {
           ...f,
           channels: updatedChannels,
           stage: newStage,
           version: f.version + 1,
           updatedAt: new Date().toISOString(),
         };
+        dbUpsertFicha(updated);
+        return updated;
       })
     );
 
@@ -580,18 +657,28 @@ export function SoulmarProvider({ children }: { children: React.ReactNode }) {
         const activeChannels = Object.values(updatedChannels).filter((c) => c.status !== 'cancelada');
         const allPublished = activeChannels.length > 0 && activeChannels.every((c) => c.status === 'publicada');
 
-        return {
+        const updated = {
           ...f,
           channels: updatedChannels,
           stage: allPublished ? 'publicada' : f.stage,
           version: f.version + 1,
           updatedAt: new Date().toISOString(),
         };
+        dbUpsertFicha(updated);
+        return updated;
       })
     );
 
     logEvent('Canal cancelado', 'canal', `${fichaId}-${channelId}`, `Canal ${channelId} cancelado: ${reason}`);
     showToast(`Canal ${channelId.toUpperCase()} cancelado`);
+  }, [logEvent, showToast]);
+
+  // Delete Ficha
+  const deleteFicha = useCallback((fichaId: string) => {
+    setFichas((prev) => prev.filter((f) => f.id !== fichaId));
+    dbDeleteFicha(fichaId);
+    logEvent('Ficha eliminada', 'ficha', fichaId, `Ficha eliminada`);
+    showToast('Ficha eliminada');
   }, [logEvent, showToast]);
 
   // Task operations
@@ -603,6 +690,7 @@ export function SoulmarProvider({ children }: { children: React.ReactNode }) {
       createdAt: new Date().toISOString(),
     };
     setTasks((prev) => [newTask, ...prev]);
+    dbUpsertTask(newTask);
     logEvent('Tarea creada', 'tarea', newTask.id, `Tarea: "${newTask.title}" asignada a ${newTask.assigneeId}`);
     showToast('Tarea creada');
   }, [logEvent, showToast]);
@@ -620,11 +708,13 @@ export function SoulmarProvider({ children }: { children: React.ReactNode }) {
         if (t.id !== taskId) return t;
         const isCurrentlyCompleted = t.status === 'completada';
         const newStatus = isCurrentlyCompleted ? 'pendiente' : 'completada';
-        return {
+        const updated = {
           ...t,
-          status: newStatus,
+          status: newStatus as TaskStatus,
           completedAt: newStatus === 'completada' ? new Date().toISOString() : undefined,
         };
+        dbUpsertTask(updated);
+        return updated;
       });
     });
 
@@ -639,12 +729,14 @@ export function SoulmarProvider({ children }: { children: React.ReactNode }) {
     setTasks((prev) =>
       prev.map((t) => {
         if (t.id !== taskId) return t;
-        return {
+        const updated = {
           ...t,
-          status: 'cancelada',
+          status: 'cancelada' as TaskStatus,
           cancelledAt: new Date().toISOString(),
           cancelReason: reason,
         };
+        dbUpsertTask(updated);
+        return updated;
       })
     );
     logEvent('Tarea cancelada', 'tarea', taskId, `Tarea cancelada: ${reason}`);
@@ -656,11 +748,13 @@ export function SoulmarProvider({ children }: { children: React.ReactNode }) {
     setTasks((prev) =>
       prev.map((t) => {
         if (t.id !== taskId) return t;
-        return {
+        const updated = {
           ...t,
           dueDate: currentMonday,
           isRolledOverToCurrentWeek: true,
         };
+        dbUpsertTask(updated);
+        return updated;
       })
     );
     showToast('Tarea incorporada a la semana actual');
@@ -674,6 +768,7 @@ export function SoulmarProvider({ children }: { children: React.ReactNode }) {
       createdAt: new Date().toISOString(),
     };
     setInterventions((prev) => [newIntervention, ...prev]);
+    dbUpsertIntervention(newIntervention);
     logEvent('Intervención registrada', 'intervencion', newIntervention.id, `${newIntervention.category}: ${newIntervention.title}`);
     showToast('Intervención de empresa registrada');
     return newIntervention;
@@ -688,6 +783,7 @@ export function SoulmarProvider({ children }: { children: React.ReactNode }) {
       createdAt: new Date().toISOString(),
     };
     setAssets((prev) => [newAsset, ...prev]);
+    dbUpsertAsset(newAsset);
     logEvent('Activo añadido', 'ficha', newAsset.id, `Nuevo activo en biblioteca: ${newAsset.name}`);
     showToast('Activo guardado en biblioteca');
     return newAsset;
@@ -731,6 +827,7 @@ export function SoulmarProvider({ children }: { children: React.ReactNode }) {
     }
 
     setAssets((prev) => prev.filter((a) => a.id !== assetId));
+    dbDeleteAsset(assetId);
     showToast('Activo eliminado de biblioteca');
     return { success: true };
   }, [assets, showToast]);
@@ -747,6 +844,7 @@ export function SoulmarProvider({ children }: { children: React.ReactNode }) {
       createdAt: new Date().toISOString(),
     };
     setComments((prev) => [newComment, ...prev]);
+    dbUpsertComment(newComment);
     logEvent(
       type === 'solicitud_cambio' ? 'Cambios solicitados' : type === 'aprobacion' ? 'Ficha aprobada' : 'Comentario añadido',
       'ficha',
@@ -819,6 +917,8 @@ export function SoulmarProvider({ children }: { children: React.ReactNode }) {
       removeChannelSchedule,
       registerChannelPublication,
       cancelChannel,
+      deleteFicha,
+      isSupabaseConnected,
 
       createTask,
       toggleTaskStatus,
@@ -877,6 +977,8 @@ export function SoulmarProvider({ children }: { children: React.ReactNode }) {
       removeChannelSchedule,
       registerChannelPublication,
       cancelChannel,
+      deleteFicha,
+      isSupabaseConnected,
       createTask,
       toggleTaskStatus,
       cancelTask,

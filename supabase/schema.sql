@@ -1,6 +1,7 @@
 -- ==============================================================================
 -- SUITE SOULMAR · DATABASE SCHEMA & POLICIES (PostgreSQL / Supabase)
 -- Timezone: America/Bogota | Week: Monday to Sunday
+-- Architecture: Silicon Valley Offline-First + Realtime CDC Replication
 -- ==============================================================================
 
 -- 1. Profiles Table
@@ -23,6 +24,7 @@ CREATE TABLE IF NOT EXISTS public.assets (
   type TEXT NOT NULL CHECK (type IN ('portada_principal', 'variante', 'imagen', 'archivo')),
   file_size BIGINT,
   mime_type TEXT,
+  referenced_ficha_ids TEXT[] DEFAULT '{}',
   created_at TIMESTAMPTZ DEFAULT NOW()
 );
 
@@ -30,17 +32,17 @@ CREATE TABLE IF NOT EXISTS public.assets (
 CREATE TABLE IF NOT EXISTS public.editorial_fichas (
   id TEXT PRIMARY KEY,
   title TEXT NOT NULL,
-  topic TEXT,
-  original_idea TEXT,
-  hook TEXT,
-  subtitle TEXT,
-  description TEXT,
+  topic TEXT DEFAULT '',
+  original_idea TEXT DEFAULT '',
+  hook TEXT DEFAULT '',
+  subtitle TEXT DEFAULT '',
+  description TEXT DEFAULT '',
   hashtags TEXT[] DEFAULT '{}',
   format TEXT NOT NULL DEFAULT 'Reel',
   assignee_id TEXT REFERENCES public.profiles(id),
   reviewer_id TEXT REFERENCES public.profiles(id),
   collaborator_ids TEXT[] DEFAULT '{}',
-  main_cover_asset_id TEXT REFERENCES public.assets(id),
+  main_cover_asset_id TEXT,
   main_cover_url TEXT,
   variant_asset_ids TEXT[] DEFAULT '{}',
   attached_asset_ids TEXT[] DEFAULT '{}',
@@ -59,7 +61,7 @@ CREATE TABLE IF NOT EXISTS public.channel_distributions (
   channel_id TEXT NOT NULL,
   status TEXT NOT NULL CHECK (status IN ('pendiente', 'programada', 'publicada', 'cancelada')),
   scheduled_date DATE,
-  scheduled_time TIME,
+  scheduled_time TEXT,
   published_at TIMESTAMPTZ,
   published_date DATE,
   published_by TEXT REFERENCES public.profiles(id),
@@ -67,7 +69,7 @@ CREATE TABLE IF NOT EXISTS public.channel_distributions (
   cancelled_at TIMESTAMPTZ,
   cancelled_reason TEXT,
   custom_copy TEXT,
-  custom_hashtags TEXT[],
+  custom_hashtags TEXT[] DEFAULT '{}',
   custom_cover_url TEXT,
   created_at TIMESTAMPTZ DEFAULT NOW(),
   updated_at TIMESTAMPTZ DEFAULT NOW(),
@@ -127,6 +129,16 @@ CREATE TABLE IF NOT EXISTS public.ficha_comments (
   created_at TIMESTAMPTZ DEFAULT NOW()
 );
 
+-- Seed Official Profiles to satisfy foreign keys
+INSERT INTO public.profiles (id, name, email, role_title, system_role, avatar_url)
+VALUES 
+  ('rich-moshe', 'Rich Moshe', 'rich@soulmar.org', 'Administrador', 'admin', '/assets/avatars/rich.png'),
+  ('mariana-caicedo', 'Dra. Mariana Caicedo', 'mariana@soulmar.org', 'Doctora', 'doctor', '/assets/avatars/mariana.png')
+ON CONFLICT (id) DO UPDATE SET
+  name = EXCLUDED.name,
+  role_title = EXCLUDED.role_title,
+  system_role = EXCLUDED.system_role;
+
 -- Enable Row Level Security (RLS)
 ALTER TABLE public.profiles ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.editorial_fichas ENABLE ROW LEVEL SECURITY;
@@ -137,12 +149,39 @@ ALTER TABLE public.assets ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.activity_events ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.ficha_comments ENABLE ROW LEVEL SECURITY;
 
--- Allow authenticated operational users (Rich Moshe & Mariana Caicedo)
-CREATE POLICY "Allow operational users full access" ON public.profiles FOR ALL USING (true);
-CREATE POLICY "Allow editorial fichas access" ON public.editorial_fichas FOR ALL USING (true);
-CREATE POLICY "Allow channel distributions access" ON public.channel_distributions FOR ALL USING (true);
-CREATE POLICY "Allow weekly tasks access" ON public.weekly_tasks FOR ALL USING (true);
-CREATE POLICY "Allow interventions access" ON public.company_interventions FOR ALL USING (true);
-CREATE POLICY "Allow assets access" ON public.assets FOR ALL USING (true);
-CREATE POLICY "Allow activity events access" ON public.activity_events FOR ALL USING (true);
-CREATE POLICY "Allow comments access" ON public.ficha_comments FOR ALL USING (true);
+-- Clean existing policies if re-run
+DROP POLICY IF EXISTS "Allow public full access to profiles" ON public.profiles;
+DROP POLICY IF EXISTS "Allow public full access to editorial_fichas" ON public.editorial_fichas;
+DROP POLICY IF EXISTS "Allow public full access to channel_distributions" ON public.channel_distributions;
+DROP POLICY IF EXISTS "Allow public full access to weekly_tasks" ON public.weekly_tasks;
+DROP POLICY IF EXISTS "Allow public full access to company_interventions" ON public.company_interventions;
+DROP POLICY IF EXISTS "Allow public full access to assets" ON public.assets;
+DROP POLICY IF EXISTS "Allow public full access to activity_events" ON public.activity_events;
+DROP POLICY IF EXISTS "Allow public full access to ficha_comments" ON public.ficha_comments;
+
+-- Create resilient public access policies
+CREATE POLICY "Allow public full access to profiles" ON public.profiles FOR ALL TO public USING (true) WITH CHECK (true);
+CREATE POLICY "Allow public full access to editorial_fichas" ON public.editorial_fichas FOR ALL TO public USING (true) WITH CHECK (true);
+CREATE POLICY "Allow public full access to channel_distributions" ON public.channel_distributions FOR ALL TO public USING (true) WITH CHECK (true);
+CREATE POLICY "Allow public full access to weekly_tasks" ON public.weekly_tasks FOR ALL TO public USING (true) WITH CHECK (true);
+CREATE POLICY "Allow public full access to company_interventions" ON public.company_interventions FOR ALL TO public USING (true) WITH CHECK (true);
+CREATE POLICY "Allow public full access to assets" ON public.assets FOR ALL TO public USING (true) WITH CHECK (true);
+CREATE POLICY "Allow public full access to activity_events" ON public.activity_events FOR ALL TO public USING (true) WITH CHECK (true);
+CREATE POLICY "Allow public full access to ficha_comments" ON public.ficha_comments FOR ALL TO public USING (true) WITH CHECK (true);
+
+-- Enable Realtime publication
+DO $$
+BEGIN
+  IF NOT EXISTS (SELECT 1 FROM pg_publication WHERE pubname = 'supabase_realtime') THEN
+    CREATE PUBLICATION supabase_realtime;
+  END IF;
+END $$;
+
+ALTER PUBLICATION supabase_realtime ADD TABLE public.profiles;
+ALTER PUBLICATION supabase_realtime ADD TABLE public.editorial_fichas;
+ALTER PUBLICATION supabase_realtime ADD TABLE public.channel_distributions;
+ALTER PUBLICATION supabase_realtime ADD TABLE public.weekly_tasks;
+ALTER PUBLICATION supabase_realtime ADD TABLE public.company_interventions;
+ALTER PUBLICATION supabase_realtime ADD TABLE public.assets;
+ALTER PUBLICATION supabase_realtime ADD TABLE public.activity_events;
+ALTER PUBLICATION supabase_realtime ADD TABLE public.ficha_comments;

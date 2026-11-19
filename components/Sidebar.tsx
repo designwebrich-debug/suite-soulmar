@@ -29,6 +29,7 @@ export function Sidebar() {
     theme,
     setTheme,
     toggleTheme,
+    isSupabaseConnected,
   } = useSoulmar();
 
   const navItems = [
@@ -64,9 +65,16 @@ export function Sidebar() {
               className="h-7.5 w-auto object-contain hidden dark:block mx-auto"
             />
           </div>
-          <span className="text-[10px] font-medium text-neutral-400 dark:text-neutral-500 tracking-widest uppercase block mt-2 font-body text-center">
-            Centro Operativo
-          </span>
+          <div className="flex items-center justify-center gap-1.5 mt-2">
+            <span className="text-[10px] font-medium text-neutral-400 dark:text-neutral-500 tracking-widest uppercase font-body text-center">
+              Centro Operativo
+            </span>
+            <span className="text-neutral-300 dark:text-neutral-600 text-[10px]">•</span>
+            <span className={`inline-flex items-center gap-1 text-[9px] font-medium ${isSupabaseConnected ? 'text-emerald-600 dark:text-emerald-400' : 'text-neutral-400 dark:text-neutral-500'}`} title={isSupabaseConnected ? 'Sincronización en la nube con Supabase activa en tiempo real' : 'Almacenamiento local optimista activo'}>
+              <span className={`w-1.5 h-1.5 rounded-full ${isSupabaseConnected ? 'bg-emerald-500 animate-pulse' : 'bg-neutral-300 dark:bg-neutral-600'}`} />
+              {isSupabaseConnected ? 'Supabase Sync' : 'Local'}
+            </span>
+          </div>
         </div>
 
         {/* Primary Action Button: "Nueva idea" */}
