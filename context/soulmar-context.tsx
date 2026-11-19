@@ -88,7 +88,15 @@ interface SoulmarContextType {
   channelsCatalog: ChannelItem[];
 
   // Ficha operations
-  createQuickFicha: (data: { title?: string; originalIdea?: string; format?: string; coverAssetUrl?: string }) => EditorialFicha;
+  createQuickFicha: (data: {
+    title?: string;
+    subtitle?: string;
+    originalIdea?: string;
+    format?: string;
+    coverAssetUrl?: string;
+    channels?: Record<string, ChannelDistribution>;
+    assigneeId?: string;
+  }) => EditorialFicha;
   updateFicha: (id: string, updates: Partial<EditorialFicha>, expectedVersion?: number) => { success: boolean; conflict?: boolean };
   changeFichaStage: (fichaId: string, newStage: StageId, note?: string) => void;
   updateChannelSchedule: (fichaId: string, channelId: string, schedule: { scheduledDate: string; scheduledTime?: string }) => void;
@@ -426,8 +434,16 @@ export function SoulmarProvider({ children }: { children: React.ReactNode }) {
     setSearchQuery('');
   }, []);
 
-  // Quick Capture Ficha ("Nueva idea")
-  const createQuickFicha = useCallback((data: { title?: string; originalIdea?: string; format?: string; coverAssetUrl?: string }) => {
+  // Quick Capture Ficha ("Nueva idea" / "Crear evento")
+  const createQuickFicha = useCallback((data: {
+    title?: string;
+    subtitle?: string;
+    originalIdea?: string;
+    format?: string;
+    coverAssetUrl?: string;
+    channels?: Record<string, ChannelDistribution>;
+    assigneeId?: string;
+  }) => {
     const rawTitle = data.title?.trim();
     const finalTitle = rawTitle && rawTitle.length > 0 ? rawTitle : 'Idea sin título';
     const newId = finalTitle
@@ -444,24 +460,25 @@ export function SoulmarProvider({ children }: { children: React.ReactNode }) {
       uniqueId = `${newId}-${counter++}`;
     }
 
+    const assignedUser = data.assigneeId || currentUser?.id || 'rich-moshe';
     const newFicha: EditorialFicha = {
       id: uniqueId,
       title: finalTitle,
       topic: '',
       originalIdea: data.originalIdea || '',
       hook: '',
-      subtitle: '',
+      subtitle: data.subtitle || '',
       description: '',
       hashtags: ['#Soulmar'],
       format: data.format || 'Reel',
-      assigneeId: currentUser?.id || 'rich-moshe',
-      reviewerId: currentUser?.id === 'rich-moshe' ? 'mariana-caicedo' : 'rich-moshe',
+      assigneeId: assignedUser,
+      reviewerId: assignedUser === 'rich-moshe' ? 'mariana-caicedo' : 'rich-moshe',
       collaboratorIds: [],
       mainCoverUrl: data.coverAssetUrl || undefined,
       variantAssetIds: [],
       attachedAssetIds: [],
       stage: 'planificacion',
-      channels: {
+      channels: data.channels || {
         instagram: { channelId: 'instagram', status: 'pendiente' },
       },
       version: 1,
@@ -472,7 +489,7 @@ export function SoulmarProvider({ children }: { children: React.ReactNode }) {
     setFichas((prev) => [newFicha, ...prev]);
     dbUpsertFicha(newFicha);
     logEvent('Idea capturada', 'ficha', newFicha.id, `Ficha "${finalTitle}" creada en Planificación`);
-    showToast(`"${finalTitle}" guardada en Planificación`);
+    showToast(`"${finalTitle}" guardada`);
     setSelectedFichaId(newFicha.id);
     return newFicha;
   }, [currentUser, fichas, logEvent, showToast]);

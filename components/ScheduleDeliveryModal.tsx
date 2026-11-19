@@ -168,6 +168,7 @@ export function ScheduleDeliveryModal({
     profiles,
     currentUser,
     updateChannelSchedule,
+    updateFicha,
     createQuickFicha,
     createTask,
     showToast,
@@ -186,8 +187,9 @@ export function ScheduleDeliveryModal({
   const [fichaSearchQuery, setFichaSearchQuery] = useState('');
   const fichaDropdownRef = useRef<HTMLDivElement>(null);
 
-  // New piece fields
+  // New piece fields (Title & Subtitle)
   const [newTitle, setNewTitle] = useState('');
+  const [newSubtitle, setNewSubtitle] = useState('');
   const [newFormat, setNewFormat] = useState('Reel');
 
   // Channel, Date, Time & Assignee
@@ -196,13 +198,9 @@ export function ScheduleDeliveryModal({
   const [scheduledTime, setScheduledTime] = useState('18:00');
 
   // Exact 12h Time State (Hour, Minute, AM/PM)
-  const initial12 = parse24to12('18:00');
-  const [timeHour, setTimeHour] = useState(initial12.hour);
-  const [timeMinute, setTimeMinute] = useState(initial12.minute);
-  const [timePeriod, setTimePeriod] = useState<'AM' | 'PM'>(initial12.period);
-
-  const hourInputRef = useRef<HTMLInputElement>(null);
-  const minuteInputRef = useRef<HTMLInputElement>(null);
+  const [timeHour, setTimeHour] = useState('06');
+  const [timeMinute, setTimeMinute] = useState('00');
+  const [timePeriod, setTimePeriod] = useState<'AM' | 'PM'>('PM');
 
   const [assigneeId, setAssigneeId] = useState(currentUser?.id || 'rich-moshe');
   const [createProductionTask, setCreateProductionTask] = useState(true);
@@ -211,6 +209,8 @@ export function ScheduleDeliveryModal({
   const initialDateObj = parseBogotaDate(defaultDate || todayBogota);
   const [currentYear, setCurrentYear] = useState(initialDateObj.getUTCFullYear());
   const [currentMonth, setCurrentMonth] = useState(initialDateObj.getUTCMonth());
+
+  const prevIsOpenRef = useRef(false);
 
   // Close dropdown when clicking outside
   useEffect(() => {
@@ -223,9 +223,9 @@ export function ScheduleDeliveryModal({
     return () => document.removeEventListener('mousedown', handleClickOutside);
   }, []);
 
-  // Sync state when modal opens
+  // Sync state ONLY when modal transitions from closed to open
   useEffect(() => {
-    if (isOpen) {
+    if (isOpen && !prevIsOpenRef.current) {
       const activeDate = defaultDate || todayBogota;
       setScheduledDate(activeDate);
       const parsed = parseBogotaDate(activeDate);
@@ -234,21 +234,24 @@ export function ScheduleDeliveryModal({
       setAssigneeId(currentUser?.id || 'rich-moshe');
       setIsFichaDropdownOpen(false);
       setFichaSearchQuery('');
+      setNewTitle('');
+      setNewSubtitle('');
 
-      // Initialize 12-hour time
-      const t12 = parse24to12(scheduledTime);
-      setTimeHour(t12.hour);
-      setTimeMinute(t12.minute);
-      setTimePeriod(t12.period);
+      // Default time: 06:00 PM
+      setTimeHour('06');
+      setTimeMinute('00');
+      setTimePeriod('PM');
+      setScheduledTime('18:00');
 
       if (defaultFichaId) {
         setSelectedFichaId(defaultFichaId);
         setMode('existente');
-      } else if (fichas.length > 0 && mode === 'existente') {
+      } else if (fichas.length > 0) {
         setSelectedFichaId(fichas[0].id);
       }
     }
-  }, [isOpen, defaultDate, defaultFichaId, currentUser, fichas, todayBogota, mode]);
+    prevIsOpenRef.current = isOpen;
+  }, [isOpen, defaultDate, defaultFichaId, currentUser, fichas, todayBogota]);
 
   if (!isOpen) return null;
 
@@ -345,6 +348,9 @@ export function ScheduleDeliveryModal({
     let targetFichaId = selectedFichaId;
     let finalTitle = '';
 
+    // Compute final 24h time from user selected 12h + AM/PM
+    const final24 = format12to24(timeHour, timeMinute, timePeriod);
+
     if (mode === 'nueva') {
       const cleanTitle = newTitle.trim();
       if (!cleanTitle) {
@@ -354,7 +360,17 @@ export function ScheduleDeliveryModal({
       finalTitle = cleanTitle;
       const createdFicha = createQuickFicha({
         title: cleanTitle,
+        subtitle: newSubtitle.trim() || undefined,
         format: newFormat,
+        assigneeId,
+        channels: {
+          [selectedChannel]: {
+            channelId: selectedChannel,
+            status: 'programada',
+            scheduledDate,
+            scheduledTime: final24,
+          },
+        },
       });
       targetFichaId = createdFicha.id;
     } else {
@@ -364,18 +380,17 @@ export function ScheduleDeliveryModal({
         return;
       }
       finalTitle = existing.title;
+      if (newSubtitle.trim()) {
+        updateFicha(targetFichaId, { subtitle: newSubtitle.trim() });
+      }
+      // Schedule channel in Ficha & Calendar
+      updateChannelSchedule(targetFichaId, selectedChannel, {
+        scheduledDate,
+        scheduledTime: final24,
+      });
     }
 
-    // Compute final 24h time
-    const final24 = format12to24(timeHour, timeMinute, timePeriod);
-
-    // Schedule channel in Ficha & Calendar
-    updateChannelSchedule(targetFichaId, selectedChannel, {
-      scheduledDate,
-      scheduledTime: final24,
-    });
-
-    // Linked production task
+    // Linked production task in "Tareas pendientes"
     if (createProductionTask) {
       const channelObj = CHANNELS_CONFIG.find((ch) => ch.id === selectedChannel);
       const channelLabel = channelObj ? channelObj.name : selectedChannel;
@@ -390,8 +405,10 @@ export function ScheduleDeliveryModal({
 
     const channelObj = CHANNELS_CONFIG.find((ch) => ch.id === selectedChannel);
     const channelLabel = channelObj ? channelObj.name : selectedChannel;
-    showToast(`Programado en ${channelLabel} · ${formatShortDate(scheduledDate)}`);
+    showToast(`Evento creado: ${channelLabel} · ${formatShortDate(scheduledDate)} ${timeHour}:${timeMinute} ${timePeriod}`);
 
+    setNewTitle('');
+    setNewSubtitle('');
     onClose();
   };
 
@@ -420,10 +437,10 @@ export function ScheduleDeliveryModal({
             </div>
             <div>
               <h2 className="text-[17px] font-semibold tracking-tight text-neutral-900 dark:text-neutral-100 leading-tight">
-                Programar Entrega
+                Crear eventos
               </h2>
               <p className="text-[11px] font-medium text-neutral-400 dark:text-neutral-500">
-                Agenda Editorial · Suite Soulmar
+                Agenda de eventos · Suite Soulmar
               </p>
             </div>
           </div>
@@ -471,18 +488,27 @@ export function ScheduleDeliveryModal({
         {/* Scrollable Form Body */}
         <form onSubmit={handleSubmit} className="px-6 py-3 overflow-y-auto space-y-4 text-left flex-1 custom-scrollbar">
 
-          {/* 1. TITLE INPUT / EXISTING SELECTOR (Borderless, zero black box) */}
+          {/* 1. TITLE INPUT & SUBTITLE / EXISTING SELECTOR (Apple Flat Minimal) */}
           <div className="bg-neutral-50/80 dark:bg-white/[0.03] rounded-2xl p-4 border border-black/[0.04] dark:border-white/[0.06]">
             {mode === 'nueva' ? (
-              <div className="space-y-3">
+              <div className="space-y-2.5">
                 <input
                   type="text"
                   value={newTitle}
                   onChange={(e) => setNewTitle(e.target.value)}
-                  placeholder="¿Cuál es el título o tema de la entrega?"
+                  placeholder="¿Cuál es el título o tema del evento?"
                   autoFocus
                   style={{ outline: 'none', border: 'none', boxShadow: 'none', backgroundColor: 'transparent' }}
                   className="w-full text-[17px] font-semibold text-neutral-900 dark:text-neutral-100 placeholder:text-neutral-400/80 dark:placeholder:text-neutral-500 bg-transparent !bg-transparent border-0 !border-0 outline-none p-0 focus:outline-none focus:ring-0 focus:border-0 leading-snug"
+                />
+
+                <input
+                  type="text"
+                  value={newSubtitle}
+                  onChange={(e) => setNewSubtitle(e.target.value)}
+                  placeholder="Añadir subtítulo o descripción breve (opcional)..."
+                  style={{ outline: 'none', border: 'none', boxShadow: 'none', backgroundColor: 'transparent' }}
+                  className="w-full text-[13px] font-normal text-neutral-600 dark:text-neutral-300 placeholder:text-neutral-400/70 dark:placeholder:text-neutral-500 bg-transparent !bg-transparent border-0 !border-0 outline-none p-0 focus:outline-none focus:ring-0 focus:border-0 leading-relaxed"
                 />
 
                 {/* Formats Pills */}
@@ -525,6 +551,20 @@ export function ScheduleDeliveryModal({
                   </div>
                   <ChevronDown className={`w-4 h-4 text-neutral-400 shrink-0 transition-transform ${isFichaDropdownOpen ? 'rotate-180' : ''}`} />
                 </button>
+
+                {/* Subtitle field for existing piece */}
+                {selectedFicha && (
+                  <div className="mt-2.5 pt-2 border-t border-black/[0.04] dark:border-white/[0.06]">
+                    <input
+                      type="text"
+                      value={newSubtitle || selectedFicha.subtitle || ''}
+                      onChange={(e) => setNewSubtitle(e.target.value)}
+                      placeholder="Añadir subtítulo o nota breve..."
+                      style={{ outline: 'none', border: 'none', boxShadow: 'none', backgroundColor: 'transparent' }}
+                      className="w-full text-[13px] font-normal text-neutral-600 dark:text-neutral-300 placeholder:text-neutral-400/70 dark:placeholder:text-neutral-500 bg-transparent !bg-transparent border-0 !border-0 outline-none p-0 focus:outline-none focus:ring-0 focus:border-0 leading-relaxed"
+                    />
+                  </div>
+                )}
 
                 {isFichaDropdownOpen && (
                   <div className="absolute top-full left-0 right-0 mt-2 z-30 bg-white/95 dark:bg-[#2C2C2E]/95 backdrop-blur-2xl rounded-2xl border border-black/[0.08] dark:border-white/[0.12] shadow-xl p-2 space-y-1.5 animate-in fade-in zoom-in-95 duration-150">
@@ -707,122 +747,129 @@ export function ScheduleDeliveryModal({
               </div>
             </div>
 
-            {/* INTUITIVE 12-HOUR TIME CONTROLS: [HH] : [MM] [AM|PM] */}
-            <div className="p-3 rounded-2xl bg-white dark:bg-[#2C2C2E] border border-black/[0.04] dark:border-white/[0.06] shadow-2xs flex items-center justify-between gap-3">
-              <div className="flex items-center gap-2.5 min-w-0">
-                <div className="w-8 h-8 rounded-full bg-neutral-100 dark:bg-white/[0.08] flex items-center justify-center text-neutral-600 dark:text-neutral-300 shrink-0">
-                  <Clock className="w-4 h-4" />
+            {/* INTUITIVE 12-HOUR TIME CONTROLS: [HH] : [MM] [AM|PM] + PRESETS */}
+            <div className="p-3 rounded-2xl bg-white dark:bg-[#2C2C2E] border border-black/[0.04] dark:border-white/[0.06] shadow-2xs space-y-2.5">
+              <div className="flex items-center justify-between gap-3">
+                <div className="flex items-center gap-2.5 min-w-0">
+                  <div className="w-8 h-8 rounded-full bg-neutral-100 dark:bg-white/[0.08] flex items-center justify-center text-neutral-600 dark:text-neutral-300 shrink-0">
+                    <Clock className="w-4 h-4" />
+                  </div>
+                  <div className="min-w-0">
+                    <span className="text-[12px] font-semibold text-neutral-900 dark:text-white block leading-tight">
+                      Hora de salida
+                    </span>
+                    <span className="text-[10px] text-neutral-400 dark:text-neutral-500">
+                      Selecciona hora y minutos
+                    </span>
+                  </div>
                 </div>
-                <div className="min-w-0">
-                  <span className="text-[12px] font-semibold text-neutral-900 dark:text-white block leading-tight">
-                    Hora de salida
+
+                {/* Time Pickers: Hour select : Minute select + AM/PM Toggle */}
+                <div className="flex items-center gap-1.5 p-1 rounded-2xl bg-neutral-100/80 dark:bg-white/[0.06] border border-black/[0.04] dark:border-white/[0.06] shrink-0">
+                  {/* Hour dropdown */}
+                  <select
+                    value={timeHour}
+                    onChange={(e) => {
+                      const h = e.target.value;
+                      setTimeHour(h);
+                      setScheduledTime(format12to24(h, timeMinute, timePeriod));
+                    }}
+                    className="w-11 h-8 rounded-xl bg-white dark:bg-[#1C1C1E] text-center font-mono font-bold text-[13px] text-neutral-900 dark:text-white shadow-2xs border border-black/[0.04] dark:border-white/[0.08] outline-none cursor-pointer hover:border-black/20 dark:hover:border-white/20 transition-all text-center px-1"
+                  >
+                    {['01', '02', '03', '04', '05', '06', '07', '08', '09', '10', '11', '12'].map((h) => (
+                      <option key={h} value={h} className="bg-white dark:bg-[#1C1C1E] text-neutral-900 dark:text-white font-mono">
+                        {h}
+                      </option>
+                    ))}
+                  </select>
+
+                  {/* Colon */}
+                  <span className="font-mono font-bold text-sm text-neutral-400 dark:text-neutral-500 select-none">
+                    :
                   </span>
-                  <span className="text-[10px] text-neutral-400 dark:text-neutral-500">
-                    Hora exacta
-                  </span>
+
+                  {/* Minute dropdown */}
+                  <select
+                    value={timeMinute}
+                    onChange={(e) => {
+                      const m = e.target.value;
+                      setTimeMinute(m);
+                      setScheduledTime(format12to24(timeHour, m, timePeriod));
+                    }}
+                    className="w-11 h-8 rounded-xl bg-white dark:bg-[#1C1C1E] text-center font-mono font-bold text-[13px] text-neutral-900 dark:text-white shadow-2xs border border-black/[0.04] dark:border-white/[0.08] outline-none cursor-pointer hover:border-black/20 dark:hover:border-white/20 transition-all text-center px-1"
+                  >
+                    {Array.from({ length: 60 }, (_, i) => String(i).padStart(2, '0')).map((m) => (
+                      <option key={m} value={m} className="bg-white dark:bg-[#1C1C1E] text-neutral-900 dark:text-white font-mono">
+                        {m}
+                      </option>
+                    ))}
+                  </select>
+
+                  {/* AM / PM Toggle */}
+                  <div className="flex items-center p-0.5 rounded-xl bg-white/70 dark:bg-[#1C1C1E]/70 border border-black/[0.04] dark:border-white/[0.06] ml-1">
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setTimePeriod('AM');
+                        setScheduledTime(format12to24(timeHour, timeMinute, 'AM'));
+                      }}
+                      className={`px-2 py-1 rounded-lg text-[11px] font-bold font-mono transition-all cursor-pointer ${
+                        timePeriod === 'AM'
+                          ? 'bg-neutral-900 text-white dark:bg-white dark:text-neutral-900 shadow-2xs'
+                          : 'text-neutral-400 hover:text-neutral-700 dark:hover:text-neutral-200'
+                      }`}
+                    >
+                      AM
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setTimePeriod('PM');
+                        setScheduledTime(format12to24(timeHour, timeMinute, 'PM'));
+                      }}
+                      className={`px-2 py-1 rounded-lg text-[11px] font-bold font-mono transition-all cursor-pointer ${
+                        timePeriod === 'PM'
+                          ? 'bg-neutral-900 text-white dark:bg-white dark:text-neutral-900 shadow-2xs'
+                          : 'text-neutral-400 hover:text-neutral-700 dark:hover:text-neutral-200'
+                      }`}
+                    >
+                      PM
+                    </button>
+                  </div>
                 </div>
               </div>
 
-              {/* Time Inputs: Hour : Minute + AM/PM Toggle */}
-              <div className="flex items-center gap-1.5 p-1 rounded-2xl bg-neutral-100/80 dark:bg-white/[0.06] border border-black/[0.04] dark:border-white/[0.06] shrink-0">
-                {/* Hour */}
-                <input
-                  type="text"
-                  inputMode="numeric"
-                  maxLength={2}
-                  value={timeHour}
-                  ref={hourInputRef}
-                  onChange={(e) => {
-                    const val = e.target.value.replace(/\D/g, '');
-                    if (val.length <= 2) {
-                      setTimeHour(val);
-                      if (val.length === 2 && minuteInputRef.current) {
-                        minuteInputRef.current.focus();
-                        minuteInputRef.current.select();
-                      }
-                      if (val) {
-                        setScheduledTime(format12to24(val, timeMinute, timePeriod));
-                      }
-                    }
-                  }}
-                  onBlur={() => {
-                    let num = parseInt(timeHour, 10);
-                    if (isNaN(num) || num < 1) num = 12;
-                    if (num > 12) num = 12;
-                    const cleanH = String(num).padStart(2, '0');
-                    setTimeHour(cleanH);
-                    setScheduledTime(format12to24(cleanH, timeMinute, timePeriod));
-                  }}
-                  placeholder="06"
-                  style={{ outline: 'none', border: 'none', boxShadow: 'none' }}
-                  className="w-10 h-8 rounded-xl bg-white dark:bg-[#1C1C1E] text-center font-mono font-bold text-[14px] text-neutral-900 dark:text-white shadow-2xs border border-black/[0.04] dark:border-white/[0.08] outline-none p-0 focus:ring-1 focus:ring-neutral-400"
-                />
-
-                {/* Colon */}
-                <span className="font-mono font-bold text-sm text-neutral-400 dark:text-neutral-500 select-none">
-                  :
-                </span>
-
-                {/* Minute */}
-                <input
-                  type="text"
-                  inputMode="numeric"
-                  maxLength={2}
-                  value={timeMinute}
-                  ref={minuteInputRef}
-                  onChange={(e) => {
-                    const val = e.target.value.replace(/\D/g, '');
-                    if (val.length <= 2) {
-                      setTimeMinute(val);
-                      if (val) {
-                        setScheduledTime(format12to24(timeHour, val, timePeriod));
-                      }
-                    }
-                  }}
-                  onBlur={() => {
-                    let num = parseInt(timeMinute, 10);
-                    if (isNaN(num) || num < 0) num = 0;
-                    if (num > 59) num = 59;
-                    const cleanM = String(num).padStart(2, '0');
-                    setTimeMinute(cleanM);
-                    setScheduledTime(format12to24(timeHour, cleanM, timePeriod));
-                  }}
-                  placeholder="00"
-                  style={{ outline: 'none', border: 'none', boxShadow: 'none' }}
-                  className="w-10 h-8 rounded-xl bg-white dark:bg-[#1C1C1E] text-center font-mono font-bold text-[14px] text-neutral-900 dark:text-white shadow-2xs border border-black/[0.04] dark:border-white/[0.08] outline-none p-0 focus:ring-1 focus:ring-neutral-400"
-                />
-
-                {/* AM / PM Toggle */}
-                <div className="flex items-center p-0.5 rounded-xl bg-white/70 dark:bg-[#1C1C1E]/70 border border-black/[0.04] dark:border-white/[0.06] ml-1">
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setTimePeriod('AM');
-                      setScheduledTime(format12to24(timeHour, timeMinute, 'AM'));
-                    }}
-                    className={`px-2 py-1 rounded-lg text-[11px] font-bold font-mono transition-all cursor-pointer ${
-                      timePeriod === 'AM'
-                        ? 'bg-neutral-900 text-white dark:bg-white dark:text-neutral-900 shadow-2xs'
-                        : 'text-neutral-400 hover:text-neutral-700 dark:hover:text-neutral-200'
-                    }`}
-                  >
-                    AM
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setTimePeriod('PM');
-                      setScheduledTime(format12to24(timeHour, timeMinute, 'PM'));
-                    }}
-                    className={`px-2 py-1 rounded-lg text-[11px] font-bold font-mono transition-all cursor-pointer ${
-                      timePeriod === 'PM'
-                        ? 'bg-neutral-900 text-white dark:bg-white dark:text-neutral-900 shadow-2xs'
-                        : 'text-neutral-400 hover:text-neutral-700 dark:hover:text-neutral-200'
-                    }`}
-                  >
-                    PM
-                  </button>
-                </div>
+              {/* Quick time presets for effortless 1-click scheduling */}
+              <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar pt-1 border-t border-black/[0.03] dark:border-white/[0.04]">
+                <span className="text-[10px] text-neutral-400 font-medium shrink-0 mr-1">Rápido:</span>
+                {[
+                  { label: '9:00 AM', h: '09', m: '00', p: 'AM' as const },
+                  { label: '12:00 PM', h: '12', m: '00', p: 'PM' as const },
+                  { label: '3:00 PM', h: '03', m: '00', p: 'PM' as const },
+                  { label: '6:00 PM', h: '06', m: '00', p: 'PM' as const },
+                  { label: '8:00 PM', h: '08', m: '00', p: 'PM' as const },
+                ].map((preset) => {
+                  const isCurrent = timeHour === preset.h && timeMinute === preset.m && timePeriod === preset.p;
+                  return (
+                    <button
+                      key={preset.label}
+                      type="button"
+                      onClick={() => {
+                        setTimeHour(preset.h);
+                        setTimeMinute(preset.m);
+                        setTimePeriod(preset.p);
+                        setScheduledTime(format12to24(preset.h, preset.m, preset.p));
+                      }}
+                      className={`px-2 py-0.5 rounded-full text-[10px] font-mono font-medium transition-all cursor-pointer shrink-0 ${
+                        isCurrent
+                          ? 'bg-neutral-900 text-white dark:bg-white dark:text-neutral-900 font-bold shadow-2xs'
+                          : 'text-neutral-500 hover:text-neutral-900 dark:text-neutral-400 dark:hover:text-white bg-black/[0.03] dark:bg-white/[0.04] hover:bg-black/[0.06]'
+                      }`}
+                    >
+                      {preset.label}
+                    </button>
+                  );
+                })}
               </div>
             </div>
 
@@ -888,10 +935,10 @@ export function ScheduleDeliveryModal({
               <div className="space-y-0.5 pr-3">
                 <div className="text-[13px] font-semibold text-neutral-900 dark:text-white flex items-center gap-1.5">
                   <ListTodo className="w-4 h-4 text-neutral-500" />
-                  <span>Añadir a Checklist de Producción</span>
+                  <span>Añadir a checklist existentes</span>
                 </div>
                 <p className="text-[11px] text-neutral-400 dark:text-neutral-500">
-                  Crea automáticamente la tarea en la fecha programada.
+                  Crea la tarea en &quot;Tareas pendientes&quot; y sincroniza el evento en &quot;Agenda de eventos&quot; y Calendario.
                 </p>
               </div>
 
@@ -925,7 +972,7 @@ export function ScheduleDeliveryModal({
               type="submit"
               className="px-5 py-2.5 rounded-full bg-neutral-900 hover:bg-black dark:bg-white dark:hover:bg-neutral-100 text-white dark:text-neutral-900 text-[13px] font-semibold tracking-tight shadow-md hover:shadow-lg active:scale-95 transition-all flex items-center gap-2 cursor-pointer"
             >
-              <span>Programar entrega</span>
+              <span>Crear evento</span>
               <ArrowRight className="w-3.5 h-3.5" />
             </button>
           </div>
