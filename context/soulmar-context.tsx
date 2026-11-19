@@ -793,21 +793,25 @@ export function SoulmarProvider({ children }: { children: React.ReactNode }) {
     setAssets((prev) =>
       prev.map((a) => {
         if (a.id !== assetId) return a;
-        return {
+        const updated = {
           ...a,
           referencedFichaIds: a.referencedFichaIds.filter((id) => id !== fichaId),
         };
+        dbUpsertAsset(updated);
+        return updated;
       })
     );
     setFichas((prev) =>
       prev.map((f) => {
         if (f.id !== fichaId) return f;
-        return {
+        const updated = {
           ...f,
           mainCoverAssetId: f.mainCoverAssetId === assetId ? undefined : f.mainCoverAssetId,
           variantAssetIds: f.variantAssetIds.filter((id) => id !== assetId),
           attachedAssetIds: f.attachedAssetIds.filter((id) => id !== assetId),
         };
+        dbUpsertFicha(updated);
+        return updated;
       })
     );
     showToast('Activo desvinculado de la ficha');

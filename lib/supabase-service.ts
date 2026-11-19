@@ -213,7 +213,8 @@ export async function dbUpsertFicha(ficha: EditorialFicha) {
       change_request_note: ficha.changeRequestNote || null,
       updated_at: new Date().toISOString(),
     };
-    await supabase.from('editorial_fichas').upsert(row);
+    const { error: fErr } = await supabase.from('editorial_fichas').upsert(row);
+    if (fErr) console.error('[Supabase] dbUpsertFicha error:', fErr);
 
     // Upsert channel distributions
     const channelRows = Object.values(ficha.channels).map((c) => ({
@@ -238,6 +239,18 @@ export async function dbUpsertFicha(ficha: EditorialFicha) {
       await supabase.from('channel_distributions').upsert(channelRows, {
         onConflict: 'ficha_id,channel_id',
       });
+      // Remove any distributions that were deselected from this ficha
+      const activeIds = Object.keys(ficha.channels);
+      await supabase
+        .from('channel_distributions')
+        .delete()
+        .eq('ficha_id', ficha.id)
+        .not('channel_id', 'in', `(${activeIds.join(',')})`);
+    } else {
+      await supabase
+        .from('channel_distributions')
+        .delete()
+        .eq('ficha_id', ficha.id);
     }
   } catch (err) {
     console.error('[Supabase] dbUpsertFicha error:', err);
@@ -269,7 +282,8 @@ export async function dbUpsertTask(task: WeeklyTask) {
       intervention_id: task.interventionId || null,
       is_rolled_over: Boolean(task.isRolledOverToCurrentWeek),
     };
-    await supabase.from('weekly_tasks').upsert(row);
+    const { error } = await supabase.from('weekly_tasks').upsert(row);
+    if (error) console.error('[Supabase] dbUpsertTask error:', error);
   } catch (err) {
     console.error('[Supabase] dbUpsertTask error:', err);
   }
@@ -297,7 +311,8 @@ export async function dbUpsertIntervention(intervention: CompanyIntervention) {
       evidence_url: intervention.evidenceUrl || null,
       ficha_id: intervention.fichaId || null,
     };
-    await supabase.from('company_interventions').upsert(row);
+    const { error } = await supabase.from('company_interventions').upsert(row);
+    if (error) console.error('[Supabase] dbUpsertIntervention error:', error);
   } catch (err) {
     console.error('[Supabase] dbUpsertIntervention error:', err);
   }
@@ -315,7 +330,8 @@ export async function dbUpsertAsset(asset: Asset) {
       mime_type: asset.mimeType || null,
       referenced_ficha_ids: asset.referencedFichaIds || [],
     };
-    await supabase.from('assets').upsert(row);
+    const { error } = await supabase.from('assets').upsert(row);
+    if (error) console.error('[Supabase] dbUpsertAsset error:', error);
   } catch (err) {
     console.error('[Supabase] dbUpsertAsset error:', err);
   }
@@ -344,7 +360,8 @@ export async function dbUpsertActivity(event: ActivityEvent) {
       details: event.details,
       metadata: event.metadata || {},
     };
-    await supabase.from('activity_events').upsert(row);
+    const { error } = await supabase.from('activity_events').upsert(row);
+    if (error) console.error('[Supabase] dbUpsertActivity error:', error);
   } catch (err) {
     console.error('[Supabase] dbUpsertActivity error:', err);
   }
@@ -361,7 +378,8 @@ export async function dbUpsertComment(comment: FichaComment) {
       text: comment.text,
       type: comment.type,
     };
-    await supabase.from('ficha_comments').upsert(row);
+    const { error } = await supabase.from('ficha_comments').upsert(row);
+    if (error) console.error('[Supabase] dbUpsertComment error:', error);
   } catch (err) {
     console.error('[Supabase] dbUpsertComment error:', err);
   }

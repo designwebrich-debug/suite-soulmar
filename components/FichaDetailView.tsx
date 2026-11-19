@@ -28,6 +28,7 @@ import {
   Save,
   Image as ImageIcon,
   Lock,
+  Trash2,
 } from 'lucide-react';
 import { getBogotaDateString, formatShortDate } from '@/lib/date-utils';
 
@@ -40,6 +41,7 @@ export function FichaDetailView({ fichaId }: Props) {
     fichas,
     closeFicha,
     updateFicha,
+    deleteFicha,
     changeFichaStage,
     updateChannelSchedule,
     registerChannelPublication,
@@ -281,6 +283,14 @@ export function FichaDetailView({ fichaId }: Props) {
     setNewCommentText('');
   };
 
+  // Delete ficha
+  const handleDeleteFicha = () => {
+    if (confirm(`¿Estás seguro de que deseas eliminar la ficha "${ficha.title}"? Esta acción eliminará permanentemente la ficha y sus programaciones.`)) {
+      deleteFicha(ficha.id);
+      closeFicha();
+    }
+  };
+
   // Associated tasks & comments & history
   const fichaTasks = tasks.filter((t) => t.fichaId === ficha.id);
   const fichaComments = comments.filter((c) => c.fichaId === ficha.id);
@@ -313,8 +323,16 @@ export function FichaDetailView({ fichaId }: Props) {
           </div>
         </div>
 
-        {/* Save button and quick stage indicator */}
-        <div className="flex items-center gap-2.5">
+        {/* Save & Delete actions */}
+        <div className="flex items-center gap-2">
+          <button
+            type="button"
+            onClick={handleDeleteFicha}
+            className="p-2.5 rounded-xl border border-rose-200 dark:border-rose-900/50 text-rose-600 dark:text-rose-400 hover:bg-rose-50 dark:hover:bg-rose-950/40 transition-colors cursor-pointer shadow-2xs"
+            title="Eliminar esta ficha"
+          >
+            <Trash2 className="w-4 h-4" />
+          </button>
           <button
             onClick={handleSaveAll}
             className="btn-primary text-xs py-2 px-5 flex items-center gap-1.5 cursor-pointer shadow-xs"
