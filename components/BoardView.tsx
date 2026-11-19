@@ -336,7 +336,7 @@ export function BoardView() {
               className="bg-white text-black hover:bg-neutral-100 font-semibold text-xs sm:text-sm py-3 px-6 rounded-full shadow-2xl hover:scale-105 active:scale-95 transition-all cursor-pointer font-body flex items-center justify-center gap-2"
             >
               <Sparkles className="w-4 h-4 text-neutral-800" />
-              <span>Capturar nueva idea</span>
+              <span>Nueva Idea</span>
             </button>
 
             {/* Acciones directas: Ir a web e Ir a Canva con el mismo estilo blanco que el primer botón */}
@@ -450,7 +450,7 @@ export function BoardView() {
                 <div>
                   <div className="flex items-center gap-2">
                     <h4 className="font-bold text-sm text-black dark:text-white font-title">
-                      Tareas de Producción
+                      Tareas pendientes
                     </h4>
                     {isProductionTasksCollapsed && pendingCount > 0 && (
                       <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-black text-white dark:bg-white dark:text-black">
@@ -507,7 +507,7 @@ export function BoardView() {
                   onClick={() => setIsProductionTasksCollapsed(!isProductionTasksCollapsed)}
                   className="w-7 h-7 rounded-full bg-black/[0.04] dark:bg-white/[0.08] hover:bg-black/[0.08] dark:hover:bg-white/[0.14] text-neutral-600 dark:text-neutral-300 hover:text-black dark:hover:text-white flex items-center justify-center transition-all cursor-pointer"
                   title={isProductionTasksCollapsed ? 'Desplegar caja' : 'Recoger caja'}
-                  aria-label={isProductionTasksCollapsed ? 'Desplegar tareas de producción' : 'Recoger tareas de producción'}
+                  aria-label={isProductionTasksCollapsed ? 'Desplegar tareas pendientes' : 'Recoger tareas pendientes'}
                 >
                   <ChevronDown
                     className={`w-4 h-4 transition-transform duration-200 ${
@@ -862,7 +862,7 @@ export function BoardView() {
                 <div>
                   <div className="flex items-center gap-2">
                     <h4 className="font-bold text-sm text-black dark:text-white font-title">
-                      Agenda Editorial
+                      Agenda de eventos
                     </h4>
                     {isEditorialAgendaCollapsed && upcomingSchedule.length > 0 && (
                       <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-black text-white dark:bg-white dark:text-black">
@@ -900,7 +900,7 @@ export function BoardView() {
                   onClick={() => setIsEditorialAgendaCollapsed(!isEditorialAgendaCollapsed)}
                   className="w-7 h-7 rounded-full bg-black/[0.04] dark:bg-white/[0.08] hover:bg-black/[0.08] dark:hover:bg-white/[0.14] text-neutral-600 dark:text-neutral-300 hover:text-black dark:hover:text-white flex items-center justify-center transition-all cursor-pointer"
                   title={isEditorialAgendaCollapsed ? 'Desplegar caja' : 'Recoger caja'}
-                  aria-label={isEditorialAgendaCollapsed ? 'Desplegar agenda editorial' : 'Recoger agenda editorial'}
+                  aria-label={isEditorialAgendaCollapsed ? 'Desplegar agenda de eventos' : 'Recoger agenda de eventos'}
                 >
                   <ChevronDown
                     className={`w-4 h-4 transition-transform duration-200 ${
