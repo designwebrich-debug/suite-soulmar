@@ -869,8 +869,8 @@ export function FichaDetailView({ fichaId }: Props) {
                   </div>
                 </div>
 
-                {/* Assignee & Reviewer & Internal Date (Apple Cards & Date Chips) */}
-                <div className="space-y-4 pt-1">
+                {/* Assignee & Reviewer (Apple Cards) */}
+                <div className="pt-1">
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                     {/* Responsable */}
                     <div>
@@ -933,52 +933,6 @@ export function FichaDetailView({ fichaId }: Props) {
                         })}
                       </div>
                     </div>
-                  </div>
-
-                  {/* Fecha entrega interna */}
-                  <div className="p-4 rounded-2xl bg-neutral-50/70 dark:bg-white/[0.02] border border-neutral-200/80 dark:border-white/10 space-y-2">
-                    <div className="flex flex-wrap items-center justify-between gap-2">
-                      <div className="flex items-center gap-2">
-                        <Calendar className="w-4 h-4 text-neutral-500" />
-                        <span className="text-xs font-bold uppercase tracking-wider text-neutral-600 dark:text-neutral-300">
-                          Fecha de entrega interna
-                        </span>
-                      </div>
-                      <div className="flex items-center gap-1">
-                        {[
-                          { label: 'Hoy', days: 0 },
-                          { label: 'Mañana', days: 1 },
-                          { label: 'En 3 días', days: 3 },
-                          { label: 'Próx. Lunes', days: 7 },
-                        ].map((chip) => {
-                          const targetDate = (() => {
-                            const d = new Date();
-                            d.setDate(d.getDate() + chip.days);
-                            return d.toISOString().split('T')[0];
-                          })();
-                          return (
-                            <button
-                              key={chip.label}
-                              type="button"
-                              onClick={() => setInternalDueDate(targetDate)}
-                              className={`px-2.5 py-1 rounded-full text-[11px] font-semibold transition-all cursor-pointer ${
-                                internalDueDate === targetDate
-                                  ? 'bg-black text-white dark:bg-white dark:text-black shadow-2xs'
-                                  : 'bg-white dark:bg-white/10 text-neutral-600 dark:text-neutral-400 hover:text-black dark:hover:text-white border border-black/5'
-                              }`}
-                            >
-                              {chip.label}
-                            </button>
-                          );
-                        })}
-                      </div>
-                    </div>
-                    <input
-                      type="date"
-                      value={internalDueDate}
-                      onChange={(e) => setInternalDueDate(e.target.value)}
-                      className="w-full px-3.5 py-2.5 rounded-xl bg-white dark:bg-[#1C1C1E] border border-neutral-200 dark:border-white/10 text-xs font-semibold text-black dark:text-white focus:outline-none focus:ring-2 focus:ring-black/10 dark:focus:ring-white/20 cursor-pointer shadow-2xs"
-                    />
                   </div>
                 </div>
               </div>
