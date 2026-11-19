@@ -455,164 +455,47 @@ export function ScheduleDeliveryModal({
           </button>
         </div>
 
-        {/* Apple Segmented Switcher (Nueva vs Existente) */}
-        <div className="px-6 pt-4 pb-2 shrink-0">
-          <div className="p-1 rounded-full bg-neutral-100 dark:bg-white/[0.06] flex items-center border border-black/[0.03] dark:border-white/[0.04]">
-            <button
-              type="button"
-              onClick={() => setMode('nueva')}
-              className={`flex-1 py-1.5 rounded-full text-[12px] font-medium transition-all cursor-pointer flex items-center justify-center gap-1.5 ${
-                mode === 'nueva'
-                  ? 'bg-white dark:bg-[#2C2C2E] text-neutral-900 dark:text-white shadow-xs font-semibold'
-                  : 'text-neutral-500 hover:text-neutral-900 dark:text-neutral-400 dark:hover:text-white'
-              }`}
-            >
-              <Plus className="w-3.5 h-3.5" />
-              <span>Nueva entrega</span>
-            </button>
-            <button
-              type="button"
-              onClick={() => setMode('existente')}
-              className={`flex-1 py-1.5 rounded-full text-[12px] font-medium transition-all cursor-pointer flex items-center justify-center gap-1.5 ${
-                mode === 'existente'
-                  ? 'bg-white dark:bg-[#2C2C2E] text-neutral-900 dark:text-white shadow-xs font-semibold'
-                  : 'text-neutral-500 hover:text-neutral-900 dark:text-neutral-400 dark:hover:text-white'
-              }`}
-            >
-              <Layers className="w-3.5 h-3.5" />
-              <span>Ficha existente ({fichas.length})</span>
-            </button>
-          </div>
-        </div>
-
         {/* Scrollable Form Body */}
-        <form onSubmit={handleSubmit} className="px-6 py-3 overflow-y-auto space-y-4 text-left flex-1 custom-scrollbar">
+        <form onSubmit={handleSubmit} className="px-6 py-4 overflow-y-auto space-y-4 text-left flex-1 custom-scrollbar">
 
-          {/* 1. TITLE INPUT & SUBTITLE / EXISTING SELECTOR (Apple Flat Minimal) */}
-          <div className="bg-neutral-50/80 dark:bg-white/[0.03] rounded-2xl p-4 border border-black/[0.04] dark:border-white/[0.06]">
-            {mode === 'nueva' ? (
-              <div className="space-y-2.5">
-                <input
-                  type="text"
-                  value={newTitle}
-                  onChange={(e) => setNewTitle(e.target.value)}
-                  placeholder="¿Cuál es el título o tema del evento?"
-                  autoFocus
-                  style={{ outline: 'none', border: 'none', boxShadow: 'none', backgroundColor: 'transparent' }}
-                  className="w-full text-[17px] font-semibold text-neutral-900 dark:text-neutral-100 placeholder:text-neutral-400/80 dark:placeholder:text-neutral-500 bg-transparent !bg-transparent border-0 !border-0 outline-none p-0 focus:outline-none focus:ring-0 focus:border-0 leading-snug"
-                />
+          {/* 1. TITLE & SUBTITLE INPUT (Apple Clean Canvas) */}
+          <div className="bg-neutral-50/80 dark:bg-white/[0.03] rounded-2xl p-4 border border-black/[0.04] dark:border-white/[0.06] space-y-2.5">
+            <input
+              type="text"
+              value={newTitle}
+              onChange={(e) => setNewTitle(e.target.value)}
+              placeholder="¿Cuál es el título o tema del evento?"
+              autoFocus
+              style={{ outline: 'none', border: 'none', boxShadow: 'none', backgroundColor: 'transparent' }}
+              className="w-full text-[17px] font-semibold text-neutral-900 dark:text-neutral-100 placeholder:text-neutral-400/80 dark:placeholder:text-neutral-500 bg-transparent !bg-transparent border-0 !border-0 outline-none p-0 focus:outline-none focus:ring-0 focus:border-0 leading-snug"
+            />
 
-                <input
-                  type="text"
-                  value={newSubtitle}
-                  onChange={(e) => setNewSubtitle(e.target.value)}
-                  placeholder="Añadir subtítulo o descripción breve (opcional)..."
-                  style={{ outline: 'none', border: 'none', boxShadow: 'none', backgroundColor: 'transparent' }}
-                  className="w-full text-[13px] font-normal text-neutral-600 dark:text-neutral-300 placeholder:text-neutral-400/70 dark:placeholder:text-neutral-500 bg-transparent !bg-transparent border-0 !border-0 outline-none p-0 focus:outline-none focus:ring-0 focus:border-0 leading-relaxed"
-                />
+            <input
+              type="text"
+              value={newSubtitle}
+              onChange={(e) => setNewSubtitle(e.target.value)}
+              placeholder="Añadir subtítulo o descripción breve (opcional)..."
+              style={{ outline: 'none', border: 'none', boxShadow: 'none', backgroundColor: 'transparent' }}
+              className="w-full text-[13px] font-normal text-neutral-600 dark:text-neutral-300 placeholder:text-neutral-400/70 dark:placeholder:text-neutral-500 bg-transparent !bg-transparent border-0 !border-0 outline-none p-0 focus:outline-none focus:ring-0 focus:border-0 leading-relaxed"
+            />
 
-                {/* Formats Pills */}
-                <div className="flex items-center gap-1.5 overflow-x-auto pt-1 pb-0.5 no-scrollbar">
-                  {CONTENT_FORMATS.slice(0, 6).map((fmt) => (
-                    <button
-                      key={fmt}
-                      type="button"
-                      onClick={() => setNewFormat(fmt)}
-                      className={`px-3 py-1 rounded-full text-[11px] font-medium shrink-0 transition-all cursor-pointer ${
-                        newFormat === fmt
-                          ? 'bg-neutral-900 text-white dark:bg-white dark:text-neutral-900 font-semibold shadow-2xs'
-                          : 'bg-white dark:bg-white/[0.06] text-neutral-600 dark:text-neutral-400 border border-black/[0.04] dark:border-white/[0.04] hover:bg-neutral-100 dark:hover:bg-white/[0.1]'
-                      }`}
-                    >
-                      {fmt}
-                    </button>
-                  ))}
-                </div>
-              </div>
-            ) : (
-              /* Custom Apple Popover Dropdown for Existing Pieces */
-              <div className="relative" ref={fichaDropdownRef}>
-                <span className="text-[11px] font-medium text-neutral-400 dark:text-neutral-500 block mb-1.5">
-                  Pieza editorial de tu biblioteca
-                </span>
-
+            {/* Formats Pills */}
+            <div className="flex items-center gap-1.5 overflow-x-auto pt-1 pb-0.5 no-scrollbar">
+              {CONTENT_FORMATS.slice(0, 6).map((fmt) => (
                 <button
+                  key={fmt}
                   type="button"
-                  onClick={() => setIsFichaDropdownOpen(!isFichaDropdownOpen)}
-                  className="w-full bg-white dark:bg-[#2C2C2E] border border-black/[0.06] dark:border-white/[0.1] rounded-xl px-3.5 py-2.5 flex items-center justify-between text-left transition-all hover:border-black/20 dark:hover:border-white/20 shadow-2xs cursor-pointer"
+                  onClick={() => setNewFormat(fmt)}
+                  className={`px-3 py-1 rounded-full text-[11px] font-medium shrink-0 transition-all cursor-pointer ${
+                    newFormat === fmt
+                      ? 'bg-neutral-900 text-white dark:bg-white dark:text-neutral-900 font-semibold shadow-2xs'
+                      : 'bg-white dark:bg-white/[0.06] text-neutral-600 dark:text-neutral-400 border border-black/[0.04] dark:border-white/[0.04] hover:bg-neutral-100 dark:hover:bg-white/[0.1]'
+                  }`}
                 >
-                  <div className="flex items-center gap-2 min-w-0">
-                    <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-neutral-100 dark:bg-white/10 text-neutral-700 dark:text-neutral-300 shrink-0">
-                      {selectedFicha?.format || 'Ficha'}
-                    </span>
-                    <span className="text-[13px] font-semibold text-neutral-900 dark:text-white truncate">
-                      {selectedFicha?.title || 'Seleccionar una pieza...'}
-                    </span>
-                  </div>
-                  <ChevronDown className={`w-4 h-4 text-neutral-400 shrink-0 transition-transform ${isFichaDropdownOpen ? 'rotate-180' : ''}`} />
+                  {fmt}
                 </button>
-
-                {/* Subtitle field for existing piece */}
-                {selectedFicha && (
-                  <div className="mt-2.5 pt-2 border-t border-black/[0.04] dark:border-white/[0.06]">
-                    <input
-                      type="text"
-                      value={newSubtitle || selectedFicha.subtitle || ''}
-                      onChange={(e) => setNewSubtitle(e.target.value)}
-                      placeholder="Añadir subtítulo o nota breve..."
-                      style={{ outline: 'none', border: 'none', boxShadow: 'none', backgroundColor: 'transparent' }}
-                      className="w-full text-[13px] font-normal text-neutral-600 dark:text-neutral-300 placeholder:text-neutral-400/70 dark:placeholder:text-neutral-500 bg-transparent !bg-transparent border-0 !border-0 outline-none p-0 focus:outline-none focus:ring-0 focus:border-0 leading-relaxed"
-                    />
-                  </div>
-                )}
-
-                {isFichaDropdownOpen && (
-                  <div className="absolute top-full left-0 right-0 mt-2 z-30 bg-white/95 dark:bg-[#2C2C2E]/95 backdrop-blur-2xl rounded-2xl border border-black/[0.08] dark:border-white/[0.12] shadow-xl p-2 space-y-1.5 animate-in fade-in zoom-in-95 duration-150">
-                    <div className="flex items-center gap-2 px-2.5 py-1.5 bg-neutral-100/80 dark:bg-white/[0.06] rounded-xl">
-                      <Search className="w-3.5 h-3.5 text-neutral-400 shrink-0" />
-                      <input
-                        type="text"
-                        value={fichaSearchQuery}
-                        onChange={(e) => setFichaSearchQuery(e.target.value)}
-                        placeholder="Buscar por título o formato..."
-                        autoFocus
-                        style={{ outline: 'none', border: 'none', boxShadow: 'none', backgroundColor: 'transparent' }}
-                        className="w-full bg-transparent !bg-transparent text-xs text-neutral-900 dark:text-white placeholder:text-neutral-400 outline-none p-0 border-0 focus:ring-0"
-                      />
-                    </div>
-
-                    <div className="max-h-48 overflow-y-auto space-y-0.5 custom-scrollbar">
-                      {filteredFichas.map((f) => (
-                        <button
-                          key={f.id}
-                          type="button"
-                          onClick={() => {
-                            setSelectedFichaId(f.id);
-                            setIsFichaDropdownOpen(false);
-                          }}
-                          className={`w-full px-3 py-2 rounded-xl text-left flex items-center justify-between text-xs transition-colors cursor-pointer ${
-                            selectedFichaId === f.id
-                              ? 'bg-neutral-900 text-white dark:bg-white dark:text-neutral-900 font-semibold'
-                              : 'text-neutral-700 dark:text-neutral-300 hover:bg-neutral-100 dark:hover:bg-white/[0.06]'
-                          }`}
-                        >
-                          <div className="flex items-center gap-2 truncate">
-                            <span className="opacity-70 text-[10px] font-mono">[{f.format}]</span>
-                            <span className="truncate">{f.title}</span>
-                          </div>
-                          {selectedFichaId === f.id && <Check className="w-3.5 h-3.5 shrink-0" />}
-                        </button>
-                      ))}
-                      {filteredFichas.length === 0 && (
-                        <div className="py-3 text-center text-xs text-neutral-400">
-                          No se encontraron piezas
-                        </div>
-                      )}
-                    </div>
-                  </div>
-                )}
-              </div>
-            )}
+              ))}
+            </div>
           </div>
 
           {/* 2. CHANNELS: APPLE HIG - UNIFIED CALM CANVAS WITH REFINED BRAND ACCENT */}
@@ -747,129 +630,118 @@ export function ScheduleDeliveryModal({
               </div>
             </div>
 
-            {/* INTUITIVE 12-HOUR TIME CONTROLS: [HH] : [MM] [AM|PM] + PRESETS */}
-            <div className="p-3 rounded-2xl bg-white dark:bg-[#2C2C2E] border border-black/[0.04] dark:border-white/[0.06] shadow-2xs space-y-2.5">
-              <div className="flex items-center justify-between gap-3">
-                <div className="flex items-center gap-2.5 min-w-0">
-                  <div className="w-8 h-8 rounded-full bg-neutral-100 dark:bg-white/[0.08] flex items-center justify-center text-neutral-600 dark:text-neutral-300 shrink-0">
-                    <Clock className="w-4 h-4" />
-                  </div>
-                  <div className="min-w-0">
-                    <span className="text-[12px] font-semibold text-neutral-900 dark:text-white block leading-tight">
-                      Hora de salida
-                    </span>
-                    <span className="text-[10px] text-neutral-400 dark:text-neutral-500">
-                      Selecciona hora y minutos
-                    </span>
-                  </div>
+            {/* MANUAL 12-HOUR TIME CONTROLS: [HH] : [MM] [AM|PM] (NO DROPDOWNS, NO RAPIDO) */}
+            <div className="p-3.5 rounded-2xl bg-white dark:bg-[#2C2C2E] border border-black/[0.04] dark:border-white/[0.06] shadow-2xs flex items-center justify-between gap-3">
+              <div className="flex items-center gap-2.5 min-w-0">
+                <div className="w-8 h-8 rounded-full bg-neutral-100 dark:bg-white/[0.08] flex items-center justify-center text-neutral-600 dark:text-neutral-300 shrink-0">
+                  <Clock className="w-4 h-4" />
                 </div>
-
-                {/* Time Pickers: Hour select : Minute select + AM/PM Toggle */}
-                <div className="flex items-center gap-1.5 p-1 rounded-2xl bg-neutral-100/80 dark:bg-white/[0.06] border border-black/[0.04] dark:border-white/[0.06] shrink-0">
-                  {/* Hour dropdown */}
-                  <select
-                    value={timeHour}
-                    onChange={(e) => {
-                      const h = e.target.value;
-                      setTimeHour(h);
-                      setScheduledTime(format12to24(h, timeMinute, timePeriod));
-                    }}
-                    className="w-11 h-8 rounded-xl bg-white dark:bg-[#1C1C1E] text-center font-mono font-bold text-[13px] text-neutral-900 dark:text-white shadow-2xs border border-black/[0.04] dark:border-white/[0.08] outline-none cursor-pointer hover:border-black/20 dark:hover:border-white/20 transition-all text-center px-1"
-                  >
-                    {['01', '02', '03', '04', '05', '06', '07', '08', '09', '10', '11', '12'].map((h) => (
-                      <option key={h} value={h} className="bg-white dark:bg-[#1C1C1E] text-neutral-900 dark:text-white font-mono">
-                        {h}
-                      </option>
-                    ))}
-                  </select>
-
-                  {/* Colon */}
-                  <span className="font-mono font-bold text-sm text-neutral-400 dark:text-neutral-500 select-none">
-                    :
+                <div className="min-w-0">
+                  <span className="text-[12px] font-semibold text-neutral-900 dark:text-white block leading-tight">
+                    Hora de salida
                   </span>
-
-                  {/* Minute dropdown */}
-                  <select
-                    value={timeMinute}
-                    onChange={(e) => {
-                      const m = e.target.value;
-                      setTimeMinute(m);
-                      setScheduledTime(format12to24(timeHour, m, timePeriod));
-                    }}
-                    className="w-11 h-8 rounded-xl bg-white dark:bg-[#1C1C1E] text-center font-mono font-bold text-[13px] text-neutral-900 dark:text-white shadow-2xs border border-black/[0.04] dark:border-white/[0.08] outline-none cursor-pointer hover:border-black/20 dark:hover:border-white/20 transition-all text-center px-1"
-                  >
-                    {Array.from({ length: 60 }, (_, i) => String(i).padStart(2, '0')).map((m) => (
-                      <option key={m} value={m} className="bg-white dark:bg-[#1C1C1E] text-neutral-900 dark:text-white font-mono">
-                        {m}
-                      </option>
-                    ))}
-                  </select>
-
-                  {/* AM / PM Toggle */}
-                  <div className="flex items-center p-0.5 rounded-xl bg-white/70 dark:bg-[#1C1C1E]/70 border border-black/[0.04] dark:border-white/[0.06] ml-1">
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setTimePeriod('AM');
-                        setScheduledTime(format12to24(timeHour, timeMinute, 'AM'));
-                      }}
-                      className={`px-2 py-1 rounded-lg text-[11px] font-bold font-mono transition-all cursor-pointer ${
-                        timePeriod === 'AM'
-                          ? 'bg-neutral-900 text-white dark:bg-white dark:text-neutral-900 shadow-2xs'
-                          : 'text-neutral-400 hover:text-neutral-700 dark:hover:text-neutral-200'
-                      }`}
-                    >
-                      AM
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setTimePeriod('PM');
-                        setScheduledTime(format12to24(timeHour, timeMinute, 'PM'));
-                      }}
-                      className={`px-2 py-1 rounded-lg text-[11px] font-bold font-mono transition-all cursor-pointer ${
-                        timePeriod === 'PM'
-                          ? 'bg-neutral-900 text-white dark:bg-white dark:text-neutral-900 shadow-2xs'
-                          : 'text-neutral-400 hover:text-neutral-700 dark:hover:text-neutral-200'
-                      }`}
-                    >
-                      PM
-                    </button>
-                  </div>
+                  <span className="text-[10px] text-neutral-400 dark:text-neutral-500">
+                    Escribe la hora y minutos
+                  </span>
                 </div>
               </div>
 
-              {/* Quick time presets for effortless 1-click scheduling */}
-              <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar pt-1 border-t border-black/[0.03] dark:border-white/[0.04]">
-                <span className="text-[10px] text-neutral-400 font-medium shrink-0 mr-1">Rápido:</span>
-                {[
-                  { label: '9:00 AM', h: '09', m: '00', p: 'AM' as const },
-                  { label: '12:00 PM', h: '12', m: '00', p: 'PM' as const },
-                  { label: '3:00 PM', h: '03', m: '00', p: 'PM' as const },
-                  { label: '6:00 PM', h: '06', m: '00', p: 'PM' as const },
-                  { label: '8:00 PM', h: '08', m: '00', p: 'PM' as const },
-                ].map((preset) => {
-                  const isCurrent = timeHour === preset.h && timeMinute === preset.m && timePeriod === preset.p;
-                  return (
-                    <button
-                      key={preset.label}
-                      type="button"
-                      onClick={() => {
-                        setTimeHour(preset.h);
-                        setTimeMinute(preset.m);
-                        setTimePeriod(preset.p);
-                        setScheduledTime(format12to24(preset.h, preset.m, preset.p));
-                      }}
-                      className={`px-2 py-0.5 rounded-full text-[10px] font-mono font-medium transition-all cursor-pointer shrink-0 ${
-                        isCurrent
-                          ? 'bg-neutral-900 text-white dark:bg-white dark:text-neutral-900 font-bold shadow-2xs'
-                          : 'text-neutral-500 hover:text-neutral-900 dark:text-neutral-400 dark:hover:text-white bg-black/[0.03] dark:bg-white/[0.04] hover:bg-black/[0.06]'
-                      }`}
-                    >
-                      {preset.label}
-                    </button>
-                  );
-                })}
+              {/* Time Inputs: Manual Hour : Manual Minute + AM/PM Toggle */}
+              <div className="flex items-center gap-1.5 p-1 rounded-2xl bg-neutral-100/80 dark:bg-white/[0.06] border border-black/[0.04] dark:border-white/[0.06] shrink-0">
+                {/* Manual Hour Input */}
+                <input
+                  type="text"
+                  inputMode="numeric"
+                  value={timeHour}
+                  onFocus={(e) => e.target.select()}
+                  onChange={(e) => {
+                    let digits = e.target.value.replace(/\D/g, '');
+                    if (digits.length > 2) {
+                      digits = digits.slice(-2);
+                    }
+                    setTimeHour(digits);
+                    if (digits) {
+                      setScheduledTime(format12to24(digits, timeMinute, timePeriod));
+                    }
+                  }}
+                  onBlur={() => {
+                    let num = parseInt(timeHour, 10);
+                    if (isNaN(num) || num < 1) num = 12;
+                    if (num > 12) num = 12;
+                    const cleanH = String(num).padStart(2, '0');
+                    setTimeHour(cleanH);
+                    setScheduledTime(format12to24(cleanH, timeMinute, timePeriod));
+                  }}
+                  placeholder="06"
+                  style={{ outline: 'none', border: 'none', boxShadow: 'none' }}
+                  className="w-11 h-8 rounded-xl bg-white dark:bg-[#1C1C1E] text-center font-mono font-bold text-[13px] text-neutral-900 dark:text-white shadow-2xs border border-black/[0.06] dark:border-white/[0.1] outline-none p-0 focus:ring-1 focus:ring-neutral-400 dark:focus:ring-neutral-500 transition-all cursor-text"
+                />
+
+                {/* Colon */}
+                <span className="font-mono font-bold text-sm text-neutral-400 dark:text-neutral-500 select-none">
+                  :
+                </span>
+
+                {/* Manual Minute Input */}
+                <input
+                  type="text"
+                  inputMode="numeric"
+                  value={timeMinute}
+                  onFocus={(e) => e.target.select()}
+                  onChange={(e) => {
+                    let digits = e.target.value.replace(/\D/g, '');
+                    if (digits.length > 2) {
+                      digits = digits.slice(-2);
+                    }
+                    setTimeMinute(digits);
+                    if (digits) {
+                      setScheduledTime(format12to24(timeHour, digits, timePeriod));
+                    }
+                  }}
+                  onBlur={() => {
+                    let num = parseInt(timeMinute, 10);
+                    if (isNaN(num) || num < 0) num = 0;
+                    if (num > 59) num = 59;
+                    const cleanM = String(num).padStart(2, '0');
+                    setTimeMinute(cleanM);
+                    setScheduledTime(format12to24(timeHour, cleanM, timePeriod));
+                  }}
+                  placeholder="00"
+                  style={{ outline: 'none', border: 'none', boxShadow: 'none' }}
+                  className="w-11 h-8 rounded-xl bg-white dark:bg-[#1C1C1E] text-center font-mono font-bold text-[13px] text-neutral-900 dark:text-white shadow-2xs border border-black/[0.06] dark:border-white/[0.1] outline-none p-0 focus:ring-1 focus:ring-neutral-400 dark:focus:ring-neutral-500 transition-all cursor-text"
+                />
+
+                {/* AM / PM Toggle */}
+                <div className="flex items-center p-0.5 rounded-xl bg-white/70 dark:bg-[#1C1C1E]/70 border border-black/[0.04] dark:border-white/[0.06] ml-1">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setTimePeriod('AM');
+                      setScheduledTime(format12to24(timeHour, timeMinute, 'AM'));
+                    }}
+                    className={`px-2 py-1 rounded-lg text-[11px] font-bold font-mono transition-all cursor-pointer ${
+                      timePeriod === 'AM'
+                        ? 'bg-neutral-900 text-white dark:bg-white dark:text-neutral-900 shadow-2xs'
+                        : 'text-neutral-400 hover:text-neutral-700 dark:hover:text-neutral-200'
+                    }`}
+                  >
+                    AM
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setTimePeriod('PM');
+                      setScheduledTime(format12to24(timeHour, timeMinute, 'PM'));
+                    }}
+                    className={`px-2 py-1 rounded-lg text-[11px] font-bold font-mono transition-all cursor-pointer ${
+                      timePeriod === 'PM'
+                        ? 'bg-neutral-900 text-white dark:bg-white dark:text-neutral-900 shadow-2xs'
+                        : 'text-neutral-400 hover:text-neutral-700 dark:hover:text-neutral-200'
+                    }`}
+                  >
+                    PM
+                  </button>
+                </div>
               </div>
             </div>
 
