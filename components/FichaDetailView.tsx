@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import { useSoulmar } from '@/context/soulmar-context';
 import { EditorialFicha, StageId, ChannelDistribution } from '@/types/soulmar';
 import { STAGES, INITIAL_CHANNELS, CONTENT_FORMATS } from '@/lib/constants';
@@ -27,6 +27,10 @@ import {
   FileEdit,
   Save,
   Image as ImageIcon,
+  ImagePlus,
+  Upload,
+  UploadCloud,
+  ChevronDown,
   Lock,
   Trash2,
 } from 'lucide-react';
@@ -105,6 +109,44 @@ export function FichaDetailView({ fichaId }: Props) {
   // Channel cancellation state
   const [cancellingChannel, setCancellingChannel] = useState<string | null>(null);
   const [cancelReason, setCancelReason] = useState('');
+
+  // Cover image upload & drag-drop state
+  const coverFileInputRef = useRef<HTMLInputElement>(null);
+  const [isDraggingCover, setIsDraggingCover] = useState(false);
+
+  const handleCoverUpload = (file: File) => {
+    if (!file.type.startsWith('image/')) {
+      showToast('Por favor selecciona una imagen válida (PNG, JPEG, WebP)');
+      return;
+    }
+    const reader = new FileReader();
+    reader.onload = (e) => {
+      const dataUrl = e.target?.result as string;
+      if (dataUrl && ficha) {
+        setMainCoverUrl(dataUrl);
+        updateFicha(ficha.id, { mainCoverUrl: dataUrl }, ficha.version);
+        showToast('Portada actualizada con éxito');
+      }
+    };
+    reader.readAsDataURL(file);
+  };
+
+  const handleDragOver = (e: React.DragEvent) => {
+    e.preventDefault();
+    setIsDraggingCover(true);
+  };
+
+  const handleDragLeave = (e: React.DragEvent) => {
+    e.preventDefault();
+    setIsDraggingCover(false);
+  };
+
+  const handleDrop = (e: React.DragEvent) => {
+    e.preventDefault();
+    setIsDraggingCover(false);
+    const file = e.dataTransfer.files?.[0];
+    if (file) handleCoverUpload(file);
+  };
 
   // Sync state when ficha changes
   useEffect(() => {
@@ -301,11 +343,11 @@ export function FichaDetailView({ fichaId }: Props) {
   return (
     <div className="space-y-6 animate-in fade-in duration-150">
       {/* Top Bar with Back button & Status */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-4 border-b border-black/5">
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-4 border-b border-black/[0.06] dark:border-white/[0.08]">
         <div className="flex items-center gap-3">
           <button
             onClick={closeFicha}
-            className="w-9 h-9 rounded-full bg-white hover:bg-neutral-100 border border-neutral-200 flex items-center justify-center text-black cursor-pointer shadow-2xs"
+            className="w-10 h-10 rounded-full bg-white dark:bg-neutral-800 hover:bg-neutral-100 dark:hover:bg-neutral-700 border border-neutral-200/80 dark:border-white/10 flex items-center justify-center text-black dark:text-white cursor-pointer shadow-2xs hover:scale-105 active:scale-95 transition-all"
             title="Volver"
           >
             <ArrowLeft className="w-4 h-4" />
@@ -317,25 +359,25 @@ export function FichaDetailView({ fichaId }: Props) {
               </span>
               <span className="text-[11px] text-neutral-400">· v{ficha.version}</span>
             </div>
-            <h2 className="text-xl sm:text-2xl font-bold tracking-tight text-black truncate max-w-xl">
+            <h2 className="text-xl sm:text-2xl font-bold tracking-tight text-black dark:text-white truncate max-w-xl">
               {ficha.title}
             </h2>
           </div>
         </div>
 
         {/* Save & Delete actions */}
-        <div className="flex items-center gap-2">
+        <div className="flex items-center gap-2.5">
           <button
             type="button"
             onClick={handleDeleteFicha}
-            className="p-2.5 rounded-xl border border-rose-200 dark:border-rose-900/50 text-rose-600 dark:text-rose-400 hover:bg-rose-50 dark:hover:bg-rose-950/40 transition-colors cursor-pointer shadow-2xs"
+            className="w-10 h-10 rounded-full border border-rose-200/80 dark:border-rose-900/50 text-rose-600 dark:text-rose-400 hover:bg-rose-50 dark:hover:bg-rose-950/40 flex items-center justify-center transition-all cursor-pointer shadow-2xs hover:scale-105 active:scale-95"
             title="Eliminar esta ficha"
           >
             <Trash2 className="w-4 h-4" />
           </button>
           <button
             onClick={handleSaveAll}
-            className="btn-primary text-xs py-2 px-5 flex items-center gap-1.5 cursor-pointer shadow-xs"
+            className="px-5 py-2.5 rounded-full bg-black hover:bg-neutral-800 dark:bg-white dark:hover:bg-neutral-100 text-white dark:text-black text-xs font-semibold flex items-center gap-2 cursor-pointer shadow-sm hover:shadow-md active:scale-95 transition-all"
           >
             <Save className="w-3.5 h-3.5" />
             <span>Guardar cambios</span>
@@ -344,7 +386,7 @@ export function FichaDetailView({ fichaId }: Props) {
       </div>
 
       {/* Progress Milestone Bar */}
-      <div className="card-perla bg-white p-4">
+      <div className="rounded-3xl bg-white dark:bg-[#1A1A1E] border border-black/[0.06] dark:border-white/[0.08] shadow-[0_4px_24px_rgba(0,0,0,0.03)] p-4">
         <FichaProgressMilestone ficha={ficha} />
       </div>
 
@@ -365,121 +407,215 @@ export function FichaDetailView({ fichaId }: Props) {
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
         {/* Left Column: Cover & Quick Copy Toolbox */}
         <div className="lg:col-span-5 space-y-6">
-          {/* Cover Card */}
-          <div className="card-perla bg-white p-5 space-y-4">
+          {/* Cover Card (Apple Aesthetic Dropzone & Uploader) */}
+          <div className="rounded-3xl bg-white dark:bg-[#1A1A1E] border border-black/[0.06] dark:border-white/[0.08] shadow-[0_4px_24px_rgba(0,0,0,0.03)] p-5 space-y-4">
             <div className="flex items-center justify-between">
-              <h3 className="text-xs font-semibold uppercase tracking-wider text-neutral-500">
+              <h3 className="text-xs font-bold uppercase tracking-wider text-neutral-500">
                 Portada Principal
               </h3>
-              <span className="text-xs text-neutral-400">{format}</span>
+              <span className="px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-neutral-100 dark:bg-white/10 text-neutral-700 dark:text-neutral-300">
+                {format}
+              </span>
             </div>
 
-            {/* Cover Image Display */}
-            <div className="relative rounded-2xl overflow-hidden bg-neutral-200/60 aspect-4/5 flex items-center justify-center border border-black/5 shadow-2xs">
+            {/* Hidden native file input for PNG / JPEG */}
+            <input
+              type="file"
+              ref={coverFileInputRef}
+              accept="image/png, image/jpeg, image/jpg, image/webp"
+              className="hidden"
+              onChange={(e) => {
+                const file = e.target.files?.[0];
+                if (file) handleCoverUpload(file);
+              }}
+            />
+
+            {/* Interactive Clickable & Draggable Cover Upload Box */}
+            <div
+              onClick={() => coverFileInputRef.current?.click()}
+              onDragOver={handleDragOver}
+              onDragLeave={handleDragLeave}
+              onDrop={handleDrop}
+              className={`relative rounded-2xl overflow-hidden aspect-4/5 flex flex-col items-center justify-center border-2 border-dashed transition-all cursor-pointer group ${
+                isDraggingCover
+                  ? 'border-black dark:border-white bg-neutral-100 dark:bg-white/10 scale-[1.01]'
+                  : mainCoverUrl
+                  ? 'border-transparent bg-neutral-900 shadow-md'
+                  : 'border-neutral-300 dark:border-white/20 hover:border-black/50 dark:hover:border-white/40 bg-neutral-50/80 dark:bg-white/[0.02] hover:bg-neutral-100/70 dark:hover:bg-white/[0.05] shadow-2xs'
+              }`}
+            >
               {mainCoverUrl ? (
-                <img
-                  src={mainCoverUrl}
-                  alt={title}
-                  className="w-full h-full object-cover"
-                />
+                <>
+                  <img
+                    src={mainCoverUrl}
+                    alt={title}
+                    className="w-full h-full object-cover transition-transform group-hover:scale-105 duration-300"
+                  />
+                  {/* Subtle Apple Hover Overlay */}
+                  <div className="absolute inset-0 bg-black/50 opacity-0 group-hover:opacity-100 transition-opacity flex flex-col items-center justify-center gap-2 p-4 text-center">
+                    <div className="w-11 h-11 rounded-full bg-white/20 backdrop-blur-md flex items-center justify-center text-white shadow-xs">
+                      <Upload className="w-5 h-5" />
+                    </div>
+                    <span className="text-xs font-semibold text-white">
+                      Haz clic para cambiar imagen
+                    </span>
+                    <span className="text-[10px] text-white/80">
+                      PNG, JPEG o WebP
+                    </span>
+                  </div>
+                </>
               ) : (
-                <div className="flex flex-col items-center justify-center p-6 text-center text-neutral-400">
-                  <ImageIcon className="w-10 h-10 mb-2 stroke-1" />
-                  <span className="text-xs">Sin portada asignada</span>
+                <div className="flex flex-col items-center justify-center p-6 text-center space-y-3">
+                  <div className="w-14 h-14 rounded-2xl bg-white dark:bg-white/10 shadow-xs border border-black/5 flex items-center justify-center text-neutral-400 group-hover:text-black dark:group-hover:text-white group-hover:scale-110 transition-all">
+                    <ImagePlus className="w-7 h-7" />
+                  </div>
+                  <div>
+                    <span className="text-xs font-bold text-neutral-800 dark:text-neutral-200 block group-hover:underline">
+                      Subir diseño de portada
+                    </span>
+                    <span className="text-[11px] text-neutral-400 block mt-0.5">
+                      Haz clic aquí o arrastra tu archivo (PNG, JPEG)
+                    </span>
+                  </div>
+                  <span className="px-3.5 py-1.5 rounded-full text-[11px] font-semibold bg-neutral-200/70 dark:bg-white/10 text-neutral-800 dark:text-neutral-200 shadow-2xs">
+                    Elegir imagen
+                  </span>
                 </div>
               )}
             </div>
 
-            {/* Select cover from available assets */}
-            <div>
-              <label className="text-[11px] font-semibold text-neutral-500 block mb-1.5">
-                Cambiar portada desde Biblioteca
-              </label>
-              <select
-                value={mainCoverUrl}
-                onChange={(e) => setMainCoverUrl(e.target.value)}
-                className="w-full px-3 py-2 rounded-xl bg-white border border-neutral-200 text-xs text-black cursor-pointer"
+            {/* Action Buttons under Cover */}
+            <div className="flex items-center gap-2 pt-1">
+              <button
+                type="button"
+                onClick={() => coverFileInputRef.current?.click()}
+                className="flex-1 py-2.5 px-3 rounded-2xl bg-neutral-100 hover:bg-neutral-200 dark:bg-white/10 dark:hover:bg-white/15 text-neutral-800 dark:text-neutral-200 text-xs font-semibold flex items-center justify-center gap-2 transition-all cursor-pointer shadow-2xs"
               >
-                <option value="">Sin portada seleccionada</option>
-                {assets.map((asset) => (
-                  <option key={asset.id} value={asset.url}>
-                    {asset.name} ({asset.type})
-                  </option>
-                ))}
-              </select>
+                <Upload className="w-3.5 h-3.5" />
+                <span>{mainCoverUrl ? 'Cambiar archivo' : 'Subir archivo (PNG/JPG)'}</span>
+              </button>
+              {mainCoverUrl && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setMainCoverUrl('');
+                    updateFicha(ficha.id, { mainCoverUrl: undefined }, ficha.version);
+                    showToast('Portada eliminada');
+                  }}
+                  className="py-2.5 px-3 rounded-2xl bg-rose-50 hover:bg-rose-100 dark:bg-rose-950/40 text-rose-600 dark:text-rose-400 text-xs font-semibold transition-all cursor-pointer"
+                  title="Eliminar portada actual"
+                >
+                  <Trash2 className="w-3.5 h-3.5" />
+                </button>
+              )}
             </div>
+
+            {/* Quick Assets Library Picker (if assets exist) */}
+            {assets.length > 0 && (
+              <div className="pt-2 border-t border-black/[0.04] dark:border-white/[0.06]">
+                <label className="text-[10px] font-bold text-neutral-400 uppercase tracking-wider block mb-2">
+                  O seleccionar de Biblioteca ({assets.length})
+                </label>
+                <div className="grid grid-cols-4 gap-2 max-h-24 overflow-y-auto custom-scrollbar p-1">
+                  {assets.map((asset) => (
+                    <button
+                      key={asset.id}
+                      type="button"
+                      onClick={() => {
+                        setMainCoverUrl(asset.url);
+                        updateFicha(ficha.id, { mainCoverUrl: asset.url }, ficha.version);
+                        showToast(`Portada asignada: ${asset.name}`);
+                      }}
+                      className={`relative aspect-square rounded-xl overflow-hidden border-2 transition-all cursor-pointer ${
+                        mainCoverUrl === asset.url
+                          ? 'border-black dark:border-white ring-2 ring-black/20 dark:ring-white/20 scale-105'
+                          : 'border-transparent hover:border-black/30'
+                      }`}
+                      title={asset.name}
+                    >
+                      <img src={asset.url} alt={asset.name} className="w-full h-full object-cover" />
+                      {mainCoverUrl === asset.url && (
+                        <div className="absolute inset-0 bg-black/40 flex items-center justify-center text-white">
+                          <Check className="w-4 h-4 stroke-[3]" />
+                        </div>
+                      )}
+                    </button>
+                  ))}
+                </div>
+              </div>
+            )}
           </div>
 
           {/* Quick Copy Toolbox: Title, Hook, Subtitle, Description, Hashtags */}
-          <div className="card-perla bg-white p-5 space-y-3">
-            <div className="flex items-center justify-between border-b border-black/5 pb-2">
-              <h3 className="text-xs font-semibold uppercase tracking-wider text-neutral-500 flex items-center gap-1.5">
-                <Copy className="w-3.5 h-3.5 text-black" />
-                Copia rápida para publicación
+          <div className="rounded-3xl bg-white dark:bg-[#1A1A1E] border border-black/[0.06] dark:border-white/[0.08] shadow-[0_4px_24px_rgba(0,0,0,0.03)] p-5 space-y-3">
+            <div className="flex items-center justify-between border-b border-black/[0.04] dark:border-white/[0.06] pb-2.5">
+              <h3 className="text-xs font-bold uppercase tracking-wider text-neutral-500 flex items-center gap-2">
+                <Copy className="w-3.5 h-3.5 text-black dark:text-white" />
+                <span>Copia rápida para publicación</span>
               </h3>
             </div>
 
             {/* Copy Title */}
-            <div className="p-2.5 rounded-xl bg-white border border-neutral-100 flex items-center justify-between gap-3">
-              <div className="overflow-hidden">
-                <span className="text-[10px] font-semibold uppercase text-neutral-400 block">Título</span>
-                <span className="text-xs font-medium text-black truncate block">{title || '—'}</span>
+            <div className="p-3 rounded-2xl bg-neutral-50/70 dark:bg-white/[0.02] border border-neutral-200/80 dark:border-white/[0.06] flex items-center justify-between gap-3 hover:bg-neutral-100/60 dark:hover:bg-white/[0.04] transition-all">
+              <div className="overflow-hidden min-w-0">
+                <span className="text-[10px] font-bold uppercase tracking-wider text-neutral-400 block">Título</span>
+                <span className="text-xs font-semibold text-black dark:text-white truncate block">{title || '—'}</span>
               </div>
               <button
                 type="button"
                 onClick={() => handleCopy('Título', title)}
-                className="p-1.5 rounded-lg hover:bg-neutral-100 text-neutral-500 hover:text-black cursor-pointer shrink-0"
+                className="w-8 h-8 rounded-xl bg-white dark:bg-white/10 hover:bg-neutral-100 dark:hover:bg-white/20 border border-neutral-200/80 dark:border-white/10 text-neutral-600 dark:text-neutral-300 flex items-center justify-center cursor-pointer shrink-0 transition-transform active:scale-95 shadow-2xs"
                 title="Copiar título"
               >
-                {copiedField === 'Título' ? <Check className="w-4 h-4 text-emerald-600" /> : <Copy className="w-4 h-4" />}
+                {copiedField === 'Título' ? <Check className="w-4 h-4 text-emerald-600 dark:text-emerald-400" /> : <Copy className="w-3.5 h-3.5" />}
               </button>
             </div>
 
             {/* Copy Hook */}
-            <div className="p-2.5 rounded-xl bg-white border border-neutral-100 flex items-center justify-between gap-3">
-              <div className="overflow-hidden">
-                <span className="text-[10px] font-semibold uppercase text-neutral-400 block">Gancho (Hook)</span>
-                <span className="text-xs font-medium text-black truncate block">{hook || '—'}</span>
+            <div className="p-3 rounded-2xl bg-neutral-50/70 dark:bg-white/[0.02] border border-neutral-200/80 dark:border-white/[0.06] flex items-center justify-between gap-3 hover:bg-neutral-100/60 dark:hover:bg-white/[0.04] transition-all">
+              <div className="overflow-hidden min-w-0">
+                <span className="text-[10px] font-bold uppercase tracking-wider text-neutral-400 block">Gancho (Hook)</span>
+                <span className="text-xs font-semibold text-black dark:text-white truncate block">{hook || '—'}</span>
               </div>
               <button
                 type="button"
                 onClick={() => handleCopy('Gancho', hook)}
-                className="p-1.5 rounded-lg hover:bg-neutral-100 text-neutral-500 hover:text-black cursor-pointer shrink-0"
+                className="w-8 h-8 rounded-xl bg-white dark:bg-white/10 hover:bg-neutral-100 dark:hover:bg-white/20 border border-neutral-200/80 dark:border-white/10 text-neutral-600 dark:text-neutral-300 flex items-center justify-center cursor-pointer shrink-0 transition-transform active:scale-95 shadow-2xs"
                 title="Copiar gancho"
               >
-                {copiedField === 'Gancho' ? <Check className="w-4 h-4 text-emerald-600" /> : <Copy className="w-4 h-4" />}
+                {copiedField === 'Gancho' ? <Check className="w-4 h-4 text-emerald-600 dark:text-emerald-400" /> : <Copy className="w-3.5 h-3.5" />}
               </button>
             </div>
 
             {/* Copy Description */}
-            <div className="p-2.5 rounded-xl bg-white border border-neutral-100 flex items-center justify-between gap-3">
-              <div className="overflow-hidden">
-                <span className="text-[10px] font-semibold uppercase text-neutral-400 block">Descripción / Copy</span>
-                <span className="text-xs font-medium text-black truncate block">{description || '—'}</span>
+            <div className="p-3 rounded-2xl bg-neutral-50/70 dark:bg-white/[0.02] border border-neutral-200/80 dark:border-white/[0.06] flex items-center justify-between gap-3 hover:bg-neutral-100/60 dark:hover:bg-white/[0.04] transition-all">
+              <div className="overflow-hidden min-w-0">
+                <span className="text-[10px] font-bold uppercase tracking-wider text-neutral-400 block">Descripción / Copy</span>
+                <span className="text-xs font-semibold text-black dark:text-white truncate block">{description || '—'}</span>
               </div>
               <button
                 type="button"
                 onClick={() => handleCopy('Descripción', description)}
-                className="p-1.5 rounded-lg hover:bg-neutral-100 text-neutral-500 hover:text-black cursor-pointer shrink-0"
+                className="w-8 h-8 rounded-xl bg-white dark:bg-white/10 hover:bg-neutral-100 dark:hover:bg-white/20 border border-neutral-200/80 dark:border-white/10 text-neutral-600 dark:text-neutral-300 flex items-center justify-center cursor-pointer shrink-0 transition-transform active:scale-95 shadow-2xs"
                 title="Copiar descripción"
               >
-                {copiedField === 'Descripción' ? <Check className="w-4 h-4 text-emerald-600" /> : <Copy className="w-4 h-4" />}
+                {copiedField === 'Descripción' ? <Check className="w-4 h-4 text-emerald-600 dark:text-emerald-400" /> : <Copy className="w-3.5 h-3.5" />}
               </button>
             </div>
 
             {/* Copy Hashtags */}
-            <div className="p-2.5 rounded-xl bg-white border border-neutral-100 flex items-center justify-between gap-3">
-              <div className="overflow-hidden">
-                <span className="text-[10px] font-semibold uppercase text-neutral-400 block">Hashtags</span>
-                <span className="text-xs font-medium text-black truncate block">{hashtagsStr || '—'}</span>
+            <div className="p-3 rounded-2xl bg-neutral-50/70 dark:bg-white/[0.02] border border-neutral-200/80 dark:border-white/[0.06] flex items-center justify-between gap-3 hover:bg-neutral-100/60 dark:hover:bg-white/[0.04] transition-all">
+              <div className="overflow-hidden min-w-0">
+                <span className="text-[10px] font-bold uppercase tracking-wider text-neutral-400 block">Hashtags</span>
+                <span className="text-xs font-semibold text-black dark:text-white truncate block">{hashtagsStr || '—'}</span>
               </div>
               <button
                 type="button"
                 onClick={() => handleCopy('Hashtags', hashtagsStr)}
-                className="p-1.5 rounded-lg hover:bg-neutral-100 text-neutral-500 hover:text-black cursor-pointer shrink-0"
+                className="w-8 h-8 rounded-xl bg-white dark:bg-white/10 hover:bg-neutral-100 dark:hover:bg-white/20 border border-neutral-200/80 dark:border-white/10 text-neutral-600 dark:text-neutral-300 flex items-center justify-center cursor-pointer shrink-0 transition-transform active:scale-95 shadow-2xs"
                 title="Copiar hashtags"
               >
-                {copiedField === 'Hashtags' ? <Check className="w-4 h-4 text-emerald-600" /> : <Copy className="w-4 h-4" />}
+                {copiedField === 'Hashtags' ? <Check className="w-4 h-4 text-emerald-600 dark:text-emerald-400" /> : <Copy className="w-3.5 h-3.5" />}
               </button>
             </div>
           </div>
@@ -488,10 +624,15 @@ export function FichaDetailView({ fichaId }: Props) {
         {/* Right Column: Workflow Actions & Tabbed Editor */}
         <div className="lg:col-span-7 space-y-6">
           {/* Workflow Stage Actions Card */}
-          <div className="card-perla bg-white p-5">
-            <h3 className="text-xs font-semibold uppercase tracking-wider text-neutral-500 mb-3">
-              Acciones de Flujo Editorial
-            </h3>
+          <div className="rounded-3xl bg-white dark:bg-[#1A1A1E] border border-black/[0.06] dark:border-white/[0.08] shadow-[0_4px_24px_rgba(0,0,0,0.03)] p-5 space-y-3.5">
+            <div className="flex items-center justify-between">
+              <h3 className="text-xs font-bold uppercase tracking-wider text-neutral-500">
+                Flujo Editorial
+              </h3>
+              <span className="text-[11px] font-semibold text-neutral-400 capitalize">
+                Etapa actual: <strong className="text-black dark:text-white">{ficha.stage}</strong>
+              </span>
+            </div>
 
             <div className="flex flex-wrap items-center gap-2.5">
               {/* Move to Producción */}
@@ -499,9 +640,10 @@ export function FichaDetailView({ fichaId }: Props) {
                 <button
                   type="button"
                   onClick={handleSendToProduccion}
-                  className="btn-primary text-xs py-2 px-4 cursor-pointer"
+                  className="px-5 py-2.5 rounded-full bg-black hover:bg-neutral-800 text-white text-xs font-semibold shadow-xs hover:shadow-md transition-all cursor-pointer flex items-center gap-2"
                 >
-                  Pasar a Producción
+                  <span>Pasar a Producción</span>
+                  <ArrowLeft className="w-3.5 h-3.5 rotate-180" />
                 </button>
               )}
 
@@ -510,9 +652,10 @@ export function FichaDetailView({ fichaId }: Props) {
                 <button
                   type="button"
                   onClick={handleSendToRevision}
-                  className="btn-primary text-xs py-2 px-4 cursor-pointer"
+                  className="px-5 py-2.5 rounded-full bg-black hover:bg-neutral-800 text-white text-xs font-semibold shadow-xs hover:shadow-md transition-all cursor-pointer flex items-center gap-2"
                 >
-                  Enviar a Revisión
+                  <span>Enviar a Revisión</span>
+                  <ArrowLeft className="w-3.5 h-3.5 rotate-180" />
                 </button>
               )}
 
@@ -522,53 +665,54 @@ export function FichaDetailView({ fichaId }: Props) {
                   <button
                     type="button"
                     onClick={() => setIsRequestingChanges(true)}
-                    className="btn-secondary text-xs py-2 px-4 cursor-pointer border border-neutral-300 hover:border-black"
+                    className="px-4 py-2.5 rounded-full border border-neutral-300 hover:border-black text-neutral-700 hover:text-black text-xs font-semibold transition-all cursor-pointer bg-white"
                   >
-                    Solicitar cambios con nota
+                    Solicitar ajustes
                   </button>
                   <button
                     type="button"
                     onClick={handleApprove}
-                    className="btn-primary text-xs py-2 px-4 cursor-pointer bg-black text-white hover:bg-neutral-800"
+                    className="px-5 py-2.5 rounded-full bg-black hover:bg-neutral-800 text-white text-xs font-semibold shadow-xs hover:shadow-md transition-all cursor-pointer flex items-center gap-2"
                   >
-                    Aprobar pieza
+                    <CheckCircle2 className="w-3.5 h-3.5 text-emerald-400" />
+                    <span>Aprobar pieza</span>
                   </button>
                 </>
               )}
 
               {ficha.stage === 'publicada' && (
-                <div className="flex items-center gap-2 text-xs font-bold text-purple-900 bg-purple-100 px-3.5 py-1.5 rounded-full">
-                  <CheckCircle2 className="w-4 h-4" />
-                  Pieza Publicada y Cerrada
+                <div className="flex items-center gap-2 text-xs font-bold text-emerald-900 bg-emerald-100 px-4 py-2 rounded-full">
+                  <CheckCircle2 className="w-4 h-4 text-emerald-600" />
+                  <span>Pieza Publicada y Cerrada</span>
                 </div>
               )}
             </div>
 
             {/* Modal / Prompt for requesting changes */}
             {isRequestingChanges && (
-              <div className="mt-4 p-4 rounded-2xl bg-white border border-amber-300 space-y-3">
-                <label className="text-xs font-bold text-black block">
+              <div className="mt-3 p-4 rounded-2xl bg-amber-50/80 border border-amber-200/80 space-y-3 animate-in fade-in duration-150">
+                <label className="text-xs font-bold text-amber-900 block">
                   Nota para el equipo de producción (motivo de la devolución):
                 </label>
                 <textarea
                   rows={2}
                   value={changeNote}
                   onChange={(e) => setChangeNote(e.target.value)}
-                  placeholder="Ej: Ajustar la tipografía de la portada y recortar los primeros 3 segundos del gancho..."
-                  className="w-full px-3 py-2 rounded-xl bg-neutral-50 border border-neutral-200 text-xs text-black"
+                  placeholder="Ej: Ajustar tipografía de la portada y recortar primeros 3 segundos..."
+                  className="w-full px-3.5 py-2.5 rounded-xl bg-white border border-amber-200 text-xs text-black focus:outline-none focus:ring-2 focus:ring-amber-500/20"
                 />
                 <div className="flex items-center justify-end gap-2">
                   <button
                     type="button"
                     onClick={() => setIsRequestingChanges(false)}
-                    className="btn-secondary text-xs py-1.5 px-3 cursor-pointer"
+                    className="px-3 py-1.5 rounded-full text-xs font-medium text-neutral-600 hover:text-black hover:bg-white cursor-pointer"
                   >
                     Cancelar
                   </button>
                   <button
                     type="button"
                     onClick={handleRequestChanges}
-                    className="btn-primary text-xs py-1.5 px-4 cursor-pointer"
+                    className="px-4 py-1.5 rounded-full bg-amber-600 hover:bg-amber-700 text-white text-xs font-semibold shadow-xs cursor-pointer"
                   >
                     Devolver a Producción
                   </button>
@@ -578,9 +722,9 @@ export function FichaDetailView({ fichaId }: Props) {
           </div>
 
           {/* Subtabs: Detalles | Canales de Distribución | Tareas | Comentarios & Notas | Historial */}
-          <div className="card-perla bg-white p-6 space-y-5">
-            {/* Tabs Navigation */}
-            <div className="flex items-center gap-2 border-b border-black/5 pb-3 overflow-x-auto">
+          <div className="rounded-3xl bg-white dark:bg-[#1A1A1E] border border-black/[0.06] dark:border-white/[0.08] shadow-[0_4px_24px_rgba(0,0,0,0.03)] p-6 space-y-5">
+            {/* Tabs Navigation (Apple Segmented Style) */}
+            <div className="p-1 rounded-2xl bg-neutral-100/80 dark:bg-white/[0.04] border border-black/[0.04] flex items-center gap-1 overflow-x-auto">
               {[
                 { id: 'detalles', label: 'Detalles' },
                 { id: 'canales', label: `Canales (${Object.keys(ficha.channels).length})` },
@@ -592,10 +736,10 @@ export function FichaDetailView({ fichaId }: Props) {
                   type="button"
                   key={tab.id}
                   onClick={() => setActiveTab(tab.id as any)}
-                  className={`px-3 py-1.5 rounded-full text-xs font-semibold whitespace-nowrap cursor-pointer transition-colors ${
+                  className={`flex-1 py-2 px-3 rounded-xl text-xs font-semibold whitespace-nowrap cursor-pointer transition-all text-center ${
                     activeTab === tab.id
-                      ? 'bg-black text-white'
-                      : 'text-neutral-500 hover:text-black hover:bg-white'
+                      ? 'bg-white dark:bg-neutral-800 text-black dark:text-white shadow-xs font-bold scale-[1.01]'
+                      : 'text-neutral-500 hover:text-black dark:text-neutral-400 dark:hover:text-white hover:bg-white/40'
                   }`}
                 >
                   {tab.label}
@@ -609,18 +753,18 @@ export function FichaDetailView({ fichaId }: Props) {
                 {/* Title & Topic */}
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                   <div>
-                    <label className="text-xs font-semibold text-neutral-500 uppercase tracking-wider block mb-1">
+                    <label className="text-xs font-semibold text-neutral-500 uppercase tracking-wider block mb-1.5">
                       Título
                     </label>
                     <input
                       type="text"
                       value={title}
                       onChange={(e) => setTitle(e.target.value)}
-                      className="w-full px-3.5 py-2 rounded-xl bg-white border border-neutral-200 text-xs text-black"
+                      className="w-full px-4 py-2.5 rounded-2xl bg-neutral-50/70 dark:bg-white/[0.04] border border-neutral-200/80 dark:border-white/10 text-xs font-semibold text-black dark:text-white focus:outline-none focus:ring-2 focus:ring-black/10 dark:focus:ring-white/20 transition-all"
                     />
                   </div>
                   <div>
-                    <label className="text-xs font-semibold text-neutral-500 uppercase tracking-wider block mb-1">
+                    <label className="text-xs font-semibold text-neutral-500 uppercase tracking-wider block mb-1.5">
                       Tema / Eje
                     </label>
                     <input
@@ -628,28 +772,28 @@ export function FichaDetailView({ fichaId }: Props) {
                       value={topic}
                       onChange={(e) => setTopic(e.target.value)}
                       placeholder="Ej: Ansiedad, Límites, Pareja..."
-                      className="w-full px-3.5 py-2 rounded-xl bg-white border border-neutral-200 text-xs text-black"
+                      className="w-full px-4 py-2.5 rounded-2xl bg-neutral-50/70 dark:bg-white/[0.04] border border-neutral-200/80 dark:border-white/10 text-xs font-semibold text-black dark:text-white focus:outline-none focus:ring-2 focus:ring-black/10 dark:focus:ring-white/20 transition-all"
                     />
                   </div>
                 </div>
 
                 {/* Creative Notes / Original Idea */}
                 <div>
-                  <label className="text-xs font-semibold text-neutral-500 uppercase tracking-wider block mb-1">
+                  <label className="text-xs font-semibold text-neutral-500 uppercase tracking-wider block mb-1.5">
                     Notas creativas o idea base
                   </label>
                   <textarea
                     rows={2}
                     value={originalIdea}
                     onChange={(e) => setOriginalIdea(e.target.value)}
-                    className="w-full px-3.5 py-2 rounded-xl bg-white border border-neutral-200 text-xs text-black resize-none"
+                    className="w-full px-4 py-2.5 rounded-2xl bg-neutral-50/70 dark:bg-white/[0.04] border border-neutral-200/80 dark:border-white/10 text-xs font-medium text-black dark:text-white resize-none focus:outline-none focus:ring-2 focus:ring-black/10 dark:focus:ring-white/20 transition-all leading-relaxed"
                   />
                 </div>
 
                 {/* Hook & Subtitle */}
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                   <div>
-                    <label className="text-xs font-semibold text-neutral-500 uppercase tracking-wider block mb-1">
+                    <label className="text-xs font-semibold text-neutral-500 uppercase tracking-wider block mb-1.5">
                       Gancho (Hook)
                     </label>
                     <input
@@ -657,11 +801,11 @@ export function FichaDetailView({ fichaId }: Props) {
                       value={hook}
                       onChange={(e) => setHook(e.target.value)}
                       placeholder="La frase inicial para atrapar atención..."
-                      className="w-full px-3.5 py-2 rounded-xl bg-white border border-neutral-200 text-xs text-black"
+                      className="w-full px-4 py-2.5 rounded-2xl bg-neutral-50/70 dark:bg-white/[0.04] border border-neutral-200/80 dark:border-white/10 text-xs font-semibold text-black dark:text-white focus:outline-none focus:ring-2 focus:ring-black/10 dark:focus:ring-white/20 transition-all"
                     />
                   </div>
                   <div>
-                    <label className="text-xs font-semibold text-neutral-500 uppercase tracking-wider block mb-1">
+                    <label className="text-xs font-semibold text-neutral-500 uppercase tracking-wider block mb-1.5">
                       Subtítulo
                     </label>
                     <input
@@ -669,14 +813,14 @@ export function FichaDetailView({ fichaId }: Props) {
                       value={subtitle}
                       onChange={(e) => setSubtitle(e.target.value)}
                       placeholder="Línea secundaria o bajada..."
-                      className="w-full px-3.5 py-2 rounded-xl bg-white border border-neutral-200 text-xs text-black"
+                      className="w-full px-4 py-2.5 rounded-2xl bg-neutral-50/70 dark:bg-white/[0.04] border border-neutral-200/80 dark:border-white/10 text-xs font-semibold text-black dark:text-white focus:outline-none focus:ring-2 focus:ring-black/10 dark:focus:ring-white/20 transition-all"
                     />
                   </div>
                 </div>
 
                 {/* Description / Copy */}
                 <div>
-                  <label className="text-xs font-semibold text-neutral-500 uppercase tracking-wider block mb-1">
+                  <label className="text-xs font-semibold text-neutral-500 uppercase tracking-wider block mb-1.5">
                     Descripción o copy principal
                   </label>
                   <textarea
@@ -684,87 +828,156 @@ export function FichaDetailView({ fichaId }: Props) {
                     value={description}
                     onChange={(e) => setDescription(e.target.value)}
                     placeholder="El texto completo que acompañará la publicación..."
-                    className="w-full px-3.5 py-2 rounded-xl bg-white border border-neutral-200 text-xs text-black resize-none"
+                    className="w-full px-4 py-3 rounded-2xl bg-neutral-50/70 dark:bg-white/[0.04] border border-neutral-200/80 dark:border-white/10 text-xs font-medium text-black dark:text-white resize-none focus:outline-none focus:ring-2 focus:ring-black/10 dark:focus:ring-white/20 transition-all leading-relaxed"
                   />
                 </div>
 
-                {/* Hashtags & Format */}
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                  <div>
-                    <label className="text-xs font-semibold text-neutral-500 uppercase tracking-wider block mb-1">
-                      Hashtags (separados por espacio)
-                    </label>
-                    <input
-                      type="text"
-                      value={hashtagsStr}
-                      onChange={(e) => setHashtagsStr(e.target.value)}
-                      placeholder="#Soulmar #SaludMental"
-                      className="w-full px-3.5 py-2 rounded-xl bg-white border border-neutral-200 text-xs text-black"
-                    />
-                  </div>
-                  <div>
-                    <label className="text-xs font-semibold text-neutral-500 uppercase tracking-wider block mb-1">
-                      Formato de contenido
-                    </label>
-                    <select
-                      value={format}
-                      onChange={(e) => setFormat(e.target.value)}
-                      className="w-full px-3.5 py-2 rounded-xl bg-white border border-neutral-200 text-xs text-black cursor-pointer"
-                    >
-                      {CONTENT_FORMATS.map((fmt) => (
-                        <option key={fmt} value={fmt}>
-                          {fmt}
-                        </option>
-                      ))}
-                    </select>
+                {/* Hashtags */}
+                <div>
+                  <label className="text-xs font-semibold text-neutral-500 uppercase tracking-wider block mb-1.5">
+                    Hashtags (separados por espacio)
+                  </label>
+                  <input
+                    type="text"
+                    value={hashtagsStr}
+                    onChange={(e) => setHashtagsStr(e.target.value)}
+                    placeholder="#Soulmar #SaludMental"
+                    className="w-full px-4 py-2.5 rounded-2xl bg-neutral-50/70 dark:bg-white/[0.04] border border-neutral-200/80 dark:border-white/10 text-xs font-semibold text-black dark:text-white focus:outline-none focus:ring-2 focus:ring-black/10 dark:focus:ring-white/20 transition-all"
+                  />
+                </div>
+
+                {/* Formato de Contenido (Apple Segmented Pills - No Generic Dropdown) */}
+                <div>
+                  <label className="text-xs font-semibold text-neutral-500 uppercase tracking-wider block mb-2">
+                    Formato de contenido
+                  </label>
+                  <div className="flex flex-wrap gap-1.5 p-1 rounded-2xl bg-neutral-100/80 dark:bg-white/[0.04] border border-black/[0.04] dark:border-white/[0.06]">
+                    {CONTENT_FORMATS.map((fmt) => (
+                      <button
+                        key={fmt}
+                        type="button"
+                        onClick={() => setFormat(fmt)}
+                        className={`px-3.5 py-1.5 rounded-xl text-xs font-semibold transition-all cursor-pointer ${
+                          format === fmt
+                            ? 'bg-black text-white dark:bg-white dark:text-black shadow-xs scale-[1.02]'
+                            : 'text-neutral-600 dark:text-neutral-400 hover:text-black dark:hover:text-white hover:bg-white/70 dark:hover:bg-white/[0.06]'
+                        }`}
+                      >
+                        {fmt}
+                      </button>
+                    ))}
                   </div>
                 </div>
 
-                {/* Assignee & Reviewer & Internal Date */}
-                <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
-                  <div>
-                    <label className="text-xs font-semibold text-neutral-500 uppercase tracking-wider block mb-1">
-                      Responsable
-                    </label>
-                    <select
-                      value={assigneeId}
-                      onChange={(e) => setAssigneeId(e.target.value)}
-                      className="w-full px-3 py-2 rounded-xl bg-white border border-neutral-200 text-xs text-black cursor-pointer"
-                    >
-                      {profiles.map((p) => (
-                        <option key={p.id} value={p.id}>
-                          {p.name} ({p.roleTitle})
-                        </option>
-                      ))}
-                    </select>
+                {/* Assignee & Reviewer & Internal Date (Apple Cards & Date Chips) */}
+                <div className="space-y-4 pt-1">
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                    {/* Responsable */}
+                    <div>
+                      <label className="text-xs font-semibold text-neutral-500 uppercase tracking-wider block mb-2">
+                        Responsable de producción
+                      </label>
+                      <div className="grid grid-cols-2 gap-2">
+                        {profiles.map((p) => {
+                          const isSelected = assigneeId === p.id;
+                          return (
+                            <button
+                              key={p.id}
+                              type="button"
+                              onClick={() => setAssigneeId(p.id)}
+                              className={`p-2.5 rounded-2xl border flex items-center gap-2.5 transition-all text-left cursor-pointer ${
+                                isSelected
+                                  ? 'border-black dark:border-white bg-white dark:bg-neutral-800 shadow-sm ring-1 ring-black dark:ring-white font-semibold'
+                                  : 'border-neutral-200/80 dark:border-white/10 bg-neutral-50/70 dark:bg-white/[0.02] hover:bg-white dark:hover:bg-white/[0.04] text-neutral-600 dark:text-neutral-300'
+                              }`}
+                            >
+                              <img src={p.avatarUrl} alt={p.name} className="w-8 h-8 rounded-full object-cover border border-black/10 shrink-0" />
+                              <div className="min-w-0 flex-1">
+                                <span className="text-xs font-bold text-black dark:text-white truncate block">{p.name}</span>
+                                <span className="text-[10px] text-neutral-400 truncate block">{p.roleTitle}</span>
+                              </div>
+                              {isSelected && <Check className="w-3.5 h-3.5 text-black dark:text-white shrink-0 stroke-[2.5]" />}
+                            </button>
+                          );
+                        })}
+                      </div>
+                    </div>
+
+                    {/* Revisor */}
+                    <div>
+                      <label className="text-xs font-semibold text-neutral-500 uppercase tracking-wider block mb-2">
+                        Revisor editorial
+                      </label>
+                      <div className="grid grid-cols-2 gap-2">
+                        {profiles.map((p) => {
+                          const isSelected = reviewerId === p.id;
+                          return (
+                            <button
+                              key={p.id}
+                              type="button"
+                              onClick={() => setReviewerId(p.id)}
+                              className={`p-2.5 rounded-2xl border flex items-center gap-2.5 transition-all text-left cursor-pointer ${
+                                isSelected
+                                  ? 'border-black dark:border-white bg-white dark:bg-neutral-800 shadow-sm ring-1 ring-black dark:ring-white font-semibold'
+                                  : 'border-neutral-200/80 dark:border-white/10 bg-neutral-50/70 dark:bg-white/[0.02] hover:bg-white dark:hover:bg-white/[0.04] text-neutral-600 dark:text-neutral-300'
+                              }`}
+                            >
+                              <img src={p.avatarUrl} alt={p.name} className="w-8 h-8 rounded-full object-cover border border-black/10 shrink-0" />
+                              <div className="min-w-0 flex-1">
+                                <span className="text-xs font-bold text-black dark:text-white truncate block">{p.name}</span>
+                                <span className="text-[10px] text-neutral-400 truncate block">{p.roleTitle}</span>
+                              </div>
+                              {isSelected && <Check className="w-3.5 h-3.5 text-black dark:text-white shrink-0 stroke-[2.5]" />}
+                            </button>
+                          );
+                        })}
+                      </div>
+                    </div>
                   </div>
 
-                  <div>
-                    <label className="text-xs font-semibold text-neutral-500 uppercase tracking-wider block mb-1">
-                      Revisor
-                    </label>
-                    <select
-                      value={reviewerId}
-                      onChange={(e) => setReviewerId(e.target.value)}
-                      className="w-full px-3 py-2 rounded-xl bg-white border border-neutral-200 text-xs text-black cursor-pointer"
-                    >
-                      {profiles.map((p) => (
-                        <option key={p.id} value={p.id}>
-                          {p.name} ({p.roleTitle})
-                        </option>
-                      ))}
-                    </select>
-                  </div>
-
-                  <div>
-                    <label className="text-xs font-semibold text-neutral-500 uppercase tracking-wider block mb-1">
-                      Fecha entrega interna
-                    </label>
+                  {/* Fecha entrega interna */}
+                  <div className="p-4 rounded-2xl bg-neutral-50/70 dark:bg-white/[0.02] border border-neutral-200/80 dark:border-white/10 space-y-2">
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <div className="flex items-center gap-2">
+                        <Calendar className="w-4 h-4 text-neutral-500" />
+                        <span className="text-xs font-bold uppercase tracking-wider text-neutral-600 dark:text-neutral-300">
+                          Fecha de entrega interna
+                        </span>
+                      </div>
+                      <div className="flex items-center gap-1">
+                        {[
+                          { label: 'Hoy', days: 0 },
+                          { label: 'Mañana', days: 1 },
+                          { label: 'En 3 días', days: 3 },
+                          { label: 'Próx. Lunes', days: 7 },
+                        ].map((chip) => {
+                          const targetDate = (() => {
+                            const d = new Date();
+                            d.setDate(d.getDate() + chip.days);
+                            return d.toISOString().split('T')[0];
+                          })();
+                          return (
+                            <button
+                              key={chip.label}
+                              type="button"
+                              onClick={() => setInternalDueDate(targetDate)}
+                              className={`px-2.5 py-1 rounded-full text-[11px] font-semibold transition-all cursor-pointer ${
+                                internalDueDate === targetDate
+                                  ? 'bg-black text-white dark:bg-white dark:text-black shadow-2xs'
+                                  : 'bg-white dark:bg-white/10 text-neutral-600 dark:text-neutral-400 hover:text-black dark:hover:text-white border border-black/5'
+                              }`}
+                            >
+                              {chip.label}
+                            </button>
+                          );
+                        })}
+                      </div>
+                    </div>
                     <input
                       type="date"
                       value={internalDueDate}
                       onChange={(e) => setInternalDueDate(e.target.value)}
-                      className="w-full px-3 py-2 rounded-xl bg-white border border-neutral-200 text-xs text-black cursor-pointer"
+                      className="w-full px-3.5 py-2.5 rounded-xl bg-white dark:bg-[#1C1C1E] border border-neutral-200 dark:border-white/10 text-xs font-semibold text-black dark:text-white focus:outline-none focus:ring-2 focus:ring-black/10 dark:focus:ring-white/20 cursor-pointer shadow-2xs"
                     />
                   </div>
                 </div>
