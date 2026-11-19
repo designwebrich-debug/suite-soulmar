@@ -14,6 +14,7 @@ import {
   X,
   Layers,
   Image as ImageIcon,
+  Trash2,
 } from 'lucide-react';
 import { formatShortDate } from '@/lib/date-utils';
 
@@ -22,6 +23,7 @@ export function FichasListView() {
     fichas,
     profiles,
     openFicha,
+    deleteFicha,
     filterStage,
     setFilterStage,
     filterChannel,
@@ -33,6 +35,18 @@ export function FichasListView() {
     clearFilters,
     setIsQuickCaptureOpen,
   } = useSoulmar();
+
+  // Delete ficha permanently
+  const handleDeleteFicha = (e: React.MouseEvent, ficha: (typeof fichas)[number]) => {
+    e.stopPropagation();
+    if (
+      window.confirm(
+        `¿Eliminar definitivamente la ficha "${ficha.title}"?\n\nEsta acción borrará la ficha, sus tareas y su programación en todas las redes de forma permanente en Supabase.`
+      )
+    ) {
+      deleteFicha(ficha.id);
+    }
+  };
 
   // Filter fichas
   const filteredFichas = fichas.filter((f) => {
@@ -226,9 +240,19 @@ export function FichasListView() {
                         >
                           {stageConfig.name}
                         </span>
-                        <span className="text-[10px] font-semibold text-neutral-400">
-                          {ficha.format}
-                        </span>
+                        <div className="flex items-center gap-1.5">
+                          <span className="text-[10px] font-semibold text-neutral-400">
+                            {ficha.format}
+                          </span>
+                          <button
+                            type="button"
+                            onClick={(e) => handleDeleteFicha(e, ficha)}
+                            className="p-1 -mr-1 rounded-lg text-neutral-400 hover:text-rose-600 hover:bg-rose-50 dark:hover:bg-rose-950/40 transition-colors cursor-pointer"
+                            title="Eliminar ficha de forma definitiva"
+                          >
+                            <Trash2 className="w-3.5 h-3.5 stroke-[1.8]" />
+                          </button>
+                        </div>
                       </div>
 
                       <h3 className="font-bold text-sm text-black leading-snug truncate group-hover:underline">
