@@ -260,7 +260,10 @@ export async function dbUpsertFicha(ficha: EditorialFicha) {
 export async function dbDeleteFicha(fichaId: string) {
   if (!supabase || !isSupabaseConfigured) return;
   try {
-    await supabase.from('editorial_fichas').delete().eq('id', fichaId);
+    await supabase.from('channel_distributions').delete().eq('ficha_id', fichaId);
+    await supabase.from('ficha_comments').delete().eq('ficha_id', fichaId);
+    const { error } = await supabase.from('editorial_fichas').delete().eq('id', fichaId);
+    if (error) console.error('[Supabase] dbDeleteFicha error:', error);
   } catch (err) {
     console.error('[Supabase] dbDeleteFicha error:', err);
   }

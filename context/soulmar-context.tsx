@@ -103,6 +103,7 @@ interface SoulmarContextType {
   toggleTaskStatus: (taskId: string) => void;
   cancelTask: (taskId: string, reason: string) => void;
   rolloverTask: (taskId: string) => void;
+  deleteTask: (taskId: string) => void;
 
   // Interventions operations
   createIntervention: (data: Omit<CompanyIntervention, 'id' | 'createdAt'>) => CompanyIntervention;
@@ -248,7 +249,21 @@ export function SoulmarProvider({ children }: { children: React.ReactNode }) {
         const parsed = JSON.parse(stored);
         if (parsed.fichas) setFichas(parsed.fichas);
         if (parsed.assets) setAssets(parsed.assets);
-        if (parsed.tasks) setTasks(parsed.tasks);
+        if (parsed.tasks) {
+          const currentFichas = parsed.fichas || [];
+          const activeFichaIds = new Set(currentFichas.map((f: EditorialFicha) => f.id));
+          const activeFichaTitles = currentFichas.map((f: EditorialFicha) => f.title.toLowerCase().trim()).filter(Boolean);
+          const validTasks = parsed.tasks.filter((t: WeeklyTask) => {
+            if (t.fichaId && !activeFichaIds.has(t.fichaId)) return false;
+            if (t.title.startsWith('Publicar en ')) {
+              if (activeFichaIds.size === 0) return false;
+              const matched = activeFichaTitles.some((title: string) => t.title.toLowerCase().includes(title));
+              if (!matched) return false;
+            }
+            return true;
+          });
+          setTasks(validTasks);
+        }
         if (parsed.interventions) setInterventions(parsed.interventions);
         if (parsed.history) setHistory(parsed.history);
         if (parsed.comments) setComments(parsed.comments);
@@ -673,13 +688,33 @@ export function SoulmarProvider({ children }: { children: React.ReactNode }) {
     showToast(`Canal ${channelId.toUpperCase()} cancelado`);
   }, [logEvent, showToast]);
 
-  // Delete Ficha
+  // Delete Ficha and all its linked publishing tasks
   const deleteFicha = useCallback((fichaId: string) => {
+    const targetFicha = fichas.find((f) => f.id === fichaId);
+    const targetTitle = targetFicha?.title?.trim().toLowerCase();
+
+    // 1. Delete ficha
     setFichas((prev) => prev.filter((f) => f.id !== fichaId));
+
+    // 2. Also delete all tasks belonging to this ficha OR mentioning its title in automated publish tasks
+    setTasks((prev) => {
+      const tasksToRemove = prev.filter((t) => {
+        if (t.fichaId === fichaId) return true;
+        if (targetTitle && t.title.toLowerCase().includes(targetTitle)) return true;
+        return false;
+      });
+      tasksToRemove.forEach((t) => dbDeleteTask(t.id));
+      return prev.filter((t) => !tasksToRemove.some((rm) => rm.id === t.id));
+    });
+
+    // 3. Delete comments
+    setComments((prev) => prev.filter((c) => c.fichaId !== fichaId));
+
+    // 4. Supabase DB delete
     dbDeleteFicha(fichaId);
-    logEvent('Ficha eliminada', 'ficha', fichaId, `Ficha eliminada`);
-    showToast('Ficha eliminada');
-  }, [logEvent, showToast]);
+    logEvent('Ficha eliminada', 'ficha', fichaId, `Ficha y sus tareas eliminadas definitivamente`);
+    showToast('Ficha y tareas vinculadas eliminadas');
+  }, [fichas, logEvent, showToast]);
 
   // Task operations
   const createTask = useCallback((data: Omit<WeeklyTask, 'id' | 'createdAt' | 'status'>) => {
@@ -759,6 +794,13 @@ export function SoulmarProvider({ children }: { children: React.ReactNode }) {
     );
     showToast('Tarea incorporada a la semana actual');
   }, [showToast]);
+
+  const deleteTask = useCallback((taskId: string) => {
+    setTasks((prev) => prev.filter((t) => t.id !== taskId));
+    dbDeleteTask(taskId);
+    logEvent('Tarea eliminada', 'tarea', taskId, `Tarea eliminada definitivamente`);
+    showToast('Tarea eliminada');
+  }, [logEvent, showToast]);
 
   // Interventions
   const createIntervention = useCallback((data: Omit<CompanyIntervention, 'id' | 'createdAt'>) => {
@@ -928,6 +970,7 @@ export function SoulmarProvider({ children }: { children: React.ReactNode }) {
       toggleTaskStatus,
       cancelTask,
       rolloverTask,
+      deleteTask,
 
       createIntervention,
 
@@ -987,6 +1030,7 @@ export function SoulmarProvider({ children }: { children: React.ReactNode }) {
       toggleTaskStatus,
       cancelTask,
       rolloverTask,
+      deleteTask,
       createIntervention,
       addAsset,
       unlinkAssetFromFicha,

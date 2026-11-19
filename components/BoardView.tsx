@@ -56,6 +56,7 @@ export function BoardView() {
     setIsQuickCaptureOpen,
     removeChannelSchedule,
     openCalendarAtDate,
+    deleteTask,
   } = useSoulmar();
 
   const currentMonday = getWeekMonday();
@@ -231,6 +232,12 @@ export function BoardView() {
       return;
     }
     toggleTaskStatus(taskId);
+  };
+
+  const handleDeleteTask = (taskId: string, taskTitle: string) => {
+    if (confirm(`¿Deseas eliminar la tarea "${taskTitle}" definitivamente?`)) {
+      deleteTask(taskId);
+    }
   };
 
   // Scope tasks: filtradas estrictamente por el perfil seleccionado
@@ -671,16 +678,26 @@ export function BoardView() {
                           </div>
                         </div>
 
-                        {task.fichaId && (
+                        <div className="flex items-center gap-1 shrink-0">
+                          {task.fichaId && (
+                            <button
+                              type="button"
+                              onClick={() => openFicha(task.fichaId!)}
+                              className="p-1 rounded-lg text-neutral-400 hover:text-black dark:hover:text-white hover:bg-black/5 dark:hover:bg-white/10 transition-colors cursor-pointer"
+                              title="Abrir ficha relacionada"
+                            >
+                              <FileText className="w-3.5 h-3.5" />
+                            </button>
+                          )}
                           <button
                             type="button"
-                            onClick={() => openFicha(task.fichaId!)}
-                            className="p-1 rounded-lg text-neutral-400 hover:text-black dark:hover:text-white hover:bg-black/5 dark:hover:bg-white/10 transition-colors cursor-pointer shrink-0"
-                            title="Abrir ficha relacionada"
+                            onClick={() => handleDeleteTask(task.id, task.title)}
+                            className="p-1 rounded-lg text-neutral-400 hover:text-rose-600 hover:bg-rose-50 dark:hover:bg-rose-950/40 transition-colors cursor-pointer"
+                            title="Eliminar tarea definitivamente"
                           >
-                            <FileText className="w-3.5 h-3.5" />
+                            <Trash2 className="w-3.5 h-3.5 stroke-[1.8]" />
                           </button>
-                        )}
+                        </div>
                       </div>
                     );
                   })}
@@ -768,15 +785,25 @@ export function BoardView() {
                               </span>
                             </div>
 
-                            {task.fichaId && (
+                            <div className="flex items-center gap-1 shrink-0">
+                              {task.fichaId && (
+                                <button
+                                  type="button"
+                                  onClick={() => openFicha(task.fichaId!)}
+                                  className="text-[10px] text-neutral-400 hover:text-black dark:hover:text-white cursor-pointer"
+                                >
+                                  Ficha
+                                </button>
+                              )}
                               <button
                                 type="button"
-                                onClick={() => openFicha(task.fichaId!)}
-                                className="text-[10px] text-neutral-400 hover:text-black dark:hover:text-white cursor-pointer shrink-0"
+                                onClick={() => handleDeleteTask(task.id, task.title)}
+                                className="p-1 rounded-lg text-neutral-400 hover:text-rose-600 hover:bg-rose-50 dark:hover:bg-rose-950/40 transition-colors cursor-pointer"
+                                title="Eliminar tarea definitivamente"
                               >
-                                Ficha
+                                <Trash2 className="w-3.5 h-3.5 stroke-[1.8]" />
                               </button>
-                            )}
+                            </div>
                           </div>
                         );
                       })}

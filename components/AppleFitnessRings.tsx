@@ -3,7 +3,7 @@
 import React, { useState } from 'react';
 import { useSoulmar } from '@/context/soulmar-context';
 import { getWeekMonday, isDateInWeek, formatWeekRange, getBogotaDateString } from '@/lib/date-utils';
-import { CheckCircle2, Circle, X, AlertCircle, ArrowRight, BarChart2, Lock } from 'lucide-react';
+import { CheckCircle2, Circle, X, AlertCircle, ArrowRight, BarChart2, Lock, Trash2 } from 'lucide-react';
 
 interface SingleRingProps {
   percent: number;
@@ -146,7 +146,7 @@ function ComparativeDualRing({
 }
 
 export function AppleFitnessRings() {
-  const { currentUser, showToast, profiles, tasks, toggleTaskStatus, openFicha } = useSoulmar();
+  const { currentUser, showToast, profiles, tasks, toggleTaskStatus, openFicha, deleteTask } = useSoulmar();
   const currentMonday = getWeekMonday();
   const [selectedProfileId, setSelectedProfileId] = useState<string | null>(null);
 
@@ -457,17 +457,31 @@ export function AppleFitnessRings() {
                         </div>
                       </div>
 
-                      {task.fichaId && (
+                      <div className="flex items-center gap-2 shrink-0 mt-1">
+                        {task.fichaId && (
+                          <button
+                            onClick={() => {
+                              setSelectedProfileId(null);
+                              if (task.fichaId) openFicha(task.fichaId);
+                            }}
+                            className="text-xs font-semibold text-neutral-700 hover:text-black underline cursor-pointer"
+                          >
+                            Ver ficha
+                          </button>
+                        )}
                         <button
+                          type="button"
                           onClick={() => {
-                            setSelectedProfileId(null);
-                            if (task.fichaId) openFicha(task.fichaId);
+                            if (confirm(`¿Deseas eliminar la tarea "${task.title}" definitivamente?`)) {
+                              deleteTask(task.id);
+                            }
                           }}
-                          className="text-xs font-semibold text-neutral-700 hover:text-black underline shrink-0 mt-1 cursor-pointer"
+                          className="p-1 rounded-lg text-neutral-400 hover:text-rose-600 hover:bg-rose-50 dark:hover:bg-rose-950/40 transition-colors cursor-pointer"
+                          title="Eliminar tarea definitivamente"
                         >
-                          Ver ficha
+                          <Trash2 className="w-3.5 h-3.5 stroke-[1.8]" />
                         </button>
-                      )}
+                      </div>
                     </div>
                   );
                 })
