@@ -5,7 +5,7 @@ import { useSoulmar } from '@/context/soulmar-context';
 import { Sidebar } from '@/components/Sidebar';
 import { MobileNav } from '@/components/MobileNav';
 import { FichaDetailView } from '@/components/FichaDetailView';
-import { QuickCaptureModal } from '@/components/QuickCaptureModal';
+import { ScheduleDeliveryModal } from '@/components/ScheduleDeliveryModal';
 import { InterventionModal } from '@/components/InterventionModal';
 import { ProfileModal } from '@/components/ProfileModal';
 import { Check } from 'lucide-react';
@@ -16,7 +16,12 @@ interface Props {
 
 function FichaDirectInner({ params }: Props) {
   const { id } = use(params);
-  const { toastMessage } = useSoulmar();
+  const {
+    toastMessage,
+    isCreateEventOpen,
+    closeCreateEventModal,
+    createEventDefaultDate,
+  } = useSoulmar();
 
   return (
     <div className="min-h-screen bg-[#F9F9FB] flex flex-col md:flex-row text-black">
@@ -27,7 +32,11 @@ function FichaDirectInner({ params }: Props) {
       <main className="flex-1 p-4 sm:p-6 lg:p-8 max-w-7xl mx-auto w-full pb-24 md:pb-8">
         <FichaDetailView fichaId={id} />
       </main>
-      <QuickCaptureModal />
+      <ScheduleDeliveryModal
+        isOpen={isCreateEventOpen}
+        onClose={closeCreateEventModal}
+        defaultDate={createEventDefaultDate}
+      />
       <InterventionModal />
       <ProfileModal />
       {toastMessage && (

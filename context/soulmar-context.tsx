@@ -71,6 +71,11 @@ interface SoulmarContextType {
   clearFilters: () => void;
 
   // Modals
+  isCreateEventOpen: boolean;
+  setIsCreateEventOpen: (open: boolean) => void;
+  createEventDefaultDate?: string;
+  openCreateEventModal: (defaultDate?: string) => void;
+  closeCreateEventModal: () => void;
   isQuickCaptureOpen: boolean;
   setIsQuickCaptureOpen: (open: boolean) => void;
   isInterventionModalOpen: boolean;
@@ -96,6 +101,8 @@ interface SoulmarContextType {
     coverAssetUrl?: string;
     channels?: Record<string, ChannelDistribution>;
     assigneeId?: string;
+    stage?: StageId;
+    autoOpen?: boolean;
   }) => EditorialFicha;
   updateFicha: (id: string, updates: Partial<EditorialFicha>, expectedVersion?: number) => { success: boolean; conflict?: boolean };
   changeFichaStage: (fichaId: string, newStage: StageId, note?: string) => void;
@@ -156,9 +163,27 @@ export function SoulmarProvider({ children }: { children: React.ReactNode }) {
   const [searchQuery, setSearchQuery] = useState<string>('');
 
   // Modals
-  const [isQuickCaptureOpen, setIsQuickCaptureOpen] = useState(false);
+  const [isCreateEventOpen, setIsCreateEventOpen] = useState(false);
+  const [createEventDefaultDate, setCreateEventDefaultDate] = useState<string | undefined>(undefined);
   const [isInterventionModalOpen, setIsInterventionModalOpen] = useState(false);
   const [isProfileModalOpen, setIsProfileModalOpen] = useState(false);
+
+  const openCreateEventModal = useCallback((defaultDate?: string) => {
+    setCreateEventDefaultDate(defaultDate);
+    setIsCreateEventOpen(true);
+  }, []);
+
+  const closeCreateEventModal = useCallback(() => {
+    setIsCreateEventOpen(false);
+    setCreateEventDefaultDate(undefined);
+  }, []);
+
+  const setIsQuickCaptureOpen = useCallback((open: boolean) => {
+    if (!open) {
+      setCreateEventDefaultDate(undefined);
+    }
+    setIsCreateEventOpen(open);
+  }, []);
 
   // Data Collections
   const [fichas, setFichas] = useState<EditorialFicha[]>(SEED_FICHAS);
@@ -443,6 +468,8 @@ export function SoulmarProvider({ children }: { children: React.ReactNode }) {
     coverAssetUrl?: string;
     channels?: Record<string, ChannelDistribution>;
     assigneeId?: string;
+    stage?: StageId;
+    autoOpen?: boolean;
   }) => {
     const rawTitle = data.title?.trim();
     const finalTitle = rawTitle && rawTitle.length > 0 ? rawTitle : 'Idea sin título';
@@ -461,6 +488,7 @@ export function SoulmarProvider({ children }: { children: React.ReactNode }) {
     }
 
     const assignedUser = data.assigneeId || currentUser?.id || 'rich-moshe';
+    const chosenStage = data.stage || 'planificacion';
     const newFicha: EditorialFicha = {
       id: uniqueId,
       title: finalTitle,
@@ -477,7 +505,7 @@ export function SoulmarProvider({ children }: { children: React.ReactNode }) {
       mainCoverUrl: data.coverAssetUrl || undefined,
       variantAssetIds: [],
       attachedAssetIds: [],
-      stage: 'planificacion',
+      stage: chosenStage,
       channels: data.channels || {
         instagram: { channelId: 'instagram', status: 'pendiente' },
       },
@@ -488,9 +516,11 @@ export function SoulmarProvider({ children }: { children: React.ReactNode }) {
 
     setFichas((prev) => [newFicha, ...prev]);
     dbUpsertFicha(newFicha);
-    logEvent('Idea capturada', 'ficha', newFicha.id, `Ficha "${finalTitle}" creada en Planificación`);
+    logEvent('Idea capturada', 'ficha', newFicha.id, `Ficha "${finalTitle}" creada en ${chosenStage}`);
     showToast(`"${finalTitle}" guardada`);
-    setSelectedFichaId(newFicha.id);
+    if (data.autoOpen) {
+      setSelectedFichaId(newFicha.id);
+    }
     return newFicha;
   }, [currentUser, fichas, logEvent, showToast]);
 
@@ -958,7 +988,12 @@ export function SoulmarProvider({ children }: { children: React.ReactNode }) {
       setSearchQuery,
       clearFilters,
 
-      isQuickCaptureOpen,
+      isCreateEventOpen,
+      setIsCreateEventOpen,
+      createEventDefaultDate,
+      openCreateEventModal,
+      closeCreateEventModal,
+      isQuickCaptureOpen: isCreateEventOpen,
       setIsQuickCaptureOpen,
       isInterventionModalOpen,
       setIsInterventionModalOpen,
@@ -1024,8 +1059,14 @@ export function SoulmarProvider({ children }: { children: React.ReactNode }) {
       filterAssignee,
       searchQuery,
       clearFilters,
-      isQuickCaptureOpen,
+      isCreateEventOpen,
+      setIsCreateEventOpen,
+      createEventDefaultDate,
+      openCreateEventModal,
+      closeCreateEventModal,
+      setIsQuickCaptureOpen,
       isInterventionModalOpen,
+      setIsInterventionModalOpen,
       isProfileModalOpen,
       fichas,
       assets,

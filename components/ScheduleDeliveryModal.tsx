@@ -191,6 +191,7 @@ export function ScheduleDeliveryModal({
   const [newTitle, setNewTitle] = useState('');
   const [newSubtitle, setNewSubtitle] = useState('');
   const [newFormat, setNewFormat] = useState('Reel');
+  const [stage, setStage] = useState<'planificacion' | 'produccion' | 'revision'>('planificacion');
 
   // Channel, Date, Time & Assignee
   const [selectedChannel, setSelectedChannel] = useState('instagram');
@@ -236,6 +237,7 @@ export function ScheduleDeliveryModal({
       setFichaSearchQuery('');
       setNewTitle('');
       setNewSubtitle('');
+      setStage('planificacion');
 
       // Default time: 06:00 PM
       setTimeHour('06');
@@ -363,6 +365,8 @@ export function ScheduleDeliveryModal({
         subtitle: newSubtitle.trim() || undefined,
         format: newFormat,
         assigneeId,
+        stage,
+        autoOpen: false,
         channels: {
           [selectedChannel]: {
             channelId: selectedChannel,
@@ -495,6 +499,37 @@ export function ScheduleDeliveryModal({
                   {fmt}
                 </button>
               ))}
+            </div>
+
+            {/* Apple Stage Selector (Planificación / Producción / Revisión) */}
+            <div className="pt-2 border-t border-black/[0.04] dark:border-white/[0.06] flex items-center justify-between gap-2">
+              <span className="text-[10px] font-bold uppercase tracking-wider text-neutral-400 dark:text-neutral-500 font-mono">
+                Etapa del proceso
+              </span>
+              <div className="inline-flex items-center gap-1 p-0.5 rounded-full bg-black/[0.04] dark:bg-white/[0.06] border border-black/[0.04] dark:border-white/10">
+                {[
+                  { id: 'planificacion' as const, label: 'Planificación', dot: 'bg-blue-500' },
+                  { id: 'produccion' as const, label: 'Producción', dot: 'bg-amber-500' },
+                  { id: 'revision' as const, label: 'Revisión', dot: 'bg-purple-500' },
+                ].map((st) => {
+                  const isSelected = stage === st.id;
+                  return (
+                    <button
+                      key={st.id}
+                      type="button"
+                      onClick={() => setStage(st.id)}
+                      className={`px-2.5 py-0.5 rounded-full text-[11px] font-medium transition-all flex items-center gap-1.5 cursor-pointer ${
+                        isSelected
+                          ? 'bg-white dark:bg-[#2C2C2E] text-neutral-900 dark:text-white font-semibold shadow-2xs'
+                          : 'text-neutral-500 hover:text-black dark:text-neutral-400 dark:hover:text-white'
+                      }`}
+                    >
+                      <span className={`w-1.5 h-1.5 rounded-full ${st.dot}`} />
+                      <span>{st.label}</span>
+                    </button>
+                  );
+                })}
+              </div>
             </div>
           </div>
 

@@ -7,7 +7,6 @@ import { StageId } from '@/types/soulmar';
 import { AppleFitnessRings } from './AppleFitnessRings';
 import { DailyPublicationsChart } from './DailyPublicationsChart';
 import { FichaProgressMilestone } from './FichaProgressMilestone';
-import { ScheduleDeliveryModal } from './ScheduleDeliveryModal';
 import {
   Lightbulb,
   PenTool,
@@ -54,6 +53,7 @@ export function BoardView() {
     openFicha,
     toggleTaskStatus,
     setIsQuickCaptureOpen,
+    openCreateEventModal,
     removeChannelSchedule,
     openCalendarAtDate,
     deleteTask,
@@ -130,7 +130,6 @@ export function BoardView() {
   const [taskFilter, setTaskFilter] = useState<'hoy' | 'semana'>('semana');
   const [showCompletedTasks, setShowCompletedTasks] = useState(false);
   const [showAllPendingTasks, setShowAllPendingTasks] = useState(false);
-  const [isScheduleModalOpen, setIsScheduleModalOpen] = useState(false);
   const [isProductionTasksCollapsed, setIsProductionTasksCollapsed] = useState(false);
   const [isEditorialAgendaCollapsed, setIsEditorialAgendaCollapsed] = useState(false);
   const todayBogota = getBogotaDateString();
@@ -1043,7 +1042,7 @@ export function BoardView() {
                     {/* Subtle add/schedule slot to balance card height */}
                     <button
                       type="button"
-                      onClick={() => setIsScheduleModalOpen(true)}
+                      onClick={() => openCreateEventModal()}
                       className="w-full p-2.5 rounded-2xl border border-dashed border-black/15 dark:border-white/15 hover:border-black/30 dark:hover:border-white/30 hover:bg-black/[0.02] dark:hover:bg-white/[0.03] flex items-center justify-center gap-2 text-xs font-semibold text-neutral-600 dark:text-neutral-300 hover:text-black dark:hover:text-white transition-all cursor-pointer"
                     >
                       <Plus className="w-3.5 h-3.5" />
@@ -1063,12 +1062,6 @@ export function BoardView() {
           )}
         </div>
       </div>
-
-      {/* Apple Design Premium Quick Schedule Modal */}
-      <ScheduleDeliveryModal
-        isOpen={isScheduleModalOpen}
-        onClose={() => setIsScheduleModalOpen(false)}
-      />
     </div>
   );
 }

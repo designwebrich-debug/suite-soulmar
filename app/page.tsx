@@ -10,7 +10,7 @@ import { FichasListView } from '@/components/FichasListView';
 import { FichaDetailView } from '@/components/FichaDetailView';
 import { BibliotecaView } from '@/components/BibliotecaView';
 import { PublicacionesView } from '@/components/PublicacionesView';
-import { QuickCaptureModal } from '@/components/QuickCaptureModal';
+import { ScheduleDeliveryModal } from '@/components/ScheduleDeliveryModal';
 import { InterventionModal } from '@/components/InterventionModal';
 import { ProfileModal } from '@/components/ProfileModal';
 import { Lock, ShieldCheck, Check, Sparkles, UserCheck } from 'lucide-react';
@@ -23,6 +23,9 @@ function SuiteSoulmarMain() {
     activeTab,
     selectedFichaId,
     toastMessage,
+    isCreateEventOpen,
+    closeCreateEventModal,
+    createEventDefaultDate,
   } = useSoulmar();
 
   // If unauthenticated (e.g. user clicked logout), display the authorized login portal
@@ -124,8 +127,12 @@ function SuiteSoulmarMain() {
         )}
       </main>
 
-      {/* Global Modals */}
-      <QuickCaptureModal />
+      {/* Global Unified Create Event Modal */}
+      <ScheduleDeliveryModal
+        isOpen={isCreateEventOpen}
+        onClose={closeCreateEventModal}
+        defaultDate={createEventDefaultDate}
+      />
       <InterventionModal />
       <ProfileModal />
 

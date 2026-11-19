@@ -259,7 +259,13 @@ export function FichasListView() {
                         {ficha.title}
                       </h3>
 
-                      {ficha.topic && (
+                      {ficha.subtitle && (
+                        <p className="text-[11px] text-neutral-500 truncate mt-0.5 font-medium">
+                          {ficha.subtitle}
+                        </p>
+                      )}
+
+                      {!ficha.subtitle && ficha.topic && (
                         <p className="text-[11px] text-neutral-500 truncate mt-0.5">
                           {ficha.topic}
                         </p>

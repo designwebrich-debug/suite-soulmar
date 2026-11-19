@@ -5,7 +5,6 @@ import { useSoulmar } from '@/context/soulmar-context';
 import { STAGES, INITIAL_CHANNELS } from '@/lib/constants';
 import { StageId } from '@/types/soulmar';
 import { SocialChannelCards } from './SocialChannelCards';
-import { ScheduleDeliveryModal } from './ScheduleDeliveryModal';
 import {
   ChevronLeft,
   ChevronRight,
@@ -101,6 +100,7 @@ export function CalendarView() {
     calendarFocusedDate,
     setCalendarFocusedDate,
     removeChannelSchedule,
+    openCreateEventModal,
   } = useSoulmar();
 
   // Calendar Mode: 'mes' | 'agenda' | 'ano'
@@ -111,9 +111,6 @@ export function CalendarView() {
   const [navDateStr, setNavDateStr] = useState<string>(todayStr);
   // Selected day to filter details below (null = all month entries, toggleable on click)
   const [selectedDateStr, setSelectedDateStr] = useState<string | null>(null);
-
-  // Quick schedule modal state
-  const [isScheduleModalOpen, setIsScheduleModalOpen] = useState(false);
 
   // Auto-focus calendar when directed from Tablero's Agenda Editorial
   useEffect(() => {
@@ -315,7 +312,7 @@ export function CalendarView() {
           </button>
 
           <button
-            onClick={() => setIsScheduleModalOpen(true)}
+            onClick={() => openCreateEventModal(selectedDateStr || navDateStr)}
             className="btn-primary text-xs py-2 px-3.5 cursor-pointer flex items-center gap-1.5 shadow-2xs active:scale-95 transition-all"
             title="Programar nueva entrega en calendario"
           >
@@ -781,7 +778,7 @@ export function CalendarView() {
                 {selectedDateStr && (
                   <button
                     type="button"
-                    onClick={() => setIsScheduleModalOpen(true)}
+                    onClick={() => openCreateEventModal(selectedDateStr)}
                     className="px-2.5 py-1 rounded-full bg-black dark:bg-white text-white dark:text-black text-[11px] font-semibold flex items-center gap-1 cursor-pointer hover:opacity-90 active:scale-95 transition-all shadow-2xs"
                   >
                     <Plus className="w-3 h-3" />
@@ -1007,12 +1004,6 @@ export function CalendarView() {
           </div>
         </div>
       )}
-      {/* Apple Design Premium Quick Schedule Modal */}
-      <ScheduleDeliveryModal
-        isOpen={isScheduleModalOpen}
-        onClose={() => setIsScheduleModalOpen(false)}
-        defaultDate={selectedDateStr || navDateStr}
-      />
     </div>
   );
 }
