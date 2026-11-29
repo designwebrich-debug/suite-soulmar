@@ -78,8 +78,8 @@ export function FichaDetailView({ fichaId }: Props) {
   const [internalDueDate, setInternalDueDate] = useState('');
   const [mainCoverUrl, setMainCoverUrl] = useState('');
 
-  // Active tab inside ficha: 'detalles' | 'canales' | 'tareas' | 'comentarios' | 'historial'
-  const [activeTab, setActiveTab] = useState<'detalles' | 'canales' | 'tareas' | 'comentarios' | 'historial'>('detalles');
+  // Active tab inside ficha: 'detalles' | 'canales' | 'comentarios'
+  const [activeTab, setActiveTab] = useState<'detalles' | 'canales' | 'comentarios'>('detalles');
 
   // Copy feedbacks
   const [copiedField, setCopiedField] = useState<string | null>(null);
@@ -575,35 +575,19 @@ export function FichaDetailView({ fichaId }: Props) {
               </button>
             </div>
 
-            {/* Copy Hook */}
-            <div className="p-3 rounded-2xl bg-neutral-50/70 dark:bg-white/[0.02] border border-neutral-200/80 dark:border-white/[0.06] flex items-center justify-between gap-3 hover:bg-neutral-100/60 dark:hover:bg-white/[0.04] transition-all">
-              <div className="overflow-hidden min-w-0">
-                <span className="text-[10px] font-bold uppercase tracking-wider text-neutral-400 block">Gancho (Hook)</span>
-                <span className="text-xs font-semibold text-black dark:text-white truncate block">{hook || '—'}</span>
-              </div>
-              <button
-                type="button"
-                onClick={() => handleCopy('Gancho', hook)}
-                className="w-8 h-8 rounded-xl bg-white dark:bg-white/10 hover:bg-neutral-100 dark:hover:bg-white/20 border border-neutral-200/80 dark:border-white/10 text-neutral-600 dark:text-neutral-300 flex items-center justify-center cursor-pointer shrink-0 transition-transform active:scale-95 shadow-2xs"
-                title="Copiar gancho"
-              >
-                {copiedField === 'Gancho' ? <Check className="w-4 h-4 text-emerald-600 dark:text-emerald-400" /> : <Copy className="w-3.5 h-3.5" />}
-              </button>
-            </div>
-
             {/* Copy Description */}
             <div className="p-3 rounded-2xl bg-neutral-50/70 dark:bg-white/[0.02] border border-neutral-200/80 dark:border-white/[0.06] flex items-center justify-between gap-3 hover:bg-neutral-100/60 dark:hover:bg-white/[0.04] transition-all">
               <div className="overflow-hidden min-w-0">
-                <span className="text-[10px] font-bold uppercase tracking-wider text-neutral-400 block">Descripción / Copy</span>
+                <span className="text-[10px] font-bold uppercase tracking-wider text-neutral-400 block">Copy</span>
                 <span className="text-xs font-semibold text-black dark:text-white truncate block">{description || '—'}</span>
               </div>
               <button
                 type="button"
-                onClick={() => handleCopy('Descripción', description)}
+                onClick={() => handleCopy('Copy', description)}
                 className="w-8 h-8 rounded-xl bg-white dark:bg-white/10 hover:bg-neutral-100 dark:hover:bg-white/20 border border-neutral-200/80 dark:border-white/10 text-neutral-600 dark:text-neutral-300 flex items-center justify-center cursor-pointer shrink-0 transition-transform active:scale-95 shadow-2xs"
-                title="Copiar descripción"
+                title="Copiar copy"
               >
-                {copiedField === 'Descripción' ? <Check className="w-4 h-4 text-emerald-600 dark:text-emerald-400" /> : <Copy className="w-3.5 h-3.5" />}
+                {copiedField === 'Copy' ? <Check className="w-4 h-4 text-emerald-600 dark:text-emerald-400" /> : <Copy className="w-3.5 h-3.5" />}
               </button>
             </div>
 
@@ -687,7 +671,8 @@ export function FichaDetailView({ fichaId }: Props) {
                   <button
                     type="button"
                     onClick={handleApprove}
-                    className="px-5 py-2.5 rounded-full bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold shadow-xs hover:shadow-md transition-all cursor-pointer flex items-center gap-2"
+                    className="px-5 py-2.5 rounded-full text-white text-xs font-semibold shadow-xs hover:shadow-md transition-all cursor-pointer flex items-center gap-2 hover:opacity-90"
+                    style={{ backgroundColor: '#8DA9C4' }}
                   >
                     <CheckCircle2 className="w-3.5 h-3.5 text-white" />
                     <span>Aprobar pieza</span>
@@ -695,13 +680,29 @@ export function FichaDetailView({ fichaId }: Props) {
                 </>
               )}
 
-              {/* In Aprobada: Approved badge + option to reopen for changes, or close */}
+              {/* In Aprobada: Approved badge + Mark as Publicada + reopen for changes */}
               {ficha.stage === 'aprobada' && (
                 <div className="flex flex-wrap items-center gap-2.5">
-                  <div className="flex items-center gap-2 text-xs font-bold text-emerald-800 dark:text-emerald-300 bg-emerald-100/90 dark:bg-emerald-950/50 border border-emerald-200/80 dark:border-emerald-800/50 px-4 py-2 rounded-full shadow-2xs">
-                    <CheckCircle2 className="w-4 h-4 text-emerald-600 dark:text-emerald-400" />
+                  <div
+                    className="flex items-center gap-2 text-xs font-bold px-4 py-2 rounded-full shadow-2xs border"
+                    style={{
+                      backgroundColor: '#EEF4F9',
+                      borderColor: '#8DA9C4',
+                      color: '#2B4A6F',
+                    }}
+                  >
+                    <CheckCircle2 className="w-4 h-4" style={{ color: '#8DA9C4' }} />
                     <span>Pieza Aprobada para Salida</span>
                   </div>
+                  <button
+                    type="button"
+                    onClick={() => changeFichaStage(ficha.id, 'publicada')}
+                    className="px-4 py-2 rounded-full text-white text-xs font-semibold shadow-xs hover:shadow-md transition-all cursor-pointer flex items-center gap-2 hover:opacity-90"
+                    style={{ backgroundColor: '#A78BF7' }}
+                  >
+                    <Send className="w-3.5 h-3.5 text-white" />
+                    <span>Marcar como Publicada</span>
+                  </button>
                   <button
                     type="button"
                     onClick={() => setIsRequestingChanges(true)}
@@ -713,9 +714,18 @@ export function FichaDetailView({ fichaId }: Props) {
               )}
 
               {ficha.stage === 'publicada' && (
-                <div className="flex items-center gap-2 text-xs font-bold text-purple-900 dark:text-purple-300 bg-purple-100 dark:bg-purple-950/50 border border-purple-200/80 dark:border-purple-800/50 px-4 py-2 rounded-full shadow-2xs">
-                  <CheckCircle2 className="w-4 h-4 text-purple-600 dark:text-purple-400" />
-                  <span>Pieza Publicada y Cerrada</span>
+                <div className="flex flex-wrap items-center gap-2.5">
+                  <div className="flex items-center gap-2 text-xs font-bold text-purple-900 dark:text-purple-300 bg-purple-100 dark:bg-purple-950/50 border border-purple-200/80 dark:border-purple-800/50 px-4 py-2 rounded-full shadow-2xs">
+                    <CheckCircle2 className="w-4 h-4 text-purple-600 dark:text-purple-400" />
+                    <span>Pieza Publicada y Cerrada</span>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => changeFichaStage(ficha.id, 'aprobada')}
+                    className="px-3.5 py-1.5 rounded-full border border-neutral-300 dark:border-white/20 hover:border-black dark:hover:border-white text-neutral-600 dark:text-neutral-400 hover:text-black dark:hover:text-white text-xs font-medium transition-all cursor-pointer bg-white dark:bg-white/[0.05]"
+                  >
+                    Reabrir a Aprobada
+                  </button>
                 </div>
               )}
             </div>
@@ -753,16 +763,14 @@ export function FichaDetailView({ fichaId }: Props) {
             )}
           </div>
 
-          {/* Subtabs: Detalles | Canales de Distribución | Tareas | Comentarios & Notas | Historial */}
+          {/* Subtabs: Detalles | Canales de Distribución | Comentarios & Notas */}
           <div className="rounded-3xl bg-white dark:bg-[#1A1A1E] border border-black/[0.06] dark:border-white/[0.08] shadow-[0_4px_24px_rgba(0,0,0,0.03)] p-6 space-y-5">
             {/* Tabs Navigation (Apple Segmented Style) */}
             <div className="p-1 rounded-2xl bg-neutral-100/80 dark:bg-white/[0.04] border border-black/[0.04] flex items-center gap-1 overflow-x-auto">
               {[
                 { id: 'detalles', label: 'Detalles' },
                 { id: 'canales', label: `Canales (${Object.keys(ficha.channels).length})` },
-                { id: 'tareas', label: `Tareas (${fichaTasks.length})` },
                 { id: 'comentarios', label: `Comentarios (${fichaComments.length})` },
-                { id: 'historial', label: `Historial (${fichaEvents.length})` },
               ].map((tab) => (
                 <button
                   type="button"
@@ -782,81 +790,26 @@ export function FichaDetailView({ fichaId }: Props) {
             {/* TAB 1: DETALLES */}
             {activeTab === 'detalles' && (
               <div className="space-y-4">
-                {/* Title & Topic */}
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                  <div>
-                    <label className="text-xs font-semibold text-neutral-500 uppercase tracking-wider block mb-1.5">
-                      Título
-                    </label>
-                    <input
-                      type="text"
-                      value={title}
-                      onChange={(e) => setTitle(e.target.value)}
-                      className="w-full px-4 py-2.5 rounded-2xl bg-neutral-50/70 dark:bg-white/[0.04] border border-neutral-200/80 dark:border-white/10 text-xs font-semibold text-black dark:text-white focus:outline-none focus:ring-2 focus:ring-black/10 dark:focus:ring-white/20 transition-all"
-                    />
-                  </div>
-                  <div>
-                    <label className="text-xs font-semibold text-neutral-500 uppercase tracking-wider block mb-1.5">
-                      Tema / Eje
-                    </label>
-                    <input
-                      type="text"
-                      value={topic}
-                      onChange={(e) => setTopic(e.target.value)}
-                      placeholder="Ej: Ansiedad, Límites, Pareja..."
-                      className="w-full px-4 py-2.5 rounded-2xl bg-neutral-50/70 dark:bg-white/[0.04] border border-neutral-200/80 dark:border-white/10 text-xs font-semibold text-black dark:text-white focus:outline-none focus:ring-2 focus:ring-black/10 dark:focus:ring-white/20 transition-all"
-                    />
-                  </div>
-                </div>
-
-                {/* Creative Notes / Original Idea */}
+                {/* Title */}
                 <div>
                   <label className="text-xs font-semibold text-neutral-500 uppercase tracking-wider block mb-1.5">
-                    Notas creativas o idea base
+                    Título
                   </label>
-                  <textarea
-                    rows={2}
-                    value={originalIdea}
-                    onChange={(e) => setOriginalIdea(e.target.value)}
-                    className="w-full px-4 py-2.5 rounded-2xl bg-neutral-50/70 dark:bg-white/[0.04] border border-neutral-200/80 dark:border-white/10 text-xs font-medium text-black dark:text-white resize-none focus:outline-none focus:ring-2 focus:ring-black/10 dark:focus:ring-white/20 transition-all leading-relaxed"
+                  <input
+                    type="text"
+                    value={title}
+                    onChange={(e) => setTitle(e.target.value)}
+                    className="w-full px-4 py-2.5 rounded-2xl bg-neutral-50/70 dark:bg-white/[0.04] border border-neutral-200/80 dark:border-white/10 text-xs font-semibold text-black dark:text-white focus:outline-none focus:ring-2 focus:ring-black/10 dark:focus:ring-white/20 transition-all"
                   />
-                </div>
-
-                {/* Hook & Subtitle */}
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                  <div>
-                    <label className="text-xs font-semibold text-neutral-500 uppercase tracking-wider block mb-1.5">
-                      Gancho (Hook)
-                    </label>
-                    <input
-                      type="text"
-                      value={hook}
-                      onChange={(e) => setHook(e.target.value)}
-                      placeholder="La frase inicial para atrapar atención..."
-                      className="w-full px-4 py-2.5 rounded-2xl bg-neutral-50/70 dark:bg-white/[0.04] border border-neutral-200/80 dark:border-white/10 text-xs font-semibold text-black dark:text-white focus:outline-none focus:ring-2 focus:ring-black/10 dark:focus:ring-white/20 transition-all"
-                    />
-                  </div>
-                  <div>
-                    <label className="text-xs font-semibold text-neutral-500 uppercase tracking-wider block mb-1.5">
-                      Subtítulo
-                    </label>
-                    <input
-                      type="text"
-                      value={subtitle}
-                      onChange={(e) => setSubtitle(e.target.value)}
-                      placeholder="Línea secundaria o bajada..."
-                      className="w-full px-4 py-2.5 rounded-2xl bg-neutral-50/70 dark:bg-white/[0.04] border border-neutral-200/80 dark:border-white/10 text-xs font-semibold text-black dark:text-white focus:outline-none focus:ring-2 focus:ring-black/10 dark:focus:ring-white/20 transition-all"
-                    />
-                  </div>
                 </div>
 
                 {/* Description / Copy */}
                 <div>
                   <label className="text-xs font-semibold text-neutral-500 uppercase tracking-wider block mb-1.5">
-                    Descripción o copy principal
+                    Copy (Descripción)
                   </label>
                   <textarea
-                    rows={4}
+                    rows={5}
                     value={description}
                     onChange={(e) => setDescription(e.target.value)}
                     placeholder="El texto completo que acompañará la publicación..."
@@ -1253,102 +1206,7 @@ export function FichaDetailView({ fichaId }: Props) {
               </div>
             )}
 
-            {/* TAB 3: TAREAS ASOCIADAS */}
-            {activeTab === 'tareas' && (
-              <div className="space-y-4">
-                <form onSubmit={handleAddTask} className="p-3 rounded-xl bg-white border border-neutral-200 space-y-2">
-                  <span className="text-xs font-semibold text-black block">Nueva tarea para esta ficha</span>
-                  <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2">
-                    <input
-                      type="text"
-                      placeholder="Título de la tarea..."
-                      value={newTaskTitle}
-                      onChange={(e) => setNewTaskTitle(e.target.value)}
-                      className="flex-1 px-3 py-1.5 rounded-lg bg-neutral-50 border border-neutral-200 text-xs text-black"
-                    />
-                    <select
-                      value={newTaskAssignee}
-                      onChange={(e) => setNewTaskAssignee(e.target.value)}
-                      className="px-2.5 py-1.5 rounded-lg bg-neutral-50 border border-neutral-200 text-xs text-black"
-                    >
-                      {profiles.map((p) => (
-                        <option key={p.id} value={p.id}>
-                          {p.name}
-                        </option>
-                      ))}
-                    </select>
-                    <input
-                      type="date"
-                      value={newTaskDate}
-                      onChange={(e) => setNewTaskDate(e.target.value)}
-                      className="px-2.5 py-1.5 rounded-lg bg-neutral-50 border border-neutral-200 text-xs text-black"
-                    />
-                    <button type="submit" className="btn-primary text-xs py-1.5 px-3 cursor-pointer">
-                      Añadir
-                    </button>
-                  </div>
-                </form>
-
-                <div className="divide-y divide-black/5">
-                  {fichaTasks.length === 0 ? (
-                    <div className="py-6 text-center text-xs text-neutral-400">
-                      No hay tareas vinculadas a esta ficha.
-                    </div>
-                  ) : (
-                    fichaTasks.map((t) => {
-                      const isMine = currentUser?.id === t.assigneeId;
-                      const assigneeName = profiles.find((p) => p.id === t.assigneeId)?.name || 'su responsable';
-
-                      return (
-                        <div
-                          key={t.id}
-                          className="py-2.5 flex items-center justify-between gap-3"
-                        >
-                          <button
-                            type="button"
-                            onClick={() => {
-                              if (!isMine) {
-                                showToast(`Esta tarea le corresponde a ${assigneeName}. Solo su perfil puede marcarla.`);
-                                return;
-                              }
-                              toggleTaskStatus(t.id);
-                            }}
-                            disabled={!isMine}
-                            className={`flex items-center gap-2.5 text-left ${
-                              isMine ? 'cursor-pointer group' : 'cursor-not-allowed opacity-60'
-                            }`}
-                            title={isMine ? 'Marcar tarea' : `Solo ${assigneeName} puede marcar esta tarea`}
-                          >
-                            {t.status === 'completada' ? (
-                              <CheckCircle2 className="w-4 h-4 text-black shrink-0" />
-                            ) : isMine ? (
-                              <Circle className="w-4 h-4 text-neutral-400 group-hover:text-black shrink-0" />
-                            ) : (
-                              <Lock className="w-3.5 h-3.5 text-neutral-400 shrink-0" />
-                            )}
-                            <span className={`text-xs ${t.status === 'completada' ? 'line-through text-neutral-400' : 'text-black'}`}>
-                              {t.title}
-                            </span>
-                          </button>
-                          <div className="flex items-center gap-2">
-                            {!isMine && (
-                              <span className="text-[10px] text-neutral-400">
-                                ({assigneeName.split(' ')[0]})
-                              </span>
-                            )}
-                            <span className="text-[11px] text-neutral-500 font-mono">
-                              {t.dueDate}
-                            </span>
-                          </div>
-                        </div>
-                      );
-                    })
-                  )}
-                </div>
-              </div>
-            )}
-
-            {/* TAB 4: COMENTARIOS Y SOLICITUDES DE CAMBIO */}
+            {/* TAB 3: COMENTARIOS Y SOLICITUDES DE CAMBIO */}
             {activeTab === 'comentarios' && (
               <div className="space-y-4">
                 <form onSubmit={handleAddComment} className="flex gap-2">
@@ -1392,48 +1250,6 @@ export function FichaDetailView({ fichaId }: Props) {
                     ))
                   )}
                 </div>
-              </div>
-            )}
-
-            {/* TAB 5: AUDIT HISTORIAL */}
-            {activeTab === 'historial' && (
-              <div className="space-y-2.5">
-                {fichaEvents.length === 0 ? (
-                  <div className="py-8 text-center text-xs text-neutral-400 dark:text-neutral-500">
-                    Sin eventos registrados para esta ficha.
-                  </div>
-                ) : (
-                  fichaEvents.map((event) => {
-                    const isApproved = event.action.toLowerCase().includes('aprobada');
-                    const isStageChange = event.action.toLowerCase().includes('etapa');
-                    const isEdit = event.action.toLowerCase().includes('editada');
-
-                    return (
-                      <div
-                        key={event.id}
-                        className={`p-3.5 rounded-2xl text-xs space-y-1 transition-all ${
-                          isApproved
-                            ? 'bg-emerald-50/80 dark:bg-emerald-950/30 border border-emerald-200/80 dark:border-emerald-800/40'
-                            : isStageChange
-                            ? 'bg-blue-50/60 dark:bg-blue-950/30 border border-blue-200/60 dark:border-blue-800/40'
-                            : 'bg-neutral-50/80 dark:bg-white/[0.04] border border-black/[0.06] dark:border-white/[0.08]'
-                        }`}
-                      >
-                        <div className="flex items-center justify-between text-neutral-500 dark:text-neutral-400 text-[10px]">
-                          <span className="font-semibold text-neutral-700 dark:text-neutral-300">{event.authorName}</span>
-                          <span className="font-mono">{new Date(event.timestamp).toLocaleString('es-CO')}</span>
-                        </div>
-                        <div className="flex items-center gap-2">
-                          {isApproved && <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400 shrink-0" />}
-                          <span className={`font-bold ${isApproved ? 'text-emerald-900 dark:text-emerald-300' : 'text-neutral-900 dark:text-white'}`}>
-                            {event.action}
-                          </span>
-                        </div>
-                        <p className="text-neutral-600 dark:text-neutral-300 leading-relaxed">{event.details}</p>
-                      </div>
-                    );
-                  })
-                )}
               </div>
             )}
           </div>

@@ -53,9 +53,9 @@ export const STAGES: Record<StageId, StageConfig> = {
   aprobada: {
     id: 'aprobada',
     name: 'Aprobada',
-    color: '#10B981', // Verde Esmeralda Apple / Emerald
-    badgeBg: '#ECFDF5',
-    textColor: '#065F46',
+    color: '#8DA9C4', // Azul Soulmar
+    badgeBg: '#EEF4F9',
+    textColor: '#2B4A6F',
     iconColor: '#FFFFFF', // Icono blanco
     iconName: 'CheckCircle2',
     progressPercent: 90,
