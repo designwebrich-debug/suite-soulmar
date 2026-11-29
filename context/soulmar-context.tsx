@@ -14,7 +14,7 @@ import {
   TaskStatus,
   ChannelDistribution,
 } from '@/types/soulmar';
-import { OFFICIAL_PROFILES, INITIAL_CHANNELS } from '@/lib/constants';
+import { OFFICIAL_PROFILES, INITIAL_CHANNELS, STAGES } from '@/lib/constants';
 import {
   SEED_ASSETS,
   SEED_FICHAS,
@@ -524,9 +524,11 @@ export function SoulmarProvider({ children }: { children: React.ReactNode }) {
     return newFicha;
   }, [currentUser, fichas, logEvent, showToast]);
 
-  // Update Ficha with optimistic locking
+  // Update Ficha with smart change detection and optimistic locking
   const updateFicha = useCallback((id: string, updates: Partial<EditorialFicha>, expectedVersion?: number) => {
     let hasConflict = false;
+    const realChanges: string[] = [];
+
     setFichas((prev) =>
       prev.map((f) => {
         if (f.id !== id) return f;
@@ -534,6 +536,52 @@ export function SoulmarProvider({ children }: { children: React.ReactNode }) {
           hasConflict = true;
           return f;
         }
+
+        // Smart detection of real modifications
+        if (updates.title !== undefined && updates.title.trim() !== f.title.trim()) {
+          realChanges.push(`Título actualizado a "${updates.title.trim()}"`);
+        }
+        if (updates.subtitle !== undefined && (updates.subtitle || '').trim() !== (f.subtitle || '').trim()) {
+          realChanges.push(`Subtítulo actualizado a "${(updates.subtitle || '').trim()}"`);
+        }
+        if (updates.topic !== undefined && updates.topic.trim() !== f.topic.trim()) {
+          realChanges.push(`Tema cambiado a "${updates.topic.trim()}"`);
+        }
+        if (updates.hook !== undefined && (updates.hook || '').trim() !== (f.hook || '').trim()) {
+          realChanges.push(`Gancho editorial modificado`);
+        }
+        if (updates.description !== undefined && updates.description.trim() !== f.description.trim()) {
+          realChanges.push(`Copy / descripción editado`);
+        }
+        if (updates.format !== undefined && updates.format !== f.format) {
+          realChanges.push(`Formato cambiado a ${updates.format}`);
+        }
+        if (updates.mainCoverUrl !== undefined && updates.mainCoverUrl !== f.mainCoverUrl) {
+          realChanges.push(updates.mainCoverUrl ? `Nueva portada asignada` : `Portada retirada`);
+        }
+        if (updates.assigneeId !== undefined && updates.assigneeId !== f.assigneeId) {
+          const profile = profiles.find((p) => p.id === updates.assigneeId);
+          realChanges.push(`Responsable asignado a ${profile?.name || updates.assigneeId}`);
+        }
+        if (updates.stage !== undefined && updates.stage !== f.stage) {
+          realChanges.push(`Etapa cambiada a ${STAGES[updates.stage]?.name || updates.stage}`);
+        }
+        if (updates.channels !== undefined) {
+          const oldKeys = Object.keys(f.channels).sort().join(',');
+          const newKeys = Object.keys(updates.channels).sort().join(',');
+          if (oldKeys !== newKeys) {
+            realChanges.push(`Canales de salida actualizados`);
+          }
+        }
+
+        // If no field actually changed, avoid redundant updates
+        if (realChanges.length === 0 && Object.keys(updates).length > 0) {
+          const isIdentical = Object.keys(updates).every((k) => (f as any)[k] === (updates as any)[k]);
+          if (isIdentical) {
+            return f;
+          }
+        }
+
         const updated: EditorialFicha = {
           ...f,
           ...updates,
@@ -550,17 +598,30 @@ export function SoulmarProvider({ children }: { children: React.ReactNode }) {
       return { success: false, conflict: true };
     }
 
-    logEvent('Ficha editada', 'ficha', id, `Modificaciones guardadas en ficha`);
-    showToast('Ficha guardada');
-    return { success: true };
-  }, [logEvent, showToast]);
+    // Only log history when genuine changes occurred
+    if (realChanges.length > 0) {
+      logEvent('Ficha editada', 'ficha', id, realChanges.join(' · '));
+      showToast('Modificaciones guardadas en ficha');
+    }
 
-  // Change Stage
+    return { success: true };
+  }, [profiles, logEvent, showToast]);
+
+  // Change Stage (Smart, with no redundant transitions)
   const changeFichaStage = useCallback((fichaId: string, newStage: StageId, note?: string) => {
+    let previousStage: StageId | undefined = undefined;
+    let fichaTitle = '';
+
     setFichas((prev) =>
       prev.map((f) => {
         if (f.id !== fichaId) return f;
-        const updated = {
+        if (f.stage === newStage) {
+          // Already in requested stage, skip redundant transition
+          return f;
+        }
+        previousStage = f.stage;
+        fichaTitle = f.title;
+        const updated: EditorialFicha = {
           ...f,
           stage: newStage,
           changeRequestNote: note !== undefined ? note : f.changeRequestNote,
@@ -572,19 +633,34 @@ export function SoulmarProvider({ children }: { children: React.ReactNode }) {
       })
     );
 
-    const actionText =
-      newStage === 'produccion' && note
-        ? `Ajustes solicitados: "${note}". Devuelta a Producción`
-        : newStage === 'revision'
-        ? 'Enviada a Revisión'
-        : newStage === 'produccion'
-        ? 'Movida a Producción'
-        : newStage === 'publicada'
-        ? 'Cerrada como Publicada'
-        : `Etapa cambiada a ${newStage}`;
+    // If stage was already active, do nothing
+    if (!previousStage || previousStage === newStage) {
+      return;
+    }
 
-    logEvent(`Cambio de etapa: ${newStage}`, 'ficha', fichaId, actionText);
-    showToast(actionText);
+    const prevStageId = previousStage as StageId;
+    const stageNameOld = STAGES[prevStageId]?.name || prevStageId;
+    const stageNameNew = STAGES[newStage]?.name || newStage;
+
+    let actionLabel = `Cambio de etapa: ${stageNameNew}`;
+    let detailsText = `Movida de ${stageNameOld} a ${stageNameNew}`;
+
+    if (newStage === 'aprobada') {
+      actionLabel = 'Ficha aprobada';
+      detailsText = note || 'Ficha aprobada sin objeciones para producción y programación.';
+    } else if (newStage === 'produccion' && note) {
+      actionLabel = 'Ajustes solicitados';
+      detailsText = `Ajustes solicitados: "${note}". Devuelta a Producción.`;
+    } else if (newStage === 'revision') {
+      actionLabel = 'Enviada a Revisión';
+      detailsText = `Enviada para revisión editorial y médica.`;
+    } else if (newStage === 'publicada') {
+      actionLabel = 'Pieza Publicada';
+      detailsText = `Distribución cerrada como Publicada.`;
+    }
+
+    logEvent(actionLabel, 'ficha', fichaId, detailsText, { fromStage: prevStageId, toStage: newStage });
+    showToast(`${actionLabel}`);
   }, [logEvent, showToast]);
 
   // Update channel schedule
@@ -938,12 +1014,15 @@ export function SoulmarProvider({ children }: { children: React.ReactNode }) {
     };
     setComments((prev) => [newComment, ...prev]);
     dbUpsertComment(newComment);
-    logEvent(
-      type === 'solicitud_cambio' ? 'Cambios solicitados' : type === 'aprobacion' ? 'Ficha aprobada' : 'Comentario añadido',
-      'ficha',
-      fichaId,
-      text
-    );
+    // Don't duplicate activity event if it is an approval (already logged cleanly by changeFichaStage)
+    if (type !== 'aprobacion') {
+      logEvent(
+        type === 'solicitud_cambio' ? 'Cambios solicitados' : 'Comentario añadido',
+        'ficha',
+        fichaId,
+        text
+      );
+    }
   }, [currentUser, logEvent]);
 
   // Reset to seed data

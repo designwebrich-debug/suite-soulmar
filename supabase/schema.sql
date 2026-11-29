@@ -46,7 +46,7 @@ CREATE TABLE IF NOT EXISTS public.editorial_fichas (
   main_cover_url TEXT,
   variant_asset_ids TEXT[] DEFAULT '{}',
   attached_asset_ids TEXT[] DEFAULT '{}',
-  stage TEXT NOT NULL CHECK (stage IN ('planificacion', 'produccion', 'revision', 'publicada')),
+  stage TEXT NOT NULL CHECK (stage IN ('planificacion', 'produccion', 'revision', 'aprobada', 'publicada')),
   internal_due_date DATE,
   version INT NOT NULL DEFAULT 1,
   change_request_note TEXT,

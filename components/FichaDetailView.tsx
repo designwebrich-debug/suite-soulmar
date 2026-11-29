@@ -245,8 +245,12 @@ export function FichaDetailView({ fichaId }: Props) {
   };
 
   const handleApprove = () => {
+    if (ficha.stage === 'aprobada') {
+      showToast('Esta pieza ya se encuentra aprobada.');
+      return;
+    }
+    changeFichaStage(ficha.id, 'aprobada');
     addComment(ficha.id, 'Ficha aprobada sin objeciones para producción y programación.', 'aprobacion');
-    showToast('Ficha aprobada');
   };
 
   // Channel toggling
@@ -625,13 +629,24 @@ export function FichaDetailView({ fichaId }: Props) {
         <div className="lg:col-span-7 space-y-6">
           {/* Workflow Stage Actions Card */}
           <div className="rounded-3xl bg-white dark:bg-[#1A1A1E] border border-black/[0.06] dark:border-white/[0.08] shadow-[0_4px_24px_rgba(0,0,0,0.03)] p-5 space-y-3.5">
-            <div className="flex items-center justify-between">
+            <div className="flex items-center justify-between pb-3 border-b border-black/[0.04] dark:border-white/[0.06]">
               <h3 className="text-xs font-bold uppercase tracking-wider text-neutral-500">
                 Flujo Editorial
               </h3>
-              <span className="text-[11px] font-semibold text-neutral-400 capitalize">
-                Etapa actual: <strong className="text-black dark:text-white">{ficha.stage}</strong>
-              </span>
+              <div className="flex items-center gap-2">
+                <span className="text-[11px] font-semibold text-neutral-400">
+                  Etapa actual:
+                </span>
+                <span
+                  className="px-2.5 py-0.5 rounded-full text-xs font-bold uppercase tracking-wider shadow-2xs"
+                  style={{
+                    backgroundColor: STAGES[ficha.stage]?.badgeBg || '#f3f4f6',
+                    color: STAGES[ficha.stage]?.textColor || '#111827',
+                  }}
+                >
+                  {STAGES[ficha.stage]?.name || ficha.stage}
+                </span>
+              </div>
             </div>
 
             <div className="flex flex-wrap items-center gap-2.5">
@@ -665,24 +680,41 @@ export function FichaDetailView({ fichaId }: Props) {
                   <button
                     type="button"
                     onClick={() => setIsRequestingChanges(true)}
-                    className="px-4 py-2.5 rounded-full border border-neutral-300 hover:border-black text-neutral-700 hover:text-black text-xs font-semibold transition-all cursor-pointer bg-white"
+                    className="px-4 py-2.5 rounded-full border border-neutral-300 dark:border-white/20 hover:border-black dark:hover:border-white text-neutral-700 dark:text-neutral-300 hover:text-black dark:hover:text-white text-xs font-semibold transition-all cursor-pointer bg-white dark:bg-white/[0.05]"
                   >
                     Solicitar ajustes
                   </button>
                   <button
                     type="button"
                     onClick={handleApprove}
-                    className="px-5 py-2.5 rounded-full bg-black hover:bg-neutral-800 text-white text-xs font-semibold shadow-xs hover:shadow-md transition-all cursor-pointer flex items-center gap-2"
+                    className="px-5 py-2.5 rounded-full bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold shadow-xs hover:shadow-md transition-all cursor-pointer flex items-center gap-2"
                   >
-                    <CheckCircle2 className="w-3.5 h-3.5 text-emerald-400" />
+                    <CheckCircle2 className="w-3.5 h-3.5 text-white" />
                     <span>Aprobar pieza</span>
                   </button>
                 </>
               )}
 
+              {/* In Aprobada: Approved badge + option to reopen for changes, or close */}
+              {ficha.stage === 'aprobada' && (
+                <div className="flex flex-wrap items-center gap-2.5">
+                  <div className="flex items-center gap-2 text-xs font-bold text-emerald-800 dark:text-emerald-300 bg-emerald-100/90 dark:bg-emerald-950/50 border border-emerald-200/80 dark:border-emerald-800/50 px-4 py-2 rounded-full shadow-2xs">
+                    <CheckCircle2 className="w-4 h-4 text-emerald-600 dark:text-emerald-400" />
+                    <span>Pieza Aprobada para Salida</span>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => setIsRequestingChanges(true)}
+                    className="px-3.5 py-1.5 rounded-full border border-neutral-300 dark:border-white/20 hover:border-black dark:hover:border-white text-neutral-600 dark:text-neutral-400 hover:text-black dark:hover:text-white text-xs font-medium transition-all cursor-pointer bg-white dark:bg-white/[0.05]"
+                  >
+                    Reabrir para ajustes
+                  </button>
+                </div>
+              )}
+
               {ficha.stage === 'publicada' && (
-                <div className="flex items-center gap-2 text-xs font-bold text-emerald-900 bg-emerald-100 px-4 py-2 rounded-full">
-                  <CheckCircle2 className="w-4 h-4 text-emerald-600" />
+                <div className="flex items-center gap-2 text-xs font-bold text-purple-900 dark:text-purple-300 bg-purple-100 dark:bg-purple-950/50 border border-purple-200/80 dark:border-purple-800/50 px-4 py-2 rounded-full shadow-2xs">
+                  <CheckCircle2 className="w-4 h-4 text-purple-600 dark:text-purple-400" />
                   <span>Pieza Publicada y Cerrada</span>
                 </div>
               )}
@@ -1365,25 +1397,42 @@ export function FichaDetailView({ fichaId }: Props) {
 
             {/* TAB 5: AUDIT HISTORIAL */}
             {activeTab === 'historial' && (
-              <div className="space-y-2">
+              <div className="space-y-2.5">
                 {fichaEvents.length === 0 ? (
-                  <div className="py-6 text-center text-xs text-neutral-400">
+                  <div className="py-8 text-center text-xs text-neutral-400 dark:text-neutral-500">
                     Sin eventos registrados para esta ficha.
                   </div>
                 ) : (
-                  fichaEvents.map((event) => (
-                    <div
-                      key={event.id}
-                      className="p-3 rounded-xl bg-white border border-neutral-100 text-xs space-y-0.5"
-                    >
-                      <div className="flex items-center justify-between text-neutral-400 text-[10px]">
-                        <span>{event.authorName}</span>
-                        <span>{new Date(event.timestamp).toLocaleString('es-CO')}</span>
+                  fichaEvents.map((event) => {
+                    const isApproved = event.action.toLowerCase().includes('aprobada');
+                    const isStageChange = event.action.toLowerCase().includes('etapa');
+                    const isEdit = event.action.toLowerCase().includes('editada');
+
+                    return (
+                      <div
+                        key={event.id}
+                        className={`p-3.5 rounded-2xl text-xs space-y-1 transition-all ${
+                          isApproved
+                            ? 'bg-emerald-50/80 dark:bg-emerald-950/30 border border-emerald-200/80 dark:border-emerald-800/40'
+                            : isStageChange
+                            ? 'bg-blue-50/60 dark:bg-blue-950/30 border border-blue-200/60 dark:border-blue-800/40'
+                            : 'bg-neutral-50/80 dark:bg-white/[0.04] border border-black/[0.06] dark:border-white/[0.08]'
+                        }`}
+                      >
+                        <div className="flex items-center justify-between text-neutral-500 dark:text-neutral-400 text-[10px]">
+                          <span className="font-semibold text-neutral-700 dark:text-neutral-300">{event.authorName}</span>
+                          <span className="font-mono">{new Date(event.timestamp).toLocaleString('es-CO')}</span>
+                        </div>
+                        <div className="flex items-center gap-2">
+                          {isApproved && <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400 shrink-0" />}
+                          <span className={`font-bold ${isApproved ? 'text-emerald-900 dark:text-emerald-300' : 'text-neutral-900 dark:text-white'}`}>
+                            {event.action}
+                          </span>
+                        </div>
+                        <p className="text-neutral-600 dark:text-neutral-300 leading-relaxed">{event.details}</p>
                       </div>
-                      <div className="font-semibold text-black">{event.action}</div>
-                      <p className="text-neutral-600">{event.details}</p>
-                    </div>
-                  ))
+                    );
+                  })
                 )}
               </div>
             )}

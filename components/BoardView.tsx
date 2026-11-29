@@ -89,6 +89,7 @@ export function BoardView() {
     planificacion: fichas.filter((f) => f.stage === 'planificacion').length,
     produccion: fichas.filter((f) => f.stage === 'produccion').length,
     revision: fichas.filter((f) => f.stage === 'revision').length,
+    aprobada: fichas.filter((f) => f.stage === 'aprobada').length,
     publicada: fichas.filter((f) => f.stage === 'publicada').length,
   };
 
@@ -292,6 +293,7 @@ export function BoardView() {
     planificacion: Lightbulb,
     produccion: PenTool,
     revision: CheckSquare,
+    aprobada: CheckCircle2,
     publicada: Send,
   };
 
@@ -387,7 +389,7 @@ export function BoardView() {
           <span className="text-xs text-neutral-400">Pulsa para filtrar en Fichas</span>
         </div>
 
-        <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
+        <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-3.5">
           {(Object.keys(STAGES) as StageId[]).map((stageId) => {
             const stage = STAGES[stageId];
             const Icon = stageIcons[stageId];
@@ -421,7 +423,8 @@ export function BoardView() {
                 <div className="text-[11px] text-neutral-500 mt-0.5">
                   {stageId === 'planificacion' && 'Captura y tema base'}
                   {stageId === 'produccion' && 'Diseño y grabación'}
-                  {stageId === 'revision' && 'Aprobación y notas'}
+                  {stageId === 'revision' && 'Control de calidad'}
+                  {stageId === 'aprobada' && 'Lista para salida'}
                   {stageId === 'publicada' && 'Distribución cerrada'}
                 </div>
               </button>

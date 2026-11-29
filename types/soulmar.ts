@@ -9,7 +9,7 @@ export interface UserProfile {
   avatarUrl: string;
 }
 
-export type StageId = 'planificacion' | 'produccion' | 'revision' | 'publicada';
+export type StageId = 'planificacion' | 'produccion' | 'revision' | 'aprobada' | 'publicada';
 
 export interface StageConfig {
   id: StageId;
