@@ -1215,39 +1215,77 @@ export function FichaDetailView({ fichaId }: Props) {
                     placeholder="Escribe un comentario o nota de revisión..."
                     value={newCommentText}
                     onChange={(e) => setNewCommentText(e.target.value)}
-                    className="flex-1 px-3 py-2 rounded-xl bg-white border border-neutral-200 text-xs text-black"
+                    className="flex-1 px-4 py-2.5 rounded-2xl bg-neutral-50/70 dark:bg-white/[0.04] border border-neutral-200/80 dark:border-white/10 text-xs font-medium text-black dark:text-white placeholder:text-neutral-400 dark:placeholder:text-neutral-500 focus:outline-none focus:ring-2 focus:ring-black/10 dark:focus:ring-white/20 transition-all"
                   />
-                  <button type="submit" className="btn-primary text-xs py-2 px-4 cursor-pointer">
+                  <button
+                    type="submit"
+                    className="px-5 py-2.5 rounded-2xl bg-black dark:bg-white text-white dark:text-black hover:bg-neutral-800 dark:hover:bg-neutral-100 text-xs font-semibold shadow-xs hover:shadow-md transition-all cursor-pointer"
+                  >
                     Comentar
                   </button>
                 </form>
 
                 <div className="space-y-2.5">
                   {fichaComments.length === 0 ? (
-                    <div className="py-6 text-center text-xs text-neutral-400">
+                    <div className="py-6 text-center text-xs text-neutral-400 dark:text-neutral-500">
                       Aún no hay comentarios o notas registradas.
                     </div>
                   ) : (
-                    fichaComments.map((comment) => (
-                      <div
-                        key={comment.id}
-                        className={`p-3 rounded-xl text-xs space-y-1 ${
-                          comment.type === 'solicitud_cambio'
-                            ? 'bg-amber-50 border border-amber-200'
-                            : comment.type === 'aprobacion'
-                            ? 'bg-emerald-50 border border-emerald-200'
-                            : 'bg-white border border-neutral-100'
-                        }`}
-                      >
-                        <div className="flex items-center justify-between font-semibold text-black">
-                          <span>{comment.authorName}</span>
-                          <span className="text-[10px] text-neutral-400 font-normal">
-                            {new Date(comment.createdAt).toLocaleTimeString('es-CO', { hour: '2-digit', minute: '2-digit' })}
-                          </span>
+                    fichaComments.map((comment) => {
+                      const isApproved = comment.type === 'aprobacion';
+                      const isChangeRequest = comment.type === 'solicitud_cambio';
+
+                      return (
+                        <div
+                          key={comment.id}
+                          className={`p-3.5 rounded-2xl text-xs space-y-1.5 transition-all border ${
+                            isChangeRequest
+                              ? 'bg-amber-50/90 dark:bg-[#2C2114] border-amber-200/80 dark:border-amber-800/50'
+                              : isApproved
+                              ? 'bg-[#EEF4F9] dark:bg-[#1A2634] border-[#8DA9C4]/60 dark:border-[#8DA9C4]/40'
+                              : 'bg-neutral-50/80 dark:bg-white/[0.04] border-neutral-200/80 dark:border-white/[0.08]'
+                          }`}
+                        >
+                          <div className="flex items-center justify-between font-semibold">
+                            <div className="flex items-center gap-1.5">
+                              {isApproved && <CheckCircle2 className="w-3.5 h-3.5 text-[#8DA9C4] shrink-0" />}
+                              {isChangeRequest && <AlertCircle className="w-3.5 h-3.5 text-amber-500 shrink-0" />}
+                              {!isApproved && !isChangeRequest && (
+                                <MessageSquare className="w-3.5 h-3.5 text-neutral-400 dark:text-neutral-500 shrink-0" />
+                              )}
+                              <span
+                                className={
+                                  isChangeRequest
+                                    ? 'text-amber-900 dark:text-amber-300 font-bold'
+                                    : isApproved
+                                    ? 'text-[#2B4A6F] dark:text-[#8DA9C4] font-bold'
+                                    : 'text-neutral-900 dark:text-white font-bold'
+                                }
+                              >
+                                {comment.authorName}
+                              </span>
+                            </div>
+                            <span className="text-[10px] text-neutral-400 dark:text-neutral-500 font-mono">
+                              {new Date(comment.createdAt).toLocaleTimeString('es-CO', {
+                                hour: '2-digit',
+                                minute: '2-digit',
+                              })}
+                            </span>
+                          </div>
+                          <p
+                            className={
+                              isChangeRequest
+                                ? 'text-amber-950 dark:text-amber-100 leading-relaxed font-medium pl-5'
+                                : isApproved
+                                ? 'text-[#1B365D] dark:text-neutral-100 leading-relaxed font-medium pl-5'
+                                : 'text-neutral-700 dark:text-neutral-200 leading-relaxed font-medium pl-5'
+                            }
+                          >
+                            {comment.text}
+                          </p>
                         </div>
-                        <p className="text-neutral-800">{comment.text}</p>
-                      </div>
-                    ))
+                      );
+                    })
                   )}
                 </div>
               </div>

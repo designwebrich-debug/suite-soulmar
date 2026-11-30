@@ -520,6 +520,8 @@ export function FichasListView() {
             const st = STAGES[stId];
             const count = fichas.filter((f) => f.stage === stId).length;
             const isSelected = filterStage === stId;
+            const hasWhiteTextOnSelect = ['planificacion', 'aprobada', 'publicada'].includes(stId);
+            const isWhiteText = isSelected && hasWhiteTextOnSelect;
 
             return (
               <button
@@ -533,7 +535,7 @@ export function FichasListView() {
                 }`}
                 style={{
                   backgroundColor: isSelected ? st.color : undefined,
-                  color: isSelected ? '#000000' : undefined,
+                  color: isSelected ? (isWhiteText ? '#FFFFFF' : '#000000') : undefined,
                 }}
               >
                 {!isSelected && (
@@ -542,15 +544,31 @@ export function FichasListView() {
                     style={{ backgroundColor: st.color }}
                   />
                 )}
-                <span className={isSelected ? 'text-neutral-950 font-bold' : 'text-neutral-700 dark:text-neutral-300'}>
+                <span
+                  className={
+                    isSelected
+                      ? isWhiteText
+                        ? 'text-white font-bold'
+                        : 'text-neutral-950 font-bold'
+                      : 'text-neutral-700 dark:text-neutral-300'
+                  }
+                  style={{
+                    color: isWhiteText ? '#FFFFFF' : undefined,
+                  }}
+                >
                   {st.name}
                 </span>
                 <span
                   className={`text-[10px] font-mono px-1.5 py-0.2 rounded-full ${
                     isSelected
-                      ? 'bg-black/15 text-neutral-900 font-bold'
+                      ? isWhiteText
+                        ? 'bg-white/25 text-white font-bold'
+                        : 'bg-black/15 text-neutral-900 font-bold'
                       : 'bg-black/5 dark:bg-white/10 text-neutral-500 dark:text-neutral-400'
                   }`}
+                  style={{
+                    color: isWhiteText ? '#FFFFFF' : undefined,
+                  }}
                 >
                   {count}
                 </span>
