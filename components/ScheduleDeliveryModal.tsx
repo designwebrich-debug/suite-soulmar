@@ -367,6 +367,7 @@ export function ScheduleDeliveryModal({
         assigneeId,
         stage,
         autoOpen: false,
+        createLinkedTask: false,
         channels: {
           [selectedChannel]: {
             channelId: selectedChannel,

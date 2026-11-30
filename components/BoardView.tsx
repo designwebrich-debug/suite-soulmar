@@ -671,6 +671,20 @@ export function BoardView() {
                               <span className={badge.className}>
                                 {badge.label}
                               </span>
+                              {task.fichaId && (
+                                <button
+                                  type="button"
+                                  onClick={(e) => {
+                                    e.stopPropagation();
+                                    openFicha(task.fichaId!);
+                                  }}
+                                  className="inline-flex items-center gap-1 text-[10px] font-semibold px-2 py-0.5 rounded-full bg-blue-50 dark:bg-blue-950/40 text-blue-700 dark:text-blue-300 border border-blue-200/60 dark:border-blue-800/40 hover:bg-blue-100 dark:hover:bg-blue-900/40 transition-colors cursor-pointer"
+                                  title="Abrir ficha relacionada"
+                                >
+                                  <FileText className="w-2.5 h-2.5" />
+                                  <span>Ficha</span>
+                                </button>
+                              )}
                               {!isMine && (
                                 <span className="text-[10px] text-neutral-400 flex items-center gap-1">
                                   · Asignada a {activeTaskProfile.name.split(' ')[0]}

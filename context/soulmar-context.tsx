@@ -103,6 +103,8 @@ interface SoulmarContextType {
     assigneeId?: string;
     stage?: StageId;
     autoOpen?: boolean;
+    dueDate?: string;
+    createLinkedTask?: boolean;
   }) => EditorialFicha;
   updateFicha: (id: string, updates: Partial<EditorialFicha>, expectedVersion?: number) => { success: boolean; conflict?: boolean };
   changeFichaStage: (fichaId: string, newStage: StageId, note?: string) => void;
@@ -470,6 +472,8 @@ export function SoulmarProvider({ children }: { children: React.ReactNode }) {
     assigneeId?: string;
     stage?: StageId;
     autoOpen?: boolean;
+    dueDate?: string;
+    createLinkedTask?: boolean;
   }) => {
     const rawTitle = data.title?.trim();
     const finalTitle = rawTitle && rawTitle.length > 0 ? rawTitle : 'Idea sin título';
@@ -516,13 +520,33 @@ export function SoulmarProvider({ children }: { children: React.ReactNode }) {
 
     setFichas((prev) => [newFicha, ...prev]);
     dbUpsertFicha(newFicha);
-    logEvent('Idea capturada', 'ficha', newFicha.id, `Ficha "${finalTitle}" creada en ${chosenStage}`);
-    showToast(`"${finalTitle}" guardada`);
+
+    // Create linked task in Weekly Tasks for the assigned person
+    if (data.createLinkedTask !== false) {
+      const taskDueDate = data.dueDate || getBogotaDateString();
+      const newTask: WeeklyTask = {
+        id: `task-${Date.now()}-${Math.random().toString(36).substring(2, 6)}`,
+        title: finalTitle,
+        assigneeId: assignedUser,
+        dueDate: taskDueDate,
+        status: 'pendiente',
+        fichaId: uniqueId,
+        isRolledOverToCurrentWeek: false,
+        createdAt: new Date().toISOString(),
+      };
+      setTasks((prev) => [newTask, ...prev]);
+      dbUpsertTask(newTask);
+      logEvent('Tarea creada', 'tarea', newTask.id, `Tarea automática para nueva idea "${finalTitle}" asignada a ${assignedUser}`);
+    }
+
+    const assigneeName = profiles.find((p) => p.id === assignedUser)?.name || assignedUser;
+    logEvent('Idea capturada', 'ficha', newFicha.id, `Ficha "${finalTitle}" creada en ${chosenStage} asignada a ${assigneeName}`);
+    showToast(`"${finalTitle}" guardada y asignada a ${assigneeName}`);
     if (data.autoOpen) {
       setSelectedFichaId(newFicha.id);
     }
     return newFicha;
-  }, [currentUser, fichas, logEvent, showToast]);
+  }, [currentUser, fichas, profiles, logEvent, showToast]);
 
   // Update Ficha with smart change detection and optimistic locking
   const updateFicha = useCallback((id: string, updates: Partial<EditorialFicha>, expectedVersion?: number) => {
@@ -593,6 +617,33 @@ export function SoulmarProvider({ children }: { children: React.ReactNode }) {
       })
     );
 
+    // Synchronize tasks linked to this ficha
+    if (updates.assigneeId !== undefined) {
+      setTasks((prev) =>
+        prev.map((t) => {
+          if (t.fichaId === id && t.assigneeId !== updates.assigneeId) {
+            const updatedTask = { ...t, assigneeId: updates.assigneeId! };
+            dbUpsertTask(updatedTask);
+            return updatedTask;
+          }
+          return t;
+        })
+      );
+    }
+
+    if (updates.title !== undefined && updates.title.trim()) {
+      setTasks((prev) =>
+        prev.map((t) => {
+          if (t.fichaId === id && t.title !== updates.title!.trim()) {
+            const updatedTask = { ...t, title: updates.title!.trim() };
+            dbUpsertTask(updatedTask);
+            return updatedTask;
+          }
+          return t;
+        })
+      );
+    }
+
     if (hasConflict) {
       showToast('⚠️ Conflicto detectado: la ficha fue modificada en otra sesión.');
       return { success: false, conflict: true };
@@ -657,6 +708,39 @@ export function SoulmarProvider({ children }: { children: React.ReactNode }) {
     } else if (newStage === 'publicada') {
       actionLabel = 'Pieza Publicada';
       detailsText = `Distribución cerrada como Publicada.`;
+      // Automatically complete linked tasks
+      setTasks((prev) =>
+        prev.map((t) => {
+          if (t.fichaId === fichaId && t.status !== 'completada') {
+            const completed = {
+              ...t,
+              status: 'completada' as const,
+              completedAt: new Date().toISOString(),
+            };
+            dbUpsertTask(completed);
+            return completed;
+          }
+          return t;
+        })
+      );
+    }
+
+    if (previousStage === 'publicada' && newStage !== 'publicada') {
+      // Reopen linked tasks if moved back from publicada
+      setTasks((prev) =>
+        prev.map((t) => {
+          if (t.fichaId === fichaId && t.status === 'completada') {
+            const reopened = {
+              ...t,
+              status: 'pendiente' as const,
+              completedAt: undefined,
+            };
+            dbUpsertTask(reopened);
+            return reopened;
+          }
+          return t;
+        })
+      );
     }
 
     logEvent(actionLabel, 'ficha', fichaId, detailsText, { fromStage: prevStageId, toStage: newStage });
