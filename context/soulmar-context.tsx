@@ -984,6 +984,13 @@ export function SoulmarProvider({ children }: { children: React.ReactNode }) {
     const currentTask = tasks.find((t) => t.id === taskId);
     if (!currentTask) return;
 
+    // Strict access control: only the assigned profile can mark their task as completed/pending
+    if (currentUser && currentTask.assigneeId !== currentUser.id) {
+      const assigneeName = profiles.find((p) => p.id === currentTask.assigneeId)?.name || 'su responsable';
+      showToast(`Esta tarea le corresponde a ${assigneeName}. Solo su perfil puede marcarla como realizada.`);
+      return;
+    }
+
     const isCurrentlyCompleted = currentTask.status === 'completada';
     const newStatus: TaskStatus = isCurrentlyCompleted ? 'pendiente' : 'completada';
     const isNowCompleted = newStatus === 'completada';
@@ -1010,7 +1017,7 @@ export function SoulmarProvider({ children }: { children: React.ReactNode }) {
       `Tarea "${currentTask.title}" marcada como ${isNowCompleted ? 'realizada' : 'pendiente'} (${assigneeName})`
     );
     showToast(isNowCompleted ? `Tarea finalizada: ${currentTask.title}` : `Tarea marcada como pendiente`);
-  }, [tasks, profiles, logEvent, showToast]);
+  }, [currentUser, tasks, profiles, logEvent, showToast]);
 
   const cancelTask = useCallback((taskId: string, reason: string) => {
     setTasks((prev) =>

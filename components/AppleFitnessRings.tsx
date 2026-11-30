@@ -378,6 +378,11 @@ export function AppleFitnessRings() {
                     <h3 className="font-semibold text-base text-black">
                       Tareas de {activeModalData.profile.id === 'mariana-caicedo' ? 'Dra. Mariana' : activeModalData.profile.name}
                     </h3>
+                    {currentUser?.id !== activeModalData.profile.id && (
+                      <span className="text-[10px] uppercase font-bold px-2 py-0.5 rounded-full bg-amber-50 text-amber-700 border border-amber-200">
+                        Solo lectura
+                      </span>
+                    )}
                   </div>
                   <p className="text-xs text-neutral-500">
                     {activeModalData.profile.roleTitle} · {activeModalData.completed} de {activeModalData.total} completadas ({activeModalData.percent}%)
@@ -401,6 +406,7 @@ export function AppleFitnessRings() {
               ) : (
                 activeModalData.tasks.map((task) => {
                   const isDone = task.status === 'completada';
+                  const isMine = currentUser?.id === task.assigneeId;
 
                   return (
                     <div
@@ -412,28 +418,43 @@ export function AppleFitnessRings() {
                       <div className="flex items-start gap-3 text-left flex-1 min-w-0">
                         <button
                           type="button"
-                          onClick={() => toggleTaskStatus(task.id)}
-                          className="mt-0.5 shrink-0 cursor-pointer"
-                          title={isDone ? 'Marcar como pendiente' : 'Marcar como completada'}
+                          onClick={() => {
+                            if (!isMine) {
+                              showToast(`Esta tarea le corresponde a ${activeModalData.profile.name}. Solo su perfil puede marcarla.`);
+                              return;
+                            }
+                            toggleTaskStatus(task.id);
+                          }}
+                          disabled={!isMine}
+                          className={`mt-0.5 shrink-0 ${isMine ? 'cursor-pointer' : 'cursor-not-allowed opacity-50'}`}
+                          title={isMine ? (isDone ? 'Marcar como pendiente' : 'Marcar como completada') : `Modo solo lectura: tarea de ${activeModalData.profile.name}`}
                         >
                           {isDone ? (
                             <CheckCircle2 className="w-5 h-5 text-black shrink-0" />
-                          ) : (
+                          ) : isMine ? (
                             <Circle className="w-5 h-5 text-neutral-400 hover:text-black shrink-0 transition-colors" />
+                          ) : (
+                            <Lock className="w-4 h-4 text-neutral-400 shrink-0 mt-0.5" />
                           )}
                         </button>
 
                         <div className="min-w-0 flex-1">
                           <div
-                            onClick={() => toggleTaskStatus(task.id)}
-                            className={`text-sm font-medium truncate cursor-pointer ${
-                              isDone ? 'line-through text-neutral-400' : 'text-black'
+                            onClick={() => {
+                              if (!isMine) {
+                                showToast(`Esta tarea le corresponde a ${activeModalData.profile.name}. Solo su perfil puede marcarla.`);
+                                return;
+                              }
+                              toggleTaskStatus(task.id);
+                            }}
+                            className={`text-sm font-medium truncate ${
+                              isDone ? 'line-through text-neutral-400' : isMine ? 'text-black cursor-pointer' : 'text-neutral-700 cursor-default'
                             }`}
                           >
                             {task.title}
                           </div>
                           <div className="text-xs text-neutral-500 mt-0.5">
-                            Vence: {task.dueDate} {task.fichaId && `· Ficha: #${task.fichaId}`}
+                            Vence: {task.dueDate} {task.fichaId && `· Ficha: #${task.fichaId}`} {!isMine && '· (Solo lectura)'}
                           </div>
                         </div>
                       </div>
@@ -450,18 +471,20 @@ export function AppleFitnessRings() {
                             Ver ficha
                           </button>
                         )}
-                        <button
-                          type="button"
-                          onClick={() => {
-                            if (confirm(`¿Deseas eliminar la tarea "${task.title}" definitivamente?`)) {
-                              deleteTask(task.id);
-                            }
-                          }}
-                          className="p-1 rounded-lg text-neutral-400 hover:text-rose-600 hover:bg-rose-50 dark:hover:bg-rose-950/40 transition-colors cursor-pointer"
-                          title="Eliminar tarea definitivamente"
-                        >
-                          <Trash2 className="w-3.5 h-3.5 stroke-[1.8]" />
-                        </button>
+                        {isMine && (
+                          <button
+                            type="button"
+                            onClick={() => {
+                              if (confirm(`¿Deseas eliminar la tarea "${task.title}" definitivamente?`)) {
+                                deleteTask(task.id);
+                              }
+                            }}
+                            className="p-1 rounded-lg text-neutral-400 hover:text-rose-600 hover:bg-rose-50 dark:hover:bg-rose-950/40 transition-colors cursor-pointer"
+                            title="Eliminar tarea definitivamente"
+                          >
+                            <Trash2 className="w-3.5 h-3.5 stroke-[1.8]" />
+                          </button>
+                        )}
                       </div>
                     </div>
                   );
