@@ -672,9 +672,35 @@ export function SoulmarProvider({ children }: { children: React.ReactNode }) {
         }
         previousStage = f.stage;
         fichaTitle = f.title;
+
+        // When moving to 'publicada', update all channels to status: 'publicada'
+        const updatedChannels = { ...f.channels };
+        if (newStage === 'publicada') {
+          const today = getBogotaDateString();
+          Object.keys(updatedChannels).forEach((chKey) => {
+            updatedChannels[chKey] = {
+              ...updatedChannels[chKey],
+              status: 'publicada',
+              publishedDate: updatedChannels[chKey].publishedDate || today,
+              publishedAt: updatedChannels[chKey].publishedAt || new Date().toISOString(),
+            };
+          });
+        } else if (f.stage === 'publicada') {
+          // Reverting from publicada
+          Object.keys(updatedChannels).forEach((chKey) => {
+            if (updatedChannels[chKey].status === 'publicada') {
+              updatedChannels[chKey] = {
+                ...updatedChannels[chKey],
+                status: 'pendiente',
+              };
+            }
+          });
+        }
+
         const updated: EditorialFicha = {
           ...f,
           stage: newStage,
+          channels: updatedChannels,
           changeRequestNote: note !== undefined ? note : f.changeRequestNote,
           version: f.version + 1,
           updatedAt: new Date().toISOString(),
@@ -839,6 +865,23 @@ export function SoulmarProvider({ children }: { children: React.ReactNode }) {
 
         const newStage = allPublished ? 'publicada' : f.stage;
 
+        if (allPublished) {
+          setTasks((prevTasks) =>
+            prevTasks.map((t) => {
+              if (t.fichaId === fichaId && t.status !== 'completada') {
+                const completed = {
+                  ...t,
+                  status: 'completada' as const,
+                  completedAt: new Date().toISOString(),
+                };
+                dbUpsertTask(completed);
+                return completed;
+              }
+              return t;
+            })
+          );
+        }
+
         const updated = {
           ...f,
           channels: updatedChannels,
@@ -938,34 +981,36 @@ export function SoulmarProvider({ children }: { children: React.ReactNode }) {
   }, [logEvent, showToast]);
 
   const toggleTaskStatus = useCallback((taskId: string) => {
-    let blockedAssigneeName: string | null = null;
-    setTasks((prev) => {
-      const target = prev.find((t) => t.id === taskId);
-      if (target && currentUser && target.assigneeId !== currentUser.id) {
-        const assignee = profiles.find((p) => p.id === target.assigneeId);
-        blockedAssigneeName = assignee?.name || 'su responsable';
-        return prev;
-      }
-      return prev.map((t) => {
+    const currentTask = tasks.find((t) => t.id === taskId);
+    if (!currentTask) return;
+
+    const isCurrentlyCompleted = currentTask.status === 'completada';
+    const newStatus: TaskStatus = isCurrentlyCompleted ? 'pendiente' : 'completada';
+    const isNowCompleted = newStatus === 'completada';
+    const nowIso = new Date().toISOString();
+
+    setTasks((prev) =>
+      prev.map((t) => {
         if (t.id !== taskId) return t;
-        const isCurrentlyCompleted = t.status === 'completada';
-        const newStatus = isCurrentlyCompleted ? 'pendiente' : 'completada';
         const updated = {
           ...t,
-          status: newStatus as TaskStatus,
-          completedAt: newStatus === 'completada' ? new Date().toISOString() : undefined,
+          status: newStatus,
+          completedAt: isNowCompleted ? nowIso : undefined,
         };
         dbUpsertTask(updated);
         return updated;
-      });
-    });
+      })
+    );
 
-    if (blockedAssigneeName) {
-      showToast(`Esta tarea le corresponde a ${blockedAssigneeName}. Solo su perfil puede marcarla como lista o pendiente.`);
-      return;
-    }
-    showToast('Estado de tarea actualizado');
-  }, [currentUser, profiles, showToast]);
+    const assigneeName = profiles.find((p) => p.id === currentTask.assigneeId)?.name || 'Responsable';
+    logEvent(
+      isNowCompleted ? 'Tarea completada' : 'Tarea reabierta',
+      'tarea',
+      taskId,
+      `Tarea "${currentTask.title}" marcada como ${isNowCompleted ? 'realizada' : 'pendiente'} (${assigneeName})`
+    );
+    showToast(isNowCompleted ? `Tarea finalizada: ${currentTask.title}` : `Tarea marcada como pendiente`);
+  }, [tasks, profiles, logEvent, showToast]);
 
   const cancelTask = useCallback((taskId: string, reason: string) => {
     setTasks((prev) =>

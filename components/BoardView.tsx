@@ -222,15 +222,7 @@ export function BoardView() {
     };
   };
 
-  const handleToggleTask = (taskId: string, taskAssigneeId: string) => {
-    if (currentUser && taskAssigneeId !== currentUser.id) {
-      const assigneeName =
-        profiles.find((p) => p.id === taskAssigneeId)?.name || 'su responsable';
-      showToast(
-        `Esta tarea le corresponde a ${assigneeName}. Solo su perfil puede marcarla como lista o pendiente.`
-      );
-      return;
-    }
+  const handleToggleTask = (taskId: string, _taskAssigneeId?: string) => {
     toggleTaskStatus(taskId);
   };
 
@@ -244,18 +236,21 @@ export function BoardView() {
   const profileScopeTasks = tasks.filter((t) => {
     if (t.status === 'cancelada') return false;
     if (t.assigneeId !== selectedTaskProfileId) return false;
+    const inCurrentWeek = isDateInWeek(t.dueDate, currentMonday);
+    const wasCompletedThisWeek = Boolean(
+      t.completedAt && isDateInWeek(getBogotaDateString(new Date(t.completedAt)), currentMonday)
+    );
+    const isRolledOver = Boolean(t.isRolledOverToCurrentWeek);
+    const isFichaTask = Boolean(t.fichaId);
+
     if (taskFilter === 'hoy') {
       return (
         t.dueDate === todayBogota ||
-        (t.isRolledOverToCurrentWeek && t.status === 'pendiente') ||
-        (t.fichaId && t.status === 'pendiente')
+        (t.status === 'completada' && Boolean(t.completedAt && t.completedAt.startsWith(todayBogota))) ||
+        (t.status === 'pendiente' && (isRolledOver || isFichaTask))
       );
     }
-    return (
-      isDateInWeek(t.dueDate, currentMonday) ||
-      t.isRolledOverToCurrentWeek ||
-      (t.fichaId && t.status === 'pendiente')
-    );
+    return inCurrentWeek || wasCompletedThisWeek || isRolledOver || isFichaTask;
   });
 
   const pendingTasks = sortTasksByProximity(
@@ -279,14 +274,14 @@ export function BoardView() {
       if (taskFilter === 'hoy') {
         return (
           t.dueDate === todayBogota ||
-          (t.isRolledOverToCurrentWeek && t.status === 'pendiente') ||
-          (t.fichaId && t.status === 'pendiente')
+          Boolean(t.isRolledOverToCurrentWeek) ||
+          Boolean(t.fichaId)
         );
       }
       return (
         isDateInWeek(t.dueDate, currentMonday) ||
-        t.isRolledOverToCurrentWeek ||
-        (t.fichaId && t.status === 'pendiente')
+        Boolean(t.isRolledOverToCurrentWeek) ||
+        Boolean(t.fichaId)
       );
     }).length;
   };
@@ -644,35 +639,20 @@ export function BoardView() {
                         className="p-2.5 rounded-2xl hover:bg-black/[0.03] dark:hover:bg-white/[0.04] flex items-center justify-between gap-3 transition-colors group"
                       >
                         <div className="flex items-center gap-3 min-w-0 flex-1">
-                          {/* Apple Checkbox with safety protection */}
+                          {/* Apple Checkbox */}
                           <button
                             type="button"
                             onClick={() => handleToggleTask(task.id, task.assigneeId)}
-                            disabled={!isMine}
-                            className={`w-4.5 h-4.5 rounded-full border-2 transition-all flex items-center justify-center shrink-0 active:scale-90 ${
-                              isMine
-                                ? 'border-neutral-300 dark:border-neutral-600 hover:border-black dark:hover:border-white cursor-pointer'
-                                : 'border-neutral-200 dark:border-neutral-700 opacity-40 cursor-not-allowed'
-                            }`}
+                            className="w-4.5 h-4.5 rounded-full border-2 border-neutral-300 dark:border-neutral-600 hover:border-black dark:hover:border-white transition-all flex items-center justify-center shrink-0 active:scale-90 cursor-pointer"
                             aria-label="Marcar como completada"
-                            title={
-                              isMine
-                                ? 'Marcar como completada'
-                                : `Esta tarea le corresponde a ${activeTaskProfile.name}`
-                            }
-                          >
-                            {!isMine && <Lock className="w-2.5 h-2.5 text-neutral-400" />}
-                          </button>
+                            title="Marcar como completada"
+                          />
 
                           {/* Title and Due Date Badge */}
                           <div className="min-w-0 flex-1">
                             <div
-                              onClick={() => isMine && handleToggleTask(task.id, task.assigneeId)}
-                              className={`text-xs font-semibold truncate ${
-                                isMine
-                                  ? 'text-neutral-900 dark:text-neutral-100 hover:text-black dark:hover:text-white cursor-pointer'
-                                  : 'text-neutral-700 dark:text-neutral-300 cursor-default'
-                              }`}
+                              onClick={() => handleToggleTask(task.id, task.assigneeId)}
+                              className="text-xs font-semibold truncate text-neutral-900 dark:text-neutral-100 hover:text-black dark:hover:text-white cursor-pointer"
                             >
                               {task.title}
                             </div>
@@ -787,25 +767,14 @@ export function BoardView() {
                               <button
                                 type="button"
                                 onClick={() => handleToggleTask(task.id, task.assigneeId)}
-                                disabled={!isMine}
-                                className={`w-4 h-4 rounded-full flex items-center justify-center shrink-0 ${
-                                  isMine
-                                    ? 'bg-emerald-500/20 text-emerald-600 dark:text-emerald-400 hover:bg-emerald-500/30 cursor-pointer'
-                                    : 'bg-neutral-200 dark:bg-neutral-800 text-neutral-400 opacity-50 cursor-not-allowed'
-                                }`}
-                                title={
-                                  isMine
-                                    ? 'Marcar como pendiente'
-                                    : `Solo ${activeTaskProfile.name} puede desmarcar esta tarea`
-                                }
+                                className="w-4 h-4 rounded-full flex items-center justify-center shrink-0 bg-emerald-500/20 text-emerald-600 dark:text-emerald-400 hover:bg-emerald-500/30 cursor-pointer"
+                                title="Marcar como pendiente"
                               >
                                 <Check className="w-2.5 h-2.5 stroke-[3]" />
                               </button>
                               <span
-                                onClick={() => isMine && handleToggleTask(task.id, task.assigneeId)}
-                                className={`text-xs line-through text-neutral-400 truncate ${
-                                  isMine ? 'cursor-pointer' : 'cursor-default'
-                                }`}
+                                onClick={() => handleToggleTask(task.id, task.assigneeId)}
+                                className="text-xs line-through text-neutral-400 truncate cursor-pointer hover:text-neutral-600 dark:hover:text-neutral-300"
                               >
                                 {task.title}
                               </span>

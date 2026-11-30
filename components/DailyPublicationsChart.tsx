@@ -58,12 +58,14 @@ export function DailyPublicationsChart() {
   const pointsData: PointData[] = useMemo(() => {
     // Helper to check if a ficha matches channel filter
     const getPublishedChannels = (ficha: (typeof fichas)[0], targetDateStr?: string) => {
+      const isFichaPublished = ficha.stage === 'publicada';
       const channels = Object.values(ficha.channels || {});
       return channels.filter((ch) => {
-        if (ch.status !== 'publicada') return false;
+        const isChannelPublished = ch.status === 'publicada' || isFichaPublished;
+        if (!isChannelPublished) return false;
         if (selectedChannel !== 'todos' && ch.channelId !== selectedChannel) return false;
         if (targetDateStr) {
-          const d = ch.publishedDate || ch.scheduledDate;
+          const d = ch.publishedDate || ch.scheduledDate || getBogotaDateString(new Date(ficha.updatedAt));
           return d === targetDateStr;
         }
         return true;
@@ -143,11 +145,13 @@ export function DailyPublicationsChart() {
         const itemsMap = new Map<string, ChartItem>();
 
         fichas.forEach((ficha) => {
+          const isFichaPublished = ficha.stage === 'publicada';
           const channels = Object.values(ficha.channels || {});
           channels.forEach((ch) => {
-            if (ch.status !== 'publicada') return false;
-            if (selectedChannel !== 'todos' && ch.channelId !== selectedChannel) return false;
-            const pDate = ch.publishedDate || ch.scheduledDate;
+            const isChannelPublished = ch.status === 'publicada' || isFichaPublished;
+            if (!isChannelPublished) return;
+            if (selectedChannel !== 'todos' && ch.channelId !== selectedChannel) return;
+            const pDate = ch.publishedDate || ch.scheduledDate || getBogotaDateString(new Date(ficha.updatedAt));
             if (pDate && pDate.startsWith(`${selectedYear}-11`)) {
               const day = parseInt(pDate.split('-')[2], 10);
               if (day >= w.start && day <= w.end && !itemsMap.has(ficha.id)) {
@@ -189,11 +193,13 @@ export function DailyPublicationsChart() {
       const itemsMap = new Map<string, ChartItem>();
 
       fichas.forEach((ficha) => {
+        const isFichaPublished = ficha.stage === 'publicada';
         const channels = Object.values(ficha.channels || {});
         channels.forEach((ch) => {
-          if (ch.status !== 'publicada') return false;
-          if (selectedChannel !== 'todos' && ch.channelId !== selectedChannel) return false;
-          const pDate = ch.publishedDate || ch.scheduledDate;
+          const isChannelPublished = ch.status === 'publicada' || isFichaPublished;
+          if (!isChannelPublished) return;
+          if (selectedChannel !== 'todos' && ch.channelId !== selectedChannel) return;
+          const pDate = ch.publishedDate || ch.scheduledDate || getBogotaDateString(new Date(ficha.updatedAt));
           if (pDate && pDate.startsWith(prefix) && !itemsMap.has(ficha.id)) {
             itemsMap.set(ficha.id, {
               fichaId: ficha.id,

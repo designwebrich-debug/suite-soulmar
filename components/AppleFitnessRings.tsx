@@ -2,6 +2,7 @@
 
 import React, { useState } from 'react';
 import { useSoulmar } from '@/context/soulmar-context';
+import { WeeklyTask } from '@/types/soulmar';
 import { getWeekMonday, isDateInWeek, formatWeekRange, getBogotaDateString } from '@/lib/date-utils';
 import { CheckCircle2, Circle, X, AlertCircle, ArrowRight, BarChart2, Lock, Trash2 } from 'lucide-react';
 
@@ -150,30 +151,29 @@ export function AppleFitnessRings() {
   const currentMonday = getWeekMonday();
   const [selectedProfileId, setSelectedProfileId] = useState<string | null>(null);
 
-  // Compute profile 1: Rich Moshe (Color LIMA #C1FF38)
-  const richProfile = profiles.find((p) => p.id === 'rich-moshe') || profiles[0];
-  const richTasks = tasks.filter((t) => {
-    if (t.assigneeId !== richProfile.id) return false;
+  // Scope tasks for Apple Fitness Rings
+  const isTaskInRingScope = (t: WeeklyTask, profileId: string) => {
+    if (t.assigneeId !== profileId) return false;
     if (t.status === 'cancelada') return false;
     const inCurrentWeek = isDateInWeek(t.dueDate, currentMonday);
-    const isRolledOver = t.isRolledOverToCurrentWeek && t.status !== 'completada';
-    const isPendingIdea = Boolean(t.fichaId && t.status === 'pendiente');
-    return inCurrentWeek || isRolledOver || isPendingIdea;
-  });
+    const wasCompletedThisWeek = Boolean(
+      t.completedAt && isDateInWeek(getBogotaDateString(new Date(t.completedAt)), currentMonday)
+    );
+    const isRolledOver = Boolean(t.isRolledOverToCurrentWeek);
+    const isFichaTask = Boolean(t.fichaId);
+    return inCurrentWeek || wasCompletedThisWeek || isRolledOver || isFichaTask;
+  };
+
+  // Compute profile 1: Rich Moshe (Color LIMA #C1FF38)
+  const richProfile = profiles.find((p) => p.id === 'rich-moshe') || profiles[0];
+  const richTasks = tasks.filter((t) => isTaskInRingScope(t, richProfile.id));
   const richTotal = richTasks.length;
   const richCompleted = richTasks.filter((t) => t.status === 'completada').length;
   const richPercent = richTotal > 0 ? Math.round((richCompleted / richTotal) * 100) : 0;
 
   // Compute profile 2: Dra. Mariana Caicedo (Color LAVANDA #A78BF7)
   const marianaProfile = profiles.find((p) => p.id === 'mariana-caicedo') || profiles[1];
-  const marianaTasks = tasks.filter((t) => {
-    if (t.assigneeId !== marianaProfile.id) return false;
-    if (t.status === 'cancelada') return false;
-    const inCurrentWeek = isDateInWeek(t.dueDate, currentMonday);
-    const isRolledOver = t.isRolledOverToCurrentWeek && t.status !== 'completada';
-    const isPendingIdea = Boolean(t.fichaId && t.status === 'pendiente');
-    return inCurrentWeek || isRolledOver || isPendingIdea;
-  });
+  const marianaTasks = tasks.filter((t) => isTaskInRingScope(t, marianaProfile.id));
   const marianaTotal = marianaTasks.length;
   const marianaCompleted = marianaTasks.filter((t) => t.status === 'completada').length;
   const marianaPercent = marianaTotal > 0 ? Math.round((marianaCompleted / marianaTotal) * 100) : 0;
@@ -378,11 +378,6 @@ export function AppleFitnessRings() {
                     <h3 className="font-semibold text-base text-black">
                       Tareas de {activeModalData.profile.id === 'mariana-caicedo' ? 'Dra. Mariana' : activeModalData.profile.name}
                     </h3>
-                    {currentUser?.id !== activeModalData.profile.id && (
-                      <span className="text-[10px] uppercase font-bold px-2 py-0.5 rounded-full bg-neutral-100 text-neutral-600 border border-neutral-200">
-                        Solo lectura
-                      </span>
-                    )}
                   </div>
                   <p className="text-xs text-neutral-500">
                     {activeModalData.profile.roleTitle} · {activeModalData.completed} de {activeModalData.total} completadas ({activeModalData.percent}%)
@@ -406,7 +401,6 @@ export function AppleFitnessRings() {
               ) : (
                 activeModalData.tasks.map((task) => {
                   const isDone = task.status === 'completada';
-                  const isMine = currentUser?.id === task.assigneeId;
 
                   return (
                     <div
@@ -418,43 +412,28 @@ export function AppleFitnessRings() {
                       <div className="flex items-start gap-3 text-left flex-1 min-w-0">
                         <button
                           type="button"
-                          onClick={() => {
-                            if (!isMine) {
-                              showToast(`Esta tarea le corresponde a ${activeModalData.profile.name}. Solo su perfil puede marcarla.`);
-                              return;
-                            }
-                            toggleTaskStatus(task.id);
-                          }}
-                          disabled={!isMine}
-                          className={`mt-0.5 shrink-0 ${isMine ? 'cursor-pointer' : 'cursor-not-allowed opacity-50'}`}
-                          title={isMine ? 'Marcar tarea' : `Solo ${activeModalData.profile.name} puede marcar esta tarea`}
+                          onClick={() => toggleTaskStatus(task.id)}
+                          className="mt-0.5 shrink-0 cursor-pointer"
+                          title={isDone ? 'Marcar como pendiente' : 'Marcar como completada'}
                         >
                           {isDone ? (
                             <CheckCircle2 className="w-5 h-5 text-black shrink-0" />
-                          ) : isMine ? (
-                            <Circle className="w-5 h-5 text-neutral-400 group-hover:text-black shrink-0 transition-colors" />
                           ) : (
-                            <Lock className="w-4 h-4 text-neutral-400 shrink-0 mt-0.5" />
+                            <Circle className="w-5 h-5 text-neutral-400 hover:text-black shrink-0 transition-colors" />
                           )}
                         </button>
 
                         <div className="min-w-0 flex-1">
                           <div
-                            onClick={() => {
-                              if (!isMine) {
-                                showToast(`Esta tarea le corresponde a ${activeModalData.profile.name}. Solo su perfil puede marcarla.`);
-                                return;
-                              }
-                              toggleTaskStatus(task.id);
-                            }}
-                            className={`text-sm font-medium truncate ${
-                              isDone ? 'line-through text-neutral-400' : isMine ? 'text-black cursor-pointer' : 'text-neutral-700 cursor-default'
+                            onClick={() => toggleTaskStatus(task.id)}
+                            className={`text-sm font-medium truncate cursor-pointer ${
+                              isDone ? 'line-through text-neutral-400' : 'text-black'
                             }`}
                           >
                             {task.title}
                           </div>
                           <div className="text-xs text-neutral-500 mt-0.5">
-                            Vence: {task.dueDate} {task.fichaId && `· Ficha: #${task.fichaId}`} {!isMine && '· (Solo lectura)'}
+                            Vence: {task.dueDate} {task.fichaId && `· Ficha: #${task.fichaId}`}
                           </div>
                         </div>
                       </div>
