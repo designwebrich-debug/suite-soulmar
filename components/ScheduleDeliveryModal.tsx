@@ -396,15 +396,15 @@ export function ScheduleDeliveryModal({
     }
 
     // Linked production task in "Tareas pendientes"
-    if (createProductionTask) {
+    if (createProductionTask || mode === 'nueva') {
       const channelObj = CHANNELS_CONFIG.find((ch) => ch.id === selectedChannel);
       const channelLabel = channelObj ? channelObj.name : selectedChannel;
       createTask({
-        title: `Publicar en ${channelLabel}: ${finalTitle}`,
+        title: mode === 'nueva' ? finalTitle : `Publicar en ${channelLabel}: ${finalTitle}`,
         assigneeId,
-        dueDate: scheduledDate,
+        dueDate: scheduledDate || todayBogota,
         fichaId: targetFichaId,
-        isRolledOverToCurrentWeek: false,
+        isRolledOverToCurrentWeek: true,
       });
     }
 
@@ -442,10 +442,10 @@ export function ScheduleDeliveryModal({
             </div>
             <div>
               <h2 className="text-[17px] font-semibold tracking-tight text-neutral-900 dark:text-neutral-100 leading-tight">
-                Crear eventos
+                {mode === 'nueva' ? 'Nueva idea / Evento' : 'Crear eventos'}
               </h2>
               <p className="text-[11px] font-medium text-neutral-400 dark:text-neutral-500">
-                Agenda de eventos · Suite Soulmar
+                {mode === 'nueva' ? 'Crear idea y asignar tarea · Suite Soulmar' : 'Agenda de eventos · Suite Soulmar'}
               </p>
             </div>
           </div>

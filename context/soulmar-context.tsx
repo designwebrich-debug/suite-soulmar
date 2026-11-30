@@ -531,7 +531,7 @@ export function SoulmarProvider({ children }: { children: React.ReactNode }) {
         dueDate: taskDueDate,
         status: 'pendiente',
         fichaId: uniqueId,
-        isRolledOverToCurrentWeek: false,
+        isRolledOverToCurrentWeek: true,
         createdAt: new Date().toISOString(),
       };
       setTasks((prev) => [newTask, ...prev]);

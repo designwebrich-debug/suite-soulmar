@@ -157,7 +157,8 @@ export function AppleFitnessRings() {
     if (t.status === 'cancelada') return false;
     const inCurrentWeek = isDateInWeek(t.dueDate, currentMonday);
     const isRolledOver = t.isRolledOverToCurrentWeek && t.status !== 'completada';
-    return inCurrentWeek || isRolledOver;
+    const isPendingIdea = Boolean(t.fichaId && t.status === 'pendiente');
+    return inCurrentWeek || isRolledOver || isPendingIdea;
   });
   const richTotal = richTasks.length;
   const richCompleted = richTasks.filter((t) => t.status === 'completada').length;
@@ -170,7 +171,8 @@ export function AppleFitnessRings() {
     if (t.status === 'cancelada') return false;
     const inCurrentWeek = isDateInWeek(t.dueDate, currentMonday);
     const isRolledOver = t.isRolledOverToCurrentWeek && t.status !== 'completada';
-    return inCurrentWeek || isRolledOver;
+    const isPendingIdea = Boolean(t.fichaId && t.status === 'pendiente');
+    return inCurrentWeek || isRolledOver || isPendingIdea;
   });
   const marianaTotal = marianaTasks.length;
   const marianaCompleted = marianaTasks.filter((t) => t.status === 'completada').length;

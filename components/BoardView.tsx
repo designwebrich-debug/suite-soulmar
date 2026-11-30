@@ -247,10 +247,15 @@ export function BoardView() {
     if (taskFilter === 'hoy') {
       return (
         t.dueDate === todayBogota ||
-        (t.isRolledOverToCurrentWeek && t.status === 'pendiente')
+        (t.isRolledOverToCurrentWeek && t.status === 'pendiente') ||
+        (t.fichaId && t.status === 'pendiente')
       );
     }
-    return isDateInWeek(t.dueDate, currentMonday) || t.isRolledOverToCurrentWeek;
+    return (
+      isDateInWeek(t.dueDate, currentMonday) ||
+      t.isRolledOverToCurrentWeek ||
+      (t.fichaId && t.status === 'pendiente')
+    );
   });
 
   const pendingTasks = sortTasksByProximity(
@@ -274,10 +279,15 @@ export function BoardView() {
       if (taskFilter === 'hoy') {
         return (
           t.dueDate === todayBogota ||
-          (t.isRolledOverToCurrentWeek && t.status === 'pendiente')
+          (t.isRolledOverToCurrentWeek && t.status === 'pendiente') ||
+          (t.fichaId && t.status === 'pendiente')
         );
       }
-      return isDateInWeek(t.dueDate, currentMonday) || t.isRolledOverToCurrentWeek;
+      return (
+        isDateInWeek(t.dueDate, currentMonday) ||
+        t.isRolledOverToCurrentWeek ||
+        (t.fichaId && t.status === 'pendiente')
+      );
     }).length;
   };
 
