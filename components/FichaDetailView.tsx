@@ -32,6 +32,7 @@ import {
   UploadCloud,
   ChevronDown,
   Lock,
+  ShieldAlert,
   Trash2,
 } from 'lucide-react';
 import { getBogotaDateString, formatShortDate } from '@/lib/date-utils';
@@ -63,6 +64,9 @@ export function FichaDetailView({ fichaId }: Props) {
   } = useSoulmar();
 
   const ficha = fichas.find((f) => f.id === fichaId);
+  const isOwner = !currentUser || !ficha || ficha.assigneeId === currentUser.id;
+  const ownerProfile = ficha ? profiles.find((p) => p.id === ficha.assigneeId) : null;
+  const ownerName = ownerProfile?.name || 'su responsable';
 
   // Form state
   const [title, setTitle] = useState('');
@@ -115,6 +119,10 @@ export function FichaDetailView({ fichaId }: Props) {
   const [isDraggingCover, setIsDraggingCover] = useState(false);
 
   const handleCoverUpload = (file: File) => {
+    if (!isOwner) {
+      showToast(`Modo solo lectura: solo ${ownerName} puede cambiar la portada de esta ficha.`);
+      return;
+    }
     if (!file.type.startsWith('image/')) {
       showToast('Por favor selecciona una imagen válida (PNG, JPEG, WebP)');
       return;
@@ -133,6 +141,7 @@ export function FichaDetailView({ fichaId }: Props) {
 
   const handleDragOver = (e: React.DragEvent) => {
     e.preventDefault();
+    if (!isOwner) return;
     setIsDraggingCover(true);
   };
 
@@ -144,6 +153,10 @@ export function FichaDetailView({ fichaId }: Props) {
   const handleDrop = (e: React.DragEvent) => {
     e.preventDefault();
     setIsDraggingCover(false);
+    if (!isOwner) {
+      showToast(`Modo solo lectura: solo ${ownerName} puede modificar esta ficha.`);
+      return;
+    }
     const file = e.dataTransfer.files?.[0];
     if (file) handleCoverUpload(file);
   };
@@ -191,6 +204,10 @@ export function FichaDetailView({ fichaId }: Props) {
 
   // Save changes
   const handleSaveAll = () => {
+    if (!isOwner) {
+      showToast(`Modo solo lectura: solo ${ownerName} puede editar esta ficha.`);
+      return;
+    }
     const parsedHashtags = hashtagsStr
       .split(/[\s,]+/)
       .map((h) => h.trim())
@@ -224,16 +241,28 @@ export function FichaDetailView({ fichaId }: Props) {
     }
   };
 
-  // Stage transition triggers
+  // Stage transition triggers (strictly locked to assigned owner)
   const handleSendToProduccion = () => {
+    if (!isOwner) {
+      showToast(`Solo ${ownerName} puede cambiar la etapa de esta pieza.`);
+      return;
+    }
     changeFichaStage(ficha.id, 'produccion');
   };
 
   const handleSendToRevision = () => {
+    if (!isOwner) {
+      showToast(`Solo ${ownerName} puede cambiar la etapa de esta pieza.`);
+      return;
+    }
     changeFichaStage(ficha.id, 'revision');
   };
 
   const handleRequestChanges = () => {
+    if (!isOwner) {
+      showToast(`Solo ${ownerName} puede cambiar la etapa de esta pieza.`);
+      return;
+    }
     if (!changeNote.trim()) {
       showToast('Por favor escribe la nota de ajustes solicitados.');
       return;
@@ -245,6 +274,10 @@ export function FichaDetailView({ fichaId }: Props) {
   };
 
   const handleApprove = () => {
+    if (!isOwner) {
+      showToast(`Solo ${ownerName} puede cambiar la etapa de esta pieza.`);
+      return;
+    }
     if (ficha.stage === 'aprobada') {
       showToast('Esta pieza ya se encuentra aprobada.');
       return;
@@ -255,6 +288,10 @@ export function FichaDetailView({ fichaId }: Props) {
 
   // Channel toggling
   const toggleChannelActivation = (channelId: string) => {
+    if (!isOwner) {
+      showToast(`Modo solo lectura: solo ${ownerName} puede gestionar canales en esta ficha.`);
+      return;
+    }
     const existing = ficha.channels[channelId];
     if (existing) {
       // If channel is already present, we can mark it or remove it if not published
@@ -280,6 +317,7 @@ export function FichaDetailView({ fichaId }: Props) {
 
   // Schedule channel
   const handleSaveSchedule = (channelId: string) => {
+    if (!isOwner) return;
     updateChannelSchedule(ficha.id, channelId, {
       scheduledDate: scheduleDate,
       scheduledTime: scheduleTime,
@@ -289,6 +327,7 @@ export function FichaDetailView({ fichaId }: Props) {
 
   // Register publication
   const handleSavePublication = (channelId: string) => {
+    if (!isOwner) return;
     registerChannelPublication(ficha.id, channelId, {
       publishedDate: publishDate,
       publishedUrl: publishUrl.trim(),
@@ -299,6 +338,7 @@ export function FichaDetailView({ fichaId }: Props) {
 
   // Cancel channel
   const handleSaveCancellation = (channelId: string) => {
+    if (!isOwner) return;
     if (!cancelReason.trim()) {
       showToast('Ingresa un motivo para la cancelación.');
       return;
@@ -311,6 +351,10 @@ export function FichaDetailView({ fichaId }: Props) {
   // Add task inside ficha
   const handleAddTask = (e: React.FormEvent) => {
     e.preventDefault();
+    if (!isOwner) {
+      showToast(`Modo solo lectura: solo ${ownerName} puede añadir tareas en esta ficha.`);
+      return;
+    }
     if (!newTaskTitle.trim()) return;
     createTask({
       title: newTaskTitle.trim(),
@@ -331,6 +375,10 @@ export function FichaDetailView({ fichaId }: Props) {
 
   // Delete ficha
   const handleDeleteFicha = () => {
+    if (!isOwner) {
+      showToast(`Solo ${ownerName} puede eliminar esta ficha.`);
+      return;
+    }
     if (confirm(`¿Estás seguro de que deseas eliminar la ficha "${ficha.title}"? Esta acción eliminará permanentemente la ficha y sus programaciones.`)) {
       deleteFicha(ficha.id);
       closeFicha();
@@ -369,25 +417,49 @@ export function FichaDetailView({ fichaId }: Props) {
           </div>
         </div>
 
-        {/* Save & Delete actions */}
+        {/* Save & Delete actions (ONLY for assigned owner; Solo lectura badge for others) */}
         <div className="flex items-center gap-2.5">
-          <button
-            type="button"
-            onClick={handleDeleteFicha}
-            className="w-10 h-10 rounded-full border border-rose-200/80 dark:border-rose-900/50 text-rose-600 dark:text-rose-400 hover:bg-rose-50 dark:hover:bg-rose-950/40 flex items-center justify-center transition-all cursor-pointer shadow-2xs hover:scale-105 active:scale-95"
-            title="Eliminar esta ficha"
-          >
-            <Trash2 className="w-4 h-4" />
-          </button>
-          <button
-            onClick={handleSaveAll}
-            className="px-5 py-2.5 rounded-full bg-black hover:bg-neutral-800 dark:bg-white dark:hover:bg-neutral-100 text-white dark:text-black text-xs font-semibold flex items-center gap-2 cursor-pointer shadow-sm hover:shadow-md active:scale-95 transition-all"
-          >
-            <Save className="w-3.5 h-3.5" />
-            <span>Guardar cambios</span>
-          </button>
+          {isOwner ? (
+            <>
+              <button
+                type="button"
+                onClick={handleDeleteFicha}
+                className="w-10 h-10 rounded-full border border-rose-200/80 dark:border-rose-900/50 text-rose-600 dark:text-rose-400 hover:bg-rose-50 dark:hover:bg-rose-950/40 flex items-center justify-center transition-all cursor-pointer shadow-2xs hover:scale-105 active:scale-95"
+                title="Eliminar esta ficha"
+              >
+                <Trash2 className="w-4 h-4" />
+              </button>
+              <button
+                onClick={handleSaveAll}
+                className="px-5 py-2.5 rounded-full bg-black hover:bg-neutral-800 dark:bg-white dark:hover:bg-neutral-100 text-white dark:text-black text-xs font-semibold flex items-center gap-2 cursor-pointer shadow-sm hover:shadow-md active:scale-95 transition-all"
+              >
+                <Save className="w-3.5 h-3.5" />
+                <span>Guardar cambios</span>
+              </button>
+            </>
+          ) : (
+            <div className="px-4 py-2 rounded-full bg-amber-50 dark:bg-amber-950/40 border border-amber-200/80 dark:border-amber-800/50 text-amber-800 dark:text-amber-300 text-xs font-semibold flex items-center gap-2 shadow-2xs">
+              <Lock className="w-3.5 h-3.5" />
+              <span>Solo lectura</span>
+            </div>
+          )}
         </div>
       </div>
+
+      {/* Prominent Solo Lectura Banner when viewing another user's ficha */}
+      {!isOwner && (
+        <div className="px-4 py-3 rounded-2xl bg-amber-50/90 dark:bg-amber-950/30 border border-amber-200/80 dark:border-amber-800/50 flex flex-wrap items-center justify-between gap-2 shadow-2xs">
+          <div className="flex items-center gap-2.5 text-xs text-amber-900 dark:text-amber-200">
+            <ShieldAlert className="w-4 h-4 text-amber-600 dark:text-amber-400 shrink-0" />
+            <span>
+              Esta ficha le corresponde a <strong>{ownerName}</strong> (Modo solo lectura). Solo su perfil asignado puede editar la información, gestionar canales o cambiar su estado.
+            </span>
+          </div>
+          <span className="px-2.5 py-0.5 rounded-full text-[10px] font-bold uppercase tracking-wider bg-amber-200/70 dark:bg-amber-800/50 text-amber-900 dark:text-amber-200">
+            SOLO LECTURA
+          </span>
+        </div>
+      )}
 
       {/* Progress Milestone Bar */}
       <div className="rounded-3xl bg-white dark:bg-[#1A1A1E] border border-black/[0.06] dark:border-white/[0.08] shadow-[0_4px_24px_rgba(0,0,0,0.03)] p-4">
@@ -436,16 +508,18 @@ export function FichaDetailView({ fichaId }: Props) {
 
             {/* Interactive Clickable & Draggable Cover Upload Box */}
             <div
-              onClick={() => coverFileInputRef.current?.click()}
+              onClick={() => isOwner && coverFileInputRef.current?.click()}
               onDragOver={handleDragOver}
               onDragLeave={handleDragLeave}
               onDrop={handleDrop}
-              className={`relative rounded-2xl overflow-hidden aspect-4/5 flex flex-col items-center justify-center border-2 border-dashed transition-all cursor-pointer group ${
-                isDraggingCover
+              className={`relative rounded-2xl overflow-hidden aspect-4/5 flex flex-col items-center justify-center border-2 border-dashed transition-all group ${
+                isOwner ? 'cursor-pointer' : 'cursor-default'
+              } ${
+                isDraggingCover && isOwner
                   ? 'border-black dark:border-white bg-neutral-100 dark:bg-white/10 scale-[1.01]'
                   : mainCoverUrl
                   ? 'border-transparent bg-neutral-900 shadow-md'
-                  : 'border-neutral-300 dark:border-white/20 hover:border-black/50 dark:hover:border-white/40 bg-neutral-50/80 dark:bg-white/[0.02] hover:bg-neutral-100/70 dark:hover:bg-white/[0.05] shadow-2xs'
+                  : 'border-neutral-300 dark:border-white/20 bg-neutral-50/80 dark:bg-white/[0.02] shadow-2xs'
               }`}
             >
               {mainCoverUrl ? (
@@ -453,69 +527,77 @@ export function FichaDetailView({ fichaId }: Props) {
                   <img
                     src={mainCoverUrl}
                     alt={title}
-                    className="w-full h-full object-cover transition-transform group-hover:scale-105 duration-300"
+                    className={`w-full h-full object-cover transition-transform duration-300 ${isOwner ? 'group-hover:scale-105' : ''}`}
                   />
-                  {/* Subtle Apple Hover Overlay */}
-                  <div className="absolute inset-0 bg-black/50 opacity-0 group-hover:opacity-100 transition-opacity flex flex-col items-center justify-center gap-2 p-4 text-center">
-                    <div className="w-11 h-11 rounded-full bg-white/20 backdrop-blur-md flex items-center justify-center text-white shadow-xs">
-                      <Upload className="w-5 h-5" />
+                  {/* Subtle Apple Hover Overlay (owner only) */}
+                  {isOwner && (
+                    <div className="absolute inset-0 bg-black/50 opacity-0 group-hover:opacity-100 transition-opacity flex flex-col items-center justify-center gap-2 p-4 text-center">
+                      <div className="w-11 h-11 rounded-full bg-white/20 backdrop-blur-md flex items-center justify-center text-white shadow-xs">
+                        <Upload className="w-5 h-5" />
+                      </div>
+                      <span className="text-xs font-semibold text-white">
+                        Haz clic para cambiar imagen
+                      </span>
+                      <span className="text-[10px] text-white/80">
+                        PNG, JPEG o WebP
+                      </span>
                     </div>
-                    <span className="text-xs font-semibold text-white">
-                      Haz clic para cambiar imagen
-                    </span>
-                    <span className="text-[10px] text-white/80">
-                      PNG, JPEG o WebP
-                    </span>
-                  </div>
+                  )}
                 </>
               ) : (
                 <div className="flex flex-col items-center justify-center p-6 text-center space-y-3">
-                  <div className="w-14 h-14 rounded-2xl bg-white dark:bg-white/10 shadow-xs border border-black/5 flex items-center justify-center text-neutral-400 group-hover:text-black dark:group-hover:text-white group-hover:scale-110 transition-all">
+                  <div className="w-14 h-14 rounded-2xl bg-white dark:bg-white/10 shadow-xs border border-black/5 flex items-center justify-center text-neutral-400 transition-all">
                     <ImagePlus className="w-7 h-7" />
                   </div>
                   <div>
-                    <span className="text-xs font-bold text-neutral-800 dark:text-neutral-200 block group-hover:underline">
-                      Subir diseño de portada
+                    <span className="text-xs font-bold text-neutral-800 dark:text-neutral-200 block">
+                      {isOwner ? 'Subir diseño de portada' : 'Sin portada asignada'}
                     </span>
-                    <span className="text-[11px] text-neutral-400 block mt-0.5">
-                      Haz clic aquí o arrastra tu archivo (PNG, JPEG)
-                    </span>
+                    {isOwner && (
+                      <span className="text-[11px] text-neutral-400 block mt-0.5">
+                        Haz clic aquí o arrastra tu archivo (PNG, JPEG)
+                      </span>
+                    )}
                   </div>
-                  <span className="px-3.5 py-1.5 rounded-full text-[11px] font-semibold bg-neutral-200/70 dark:bg-white/10 text-neutral-800 dark:text-neutral-200 shadow-2xs">
-                    Elegir imagen
-                  </span>
+                  {isOwner && (
+                    <span className="px-3.5 py-1.5 rounded-full text-[11px] font-semibold bg-neutral-200/70 dark:bg-white/10 text-neutral-800 dark:text-neutral-200 shadow-2xs">
+                      Elegir imagen
+                    </span>
+                  )}
                 </div>
               )}
             </div>
 
-            {/* Action Buttons under Cover */}
-            <div className="flex items-center gap-2 pt-1">
-              <button
-                type="button"
-                onClick={() => coverFileInputRef.current?.click()}
-                className="flex-1 py-2.5 px-3 rounded-2xl bg-neutral-100 hover:bg-neutral-200 dark:bg-white/10 dark:hover:bg-white/15 text-neutral-800 dark:text-neutral-200 text-xs font-semibold flex items-center justify-center gap-2 transition-all cursor-pointer shadow-2xs"
-              >
-                <Upload className="w-3.5 h-3.5" />
-                <span>{mainCoverUrl ? 'Cambiar archivo' : 'Subir archivo (PNG/JPG)'}</span>
-              </button>
-              {mainCoverUrl && (
+            {/* Action Buttons under Cover (owner only) */}
+            {isOwner && (
+              <div className="flex items-center gap-2 pt-1">
                 <button
                   type="button"
-                  onClick={() => {
-                    setMainCoverUrl('');
-                    updateFicha(ficha.id, { mainCoverUrl: undefined }, ficha.version);
-                    showToast('Portada eliminada');
-                  }}
-                  className="py-2.5 px-3 rounded-2xl bg-rose-50 hover:bg-rose-100 dark:bg-rose-950/40 text-rose-600 dark:text-rose-400 text-xs font-semibold transition-all cursor-pointer"
-                  title="Eliminar portada actual"
+                  onClick={() => coverFileInputRef.current?.click()}
+                  className="flex-1 py-2.5 px-3 rounded-2xl bg-neutral-100 hover:bg-neutral-200 dark:bg-white/10 dark:hover:bg-white/15 text-neutral-800 dark:text-neutral-200 text-xs font-semibold flex items-center justify-center gap-2 transition-all cursor-pointer shadow-2xs"
                 >
-                  <Trash2 className="w-3.5 h-3.5" />
+                  <Upload className="w-3.5 h-3.5" />
+                  <span>{mainCoverUrl ? 'Cambiar archivo' : 'Subir archivo (PNG/JPG)'}</span>
                 </button>
-              )}
-            </div>
+                {mainCoverUrl && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setMainCoverUrl('');
+                      updateFicha(ficha.id, { mainCoverUrl: undefined }, ficha.version);
+                      showToast('Portada eliminada');
+                    }}
+                    className="py-2.5 px-3 rounded-2xl bg-rose-50 hover:bg-rose-100 dark:bg-rose-950/40 text-rose-600 dark:text-rose-400 text-xs font-semibold transition-all cursor-pointer"
+                    title="Eliminar portada actual"
+                  >
+                    <Trash2 className="w-3.5 h-3.5" />
+                  </button>
+                )}
+              </div>
+            )}
 
-            {/* Quick Assets Library Picker (if assets exist) */}
-            {assets.length > 0 && (
+            {/* Quick Assets Library Picker (owner only, if assets exist) */}
+            {isOwner && assets.length > 0 && (
               <div className="pt-2 border-t border-black/[0.04] dark:border-white/[0.06]">
                 <label className="text-[10px] font-bold text-neutral-400 uppercase tracking-wider block mb-2">
                   O seleccionar de Biblioteca ({assets.length})
@@ -634,104 +716,113 @@ export function FichaDetailView({ fichaId }: Props) {
             </div>
 
             <div className="flex flex-wrap items-center gap-2.5">
-              {/* Move to Producción */}
-              {ficha.stage === 'planificacion' && (
-                <button
-                  type="button"
-                  onClick={handleSendToProduccion}
-                  className="px-5 py-2.5 rounded-full bg-black hover:bg-neutral-800 text-white text-xs font-semibold shadow-xs hover:shadow-md transition-all cursor-pointer flex items-center gap-2"
-                >
-                  <span>Pasar a Producción</span>
-                  <ArrowLeft className="w-3.5 h-3.5 rotate-180" />
-                </button>
-              )}
-
-              {/* Send to Revisión */}
-              {ficha.stage === 'produccion' && (
-                <button
-                  type="button"
-                  onClick={handleSendToRevision}
-                  className="px-5 py-2.5 rounded-full bg-black hover:bg-neutral-800 text-white text-xs font-semibold shadow-xs hover:shadow-md transition-all cursor-pointer flex items-center gap-2"
-                >
-                  <span>Enviar a Revisión</span>
-                  <ArrowLeft className="w-3.5 h-3.5 rotate-180" />
-                </button>
-              )}
-
-              {/* In Revisión: Request changes OR Approve */}
-              {ficha.stage === 'revision' && (
+              {!isOwner ? (
+                <div className="flex items-center gap-2 text-xs font-medium text-amber-800 dark:text-amber-300 bg-amber-50/80 dark:bg-amber-950/30 border border-amber-200/70 dark:border-amber-800/40 px-4 py-2 rounded-full">
+                  <Lock className="w-3.5 h-3.5 shrink-0" />
+                  <span>Solo <strong>{ownerName}</strong> puede cambiar el estado de esta pieza.</span>
+                </div>
+              ) : (
                 <>
-                  <button
-                    type="button"
-                    onClick={() => setIsRequestingChanges(true)}
-                    className="px-4 py-2.5 rounded-full border border-neutral-300 dark:border-white/20 hover:border-black dark:hover:border-white text-neutral-700 dark:text-neutral-300 hover:text-black dark:hover:text-white text-xs font-semibold transition-all cursor-pointer bg-white dark:bg-white/[0.05]"
-                  >
-                    Solicitar ajustes
-                  </button>
-                  <button
-                    type="button"
-                    onClick={handleApprove}
-                    className="px-5 py-2.5 rounded-full text-white text-xs font-semibold shadow-xs hover:shadow-md transition-all cursor-pointer flex items-center gap-2 hover:opacity-90"
-                    style={{ backgroundColor: '#8DA9C4' }}
-                  >
-                    <CheckCircle2 className="w-3.5 h-3.5 text-white" />
-                    <span>Aprobar pieza</span>
-                  </button>
+                  {/* Move to Producción */}
+                  {ficha.stage === 'planificacion' && (
+                    <button
+                      type="button"
+                      onClick={handleSendToProduccion}
+                      className="px-5 py-2.5 rounded-full bg-black hover:bg-neutral-800 text-white text-xs font-semibold shadow-xs hover:shadow-md transition-all cursor-pointer flex items-center gap-2"
+                    >
+                      <span>Pasar a Producción</span>
+                      <ArrowLeft className="w-3.5 h-3.5 rotate-180" />
+                    </button>
+                  )}
+
+                  {/* Send to Revisión */}
+                  {ficha.stage === 'produccion' && (
+                    <button
+                      type="button"
+                      onClick={handleSendToRevision}
+                      className="px-5 py-2.5 rounded-full bg-black hover:bg-neutral-800 text-white text-xs font-semibold shadow-xs hover:shadow-md transition-all cursor-pointer flex items-center gap-2"
+                    >
+                      <span>Enviar a Revisión</span>
+                      <ArrowLeft className="w-3.5 h-3.5 rotate-180" />
+                    </button>
+                  )}
+
+                  {/* In Revisión: Request changes OR Approve */}
+                  {ficha.stage === 'revision' && (
+                    <>
+                      <button
+                        type="button"
+                        onClick={() => setIsRequestingChanges(true)}
+                        className="px-4 py-2.5 rounded-full border border-neutral-300 dark:border-white/20 hover:border-black dark:hover:border-white text-neutral-700 dark:text-neutral-300 hover:text-black dark:hover:text-white text-xs font-semibold transition-all cursor-pointer bg-white dark:bg-white/[0.05]"
+                      >
+                        Solicitar ajustes
+                      </button>
+                      <button
+                        type="button"
+                        onClick={handleApprove}
+                        className="px-5 py-2.5 rounded-full text-white text-xs font-semibold shadow-xs hover:shadow-md transition-all cursor-pointer flex items-center gap-2 hover:opacity-90"
+                        style={{ backgroundColor: '#8DA9C4' }}
+                      >
+                        <CheckCircle2 className="w-3.5 h-3.5 text-white" />
+                        <span>Aprobar pieza</span>
+                      </button>
+                    </>
+                  )}
+
+                  {/* In Aprobada: Approved badge + Mark as Publicada + reopen for changes */}
+                  {ficha.stage === 'aprobada' && (
+                    <div className="flex flex-wrap items-center gap-2.5">
+                      <div
+                        className="flex items-center gap-2 text-xs font-bold px-4 py-2 rounded-full shadow-2xs border"
+                        style={{
+                          backgroundColor: '#EEF4F9',
+                          borderColor: '#8DA9C4',
+                          color: '#2B4A6F',
+                        }}
+                      >
+                        <CheckCircle2 className="w-4 h-4" style={{ color: '#8DA9C4' }} />
+                        <span>Pieza Aprobada para Salida</span>
+                      </div>
+                      <button
+                        type="button"
+                        onClick={() => changeFichaStage(ficha.id, 'publicada')}
+                        className="px-4 py-2 rounded-full text-white text-xs font-semibold shadow-xs hover:shadow-md transition-all cursor-pointer flex items-center gap-2 hover:opacity-90"
+                        style={{ backgroundColor: '#A78BF7' }}
+                      >
+                        <Send className="w-3.5 h-3.5 text-white" />
+                        <span>Marcar como Publicada</span>
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setIsRequestingChanges(true)}
+                        className="px-3.5 py-1.5 rounded-full border border-neutral-300 dark:border-white/20 hover:border-black dark:hover:border-white text-neutral-600 dark:text-neutral-400 hover:text-black dark:hover:text-white text-xs font-medium transition-all cursor-pointer bg-white dark:bg-white/[0.05]"
+                      >
+                        Reabrir para ajustes
+                      </button>
+                    </div>
+                  )}
+
+                  {ficha.stage === 'publicada' && (
+                    <div className="flex flex-wrap items-center gap-2.5">
+                      <div className="flex items-center gap-2 text-xs font-bold text-purple-900 dark:text-purple-300 bg-purple-100 dark:bg-purple-950/50 border border-purple-200/80 dark:border-purple-800/50 px-4 py-2 rounded-full shadow-2xs">
+                        <CheckCircle2 className="w-4 h-4 text-purple-600 dark:text-purple-400" />
+                        <span>Pieza Publicada y Cerrada</span>
+                      </div>
+                      <button
+                        type="button"
+                        onClick={() => changeFichaStage(ficha.id, 'aprobada')}
+                        className="px-3.5 py-1.5 rounded-full border border-neutral-300 dark:border-white/20 hover:border-black dark:hover:border-white text-neutral-600 dark:text-neutral-400 hover:text-black dark:hover:text-white text-xs font-medium transition-all cursor-pointer bg-white dark:bg-white/[0.05]"
+                      >
+                        Reabrir a Aprobada
+                      </button>
+                    </div>
+                  )}
                 </>
-              )}
-
-              {/* In Aprobada: Approved badge + Mark as Publicada + reopen for changes */}
-              {ficha.stage === 'aprobada' && (
-                <div className="flex flex-wrap items-center gap-2.5">
-                  <div
-                    className="flex items-center gap-2 text-xs font-bold px-4 py-2 rounded-full shadow-2xs border"
-                    style={{
-                      backgroundColor: '#EEF4F9',
-                      borderColor: '#8DA9C4',
-                      color: '#2B4A6F',
-                    }}
-                  >
-                    <CheckCircle2 className="w-4 h-4" style={{ color: '#8DA9C4' }} />
-                    <span>Pieza Aprobada para Salida</span>
-                  </div>
-                  <button
-                    type="button"
-                    onClick={() => changeFichaStage(ficha.id, 'publicada')}
-                    className="px-4 py-2 rounded-full text-white text-xs font-semibold shadow-xs hover:shadow-md transition-all cursor-pointer flex items-center gap-2 hover:opacity-90"
-                    style={{ backgroundColor: '#A78BF7' }}
-                  >
-                    <Send className="w-3.5 h-3.5 text-white" />
-                    <span>Marcar como Publicada</span>
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => setIsRequestingChanges(true)}
-                    className="px-3.5 py-1.5 rounded-full border border-neutral-300 dark:border-white/20 hover:border-black dark:hover:border-white text-neutral-600 dark:text-neutral-400 hover:text-black dark:hover:text-white text-xs font-medium transition-all cursor-pointer bg-white dark:bg-white/[0.05]"
-                  >
-                    Reabrir para ajustes
-                  </button>
-                </div>
-              )}
-
-              {ficha.stage === 'publicada' && (
-                <div className="flex flex-wrap items-center gap-2.5">
-                  <div className="flex items-center gap-2 text-xs font-bold text-purple-900 dark:text-purple-300 bg-purple-100 dark:bg-purple-950/50 border border-purple-200/80 dark:border-purple-800/50 px-4 py-2 rounded-full shadow-2xs">
-                    <CheckCircle2 className="w-4 h-4 text-purple-600 dark:text-purple-400" />
-                    <span>Pieza Publicada y Cerrada</span>
-                  </div>
-                  <button
-                    type="button"
-                    onClick={() => changeFichaStage(ficha.id, 'aprobada')}
-                    className="px-3.5 py-1.5 rounded-full border border-neutral-300 dark:border-white/20 hover:border-black dark:hover:border-white text-neutral-600 dark:text-neutral-400 hover:text-black dark:hover:text-white text-xs font-medium transition-all cursor-pointer bg-white dark:bg-white/[0.05]"
-                  >
-                    Reabrir a Aprobada
-                  </button>
-                </div>
               )}
             </div>
 
             {/* Modal / Prompt for requesting changes */}
-            {isRequestingChanges && (
+            {isOwner && isRequestingChanges && (
               <div className="mt-3 p-4 rounded-2xl bg-amber-50/80 border border-amber-200/80 space-y-3 animate-in fade-in duration-150">
                 <label className="text-xs font-bold text-amber-900 block">
                   Nota para el equipo de producción (motivo de la devolución):
@@ -798,8 +889,11 @@ export function FichaDetailView({ fichaId }: Props) {
                   <input
                     type="text"
                     value={title}
-                    onChange={(e) => setTitle(e.target.value)}
-                    className="w-full px-4 py-2.5 rounded-2xl bg-neutral-50/70 dark:bg-white/[0.04] border border-neutral-200/80 dark:border-white/10 text-xs font-semibold text-black dark:text-white focus:outline-none focus:ring-2 focus:ring-black/10 dark:focus:ring-white/20 transition-all"
+                    disabled={!isOwner}
+                    onChange={(e) => isOwner && setTitle(e.target.value)}
+                    className={`w-full px-4 py-2.5 rounded-2xl bg-neutral-50/70 dark:bg-white/[0.04] border border-neutral-200/80 dark:border-white/10 text-xs font-semibold text-black dark:text-white focus:outline-none focus:ring-2 focus:ring-black/10 dark:focus:ring-white/20 transition-all ${
+                      !isOwner ? 'opacity-70 cursor-not-allowed' : ''
+                    }`}
                   />
                 </div>
 
@@ -811,9 +905,12 @@ export function FichaDetailView({ fichaId }: Props) {
                   <textarea
                     rows={5}
                     value={description}
-                    onChange={(e) => setDescription(e.target.value)}
+                    disabled={!isOwner}
+                    onChange={(e) => isOwner && setDescription(e.target.value)}
                     placeholder="El texto completo que acompañará la publicación..."
-                    className="w-full px-4 py-3 rounded-2xl bg-neutral-50/70 dark:bg-white/[0.04] border border-neutral-200/80 dark:border-white/10 text-xs font-medium text-black dark:text-white resize-none focus:outline-none focus:ring-2 focus:ring-black/10 dark:focus:ring-white/20 transition-all leading-relaxed"
+                    className={`w-full px-4 py-3 rounded-2xl bg-neutral-50/70 dark:bg-white/[0.04] border border-neutral-200/80 dark:border-white/10 text-xs font-medium text-black dark:text-white resize-none focus:outline-none focus:ring-2 focus:ring-black/10 dark:focus:ring-white/20 transition-all leading-relaxed ${
+                      !isOwner ? 'opacity-70 cursor-not-allowed' : ''
+                    }`}
                   />
                 </div>
 
@@ -825,9 +922,12 @@ export function FichaDetailView({ fichaId }: Props) {
                   <input
                     type="text"
                     value={hashtagsStr}
-                    onChange={(e) => setHashtagsStr(e.target.value)}
+                    disabled={!isOwner}
+                    onChange={(e) => isOwner && setHashtagsStr(e.target.value)}
                     placeholder="#Soulmar #SaludMental"
-                    className="w-full px-4 py-2.5 rounded-2xl bg-neutral-50/70 dark:bg-white/[0.04] border border-neutral-200/80 dark:border-white/10 text-xs font-semibold text-black dark:text-white focus:outline-none focus:ring-2 focus:ring-black/10 dark:focus:ring-white/20 transition-all"
+                    className={`w-full px-4 py-2.5 rounded-2xl bg-neutral-50/70 dark:bg-white/[0.04] border border-neutral-200/80 dark:border-white/10 text-xs font-semibold text-black dark:text-white focus:outline-none focus:ring-2 focus:ring-black/10 dark:focus:ring-white/20 transition-all ${
+                      !isOwner ? 'opacity-70 cursor-not-allowed' : ''
+                    }`}
                   />
                 </div>
 
@@ -841,8 +941,11 @@ export function FichaDetailView({ fichaId }: Props) {
                       <button
                         key={fmt}
                         type="button"
-                        onClick={() => setFormat(fmt)}
-                        className={`px-3.5 py-1.5 rounded-xl text-xs font-semibold transition-all cursor-pointer ${
+                        disabled={!isOwner}
+                        onClick={() => isOwner && setFormat(fmt)}
+                        className={`px-3.5 py-1.5 rounded-xl text-xs font-semibold transition-all ${
+                          isOwner ? 'cursor-pointer' : 'cursor-not-allowed opacity-75'
+                        } ${
                           format === fmt
                             ? 'bg-black text-white dark:bg-white dark:text-black shadow-xs scale-[1.02]'
                             : 'text-neutral-600 dark:text-neutral-400 hover:text-black dark:hover:text-white hover:bg-white/70 dark:hover:bg-white/[0.06]'
@@ -869,11 +972,14 @@ export function FichaDetailView({ fichaId }: Props) {
                             <button
                               key={p.id}
                               type="button"
-                              onClick={() => setAssigneeId(p.id)}
-                              className={`p-2.5 rounded-2xl border flex items-center gap-2.5 transition-all text-left cursor-pointer ${
+                              disabled={!isOwner}
+                              onClick={() => isOwner && setAssigneeId(p.id)}
+                              className={`p-2.5 rounded-2xl border flex items-center gap-2.5 transition-all text-left ${
+                                isOwner ? 'cursor-pointer' : 'cursor-not-allowed opacity-75'
+                              } ${
                                 isSelected
                                   ? 'border-black dark:border-white bg-white dark:bg-neutral-800 shadow-sm ring-1 ring-black dark:ring-white font-semibold'
-                                  : 'border-neutral-200/80 dark:border-white/10 bg-neutral-50/70 dark:bg-white/[0.02] hover:bg-white dark:hover:bg-white/[0.04] text-neutral-600 dark:text-neutral-300'
+                                  : 'border-neutral-200/80 dark:border-white/10 bg-neutral-50/70 dark:bg-white/[0.02] text-neutral-600 dark:text-neutral-300'
                               }`}
                             >
                               <img src={p.avatarUrl} alt={p.name} className="w-8 h-8 rounded-full object-cover border border-black/10 shrink-0" />
@@ -900,11 +1006,14 @@ export function FichaDetailView({ fichaId }: Props) {
                             <button
                               key={p.id}
                               type="button"
-                              onClick={() => setReviewerId(p.id)}
-                              className={`p-2.5 rounded-2xl border flex items-center gap-2.5 transition-all text-left cursor-pointer ${
+                              disabled={!isOwner}
+                              onClick={() => isOwner && setReviewerId(p.id)}
+                              className={`p-2.5 rounded-2xl border flex items-center gap-2.5 transition-all text-left ${
+                                isOwner ? 'cursor-pointer' : 'cursor-not-allowed opacity-75'
+                              } ${
                                 isSelected
                                   ? 'border-black dark:border-white bg-white dark:bg-neutral-800 shadow-sm ring-1 ring-black dark:ring-white font-semibold'
-                                  : 'border-neutral-200/80 dark:border-white/10 bg-neutral-50/70 dark:bg-white/[0.02] hover:bg-white dark:hover:bg-white/[0.04] text-neutral-600 dark:text-neutral-300'
+                                  : 'border-neutral-200/80 dark:border-white/10 bg-neutral-50/70 dark:bg-white/[0.02] text-neutral-600 dark:text-neutral-300'
                               }`}
                             >
                               <img src={p.avatarUrl} alt={p.name} className="w-8 h-8 rounded-full object-cover border border-black/10 shrink-0" />
@@ -932,27 +1041,29 @@ export function FichaDetailView({ fichaId }: Props) {
                   </p>
                 </div>
 
-                {/* Available Channels Selector Chips */}
-                <div className="flex flex-wrap gap-2">
-                  {INITIAL_CHANNELS.map((ch) => {
-                    const isSelected = Boolean(ficha.channels[ch.id]);
-                    return (
-                      <button
-                        type="button"
-                        key={ch.id}
-                        onClick={() => toggleChannelActivation(ch.id)}
-                        className={`px-3 py-1.5 rounded-full text-xs font-semibold flex items-center gap-1.5 transition-colors cursor-pointer ${
-                          isSelected
-                            ? 'bg-black text-white'
-                            : 'bg-white border border-neutral-200 text-neutral-600 hover:text-black'
-                        }`}
-                      >
-                        <span>{isSelected ? '✓' : '+'}</span>
-                        <span>{ch.name}</span>
-                      </button>
-                    );
-                  })}
-                </div>
+                {/* Available Channels Selector Chips (owner only) */}
+                {isOwner && (
+                  <div className="flex flex-wrap gap-2">
+                    {INITIAL_CHANNELS.map((ch) => {
+                      const isSelected = Boolean(ficha.channels[ch.id]);
+                      return (
+                        <button
+                          type="button"
+                          key={ch.id}
+                          onClick={() => toggleChannelActivation(ch.id)}
+                          className={`px-3 py-1.5 rounded-full text-xs font-semibold flex items-center gap-1.5 transition-colors cursor-pointer ${
+                            isSelected
+                              ? 'bg-black text-white'
+                              : 'bg-white border border-neutral-200 text-neutral-600 hover:text-black'
+                          }`}
+                        >
+                          <span>{isSelected ? '✓' : '+'}</span>
+                          <span>{ch.name}</span>
+                        </button>
+                      );
+                    })}
+                  </div>
+                )}
 
                 {/* Active Channels List */}
                 <div className="space-y-3 mt-4">
@@ -1037,51 +1148,53 @@ export function FichaDetailView({ fichaId }: Props) {
                             )}
                           </div>
 
-                          {/* Channel Action Buttons */}
-                          <div className="flex flex-wrap items-center gap-2 pt-2 border-t border-neutral-100">
-                            {/* Schedule Button */}
-                            {ch.status !== 'publicada' && (
-                              <button
-                                type="button"
-                                onClick={() => {
-                                  setEditingChannel(chId);
-                                  setScheduleDate(ch.scheduledDate || getBogotaDateString());
-                                  setScheduleTime(ch.scheduledTime || '12:00');
-                                }}
-                                className="btn-secondary text-[11px] py-1.5 px-3 cursor-pointer"
-                              >
-                                {ch.scheduledDate ? 'Reprogramar' : 'Programar fecha'}
-                              </button>
-                            )}
+                          {/* Channel Action Buttons (owner only) */}
+                          {isOwner && (
+                            <div className="flex flex-wrap items-center gap-2 pt-2 border-t border-neutral-100">
+                              {/* Schedule Button */}
+                              {ch.status !== 'publicada' && (
+                                <button
+                                  type="button"
+                                  onClick={() => {
+                                    setEditingChannel(chId);
+                                    setScheduleDate(ch.scheduledDate || getBogotaDateString());
+                                    setScheduleTime(ch.scheduledTime || '12:00');
+                                  }}
+                                  className="btn-secondary text-[11px] py-1.5 px-3 cursor-pointer"
+                                >
+                                  {ch.scheduledDate ? 'Reprogramar' : 'Programar fecha'}
+                                </button>
+                              )}
 
-                            {/* Register Publication Button */}
-                            {ch.status !== 'publicada' && ch.status !== 'cancelada' && (
-                              <button
-                                type="button"
-                                onClick={() => {
-                                  setPublishingChannel(chId);
-                                  setPublishDate(getBogotaDateString());
-                                }}
-                                className="btn-primary text-[11px] py-1.5 px-3 cursor-pointer bg-black text-white hover:bg-neutral-800"
-                              >
-                                Registrar publicación real
-                              </button>
-                            )}
+                              {/* Register Publication Button */}
+                              {ch.status !== 'publicada' && ch.status !== 'cancelada' && (
+                                <button
+                                  type="button"
+                                  onClick={() => {
+                                    setPublishingChannel(chId);
+                                    setPublishDate(getBogotaDateString());
+                                  }}
+                                  className="btn-primary text-[11px] py-1.5 px-3 cursor-pointer bg-black text-white hover:bg-neutral-800"
+                                >
+                                  Registrar publicación real
+                                </button>
+                              )}
 
-                            {/* Cancel Channel Button */}
-                            {ch.status !== 'publicada' && ch.status !== 'cancelada' && (
-                              <button
-                                type="button"
-                                onClick={() => setCancellingChannel(chId)}
-                                className="text-[11px] text-neutral-400 hover:text-red-600 px-2 py-1 cursor-pointer"
-                              >
-                                Cancelar canal
-                              </button>
-                            )}
-                          </div>
+                              {/* Cancel Channel Button */}
+                              {ch.status !== 'publicada' && ch.status !== 'cancelada' && (
+                                <button
+                                  type="button"
+                                  onClick={() => setCancellingChannel(chId)}
+                                  className="text-[11px] text-neutral-400 hover:text-red-600 px-2 py-1 cursor-pointer"
+                                >
+                                  Cancelar canal
+                                </button>
+                              )}
+                            </div>
+                          )}
 
                           {/* Channel Scheduling Inline Form */}
-                          {editingChannel === chId && (
+                          {isOwner && editingChannel === chId && (
                             <div className="p-3 rounded-xl bg-neutral-50 border border-neutral-200 mt-2 space-y-2">
                               <span className="text-[11px] font-bold text-black block">
                                 Programar {chMeta.name}
@@ -1118,7 +1231,7 @@ export function FichaDetailView({ fichaId }: Props) {
                           )}
 
                           {/* Channel Publication Recording Inline Form */}
-                          {publishingChannel === chId && (
+                          {isOwner && publishingChannel === chId && (
                             <div className="p-3 rounded-xl bg-emerald-50 border border-emerald-200 mt-2 space-y-2">
                               <span className="text-[11px] font-bold text-emerald-950 block">
                                 Registrar publicación real en {chMeta.name}
@@ -1168,7 +1281,7 @@ export function FichaDetailView({ fichaId }: Props) {
                           )}
 
                           {/* Channel Cancel Inline Form */}
-                          {cancellingChannel === chId && (
+                          {isOwner && cancellingChannel === chId && (
                             <div className="p-3 rounded-xl bg-red-50 border border-red-200 mt-2 space-y-2">
                               <span className="text-[11px] font-bold text-red-950 block">
                                 Cancelar canal {chMeta.name}

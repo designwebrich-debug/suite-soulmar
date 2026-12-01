@@ -52,7 +52,7 @@ const USAGE_OPTIONS = [
 ];
 
 export function BibliotecaView() {
-  const { assets, addAsset, deleteAsset, fichas, updateFicha, showToast } = useSoulmar();
+  const { currentUser, assets, addAsset, deleteAsset, fichas, updateFicha, showToast } = useSoulmar();
 
   const [search, setSearch] = useState('');
   const [filterType, setFilterType] = useState<string>('all');
@@ -151,6 +151,11 @@ export function BibliotecaView() {
     const targetFicha = fichas.find((f) => f.id === selectedFichaForAssociation);
     if (!targetFicha) return;
 
+    if (currentUser && targetFicha.assigneeId !== currentUser.id) {
+      showToast(`Solo el responsable asignado puede modificar la portada de "${targetFicha.title}".`);
+      return;
+    }
+
     // Link asset
     const newVariantIds = [...targetFicha.variantAssetIds];
     if (!newVariantIds.includes(associatingAsset.id)) {
@@ -164,7 +169,8 @@ export function BibliotecaView() {
       updates.mainCoverAssetId = associatingAsset.id;
     }
 
-    updateFicha(targetFicha.id, updates, targetFicha.version);
+    const res = updateFicha(targetFicha.id, updates, targetFicha.version);
+    if (!res.success) return;
 
     // Update referencedFichaIds in asset
     if (!associatingAsset.referencedFichaIds.includes(targetFicha.id)) {
@@ -646,11 +652,13 @@ export function BibliotecaView() {
               className="w-full px-3.5 py-2.5 rounded-xl bg-neutral-50 dark:bg-white/[0.06] border border-neutral-200 dark:border-white/10 text-xs text-neutral-900 dark:text-white cursor-pointer"
             >
               <option value="">Selecciona una ficha...</option>
-              {fichas.map((f) => (
-                <option key={f.id} value={f.id}>
-                  {f.title} ({f.stage})
-                </option>
-              ))}
+              {fichas
+                .filter((f) => !currentUser || f.assigneeId === currentUser.id)
+                .map((f) => (
+                  <option key={f.id} value={f.id}>
+                    {f.title} ({f.stage})
+                  </option>
+                ))}
             </select>
 
             <div className="flex justify-end gap-2 pt-3 border-t border-black/5 dark:border-white/10">

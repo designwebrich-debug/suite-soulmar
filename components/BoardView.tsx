@@ -98,7 +98,7 @@ export function BoardView() {
     setActiveTab('fichas');
   };
 
-  // Upcoming scheduled channel publications
+  // Upcoming scheduled channel publications (only active/pending deliveries; completed or published items leave Agenda and reappear immediately if reopened)
   const upcomingSchedule: Array<{
     fichaId: string;
     title: string;
@@ -107,9 +107,19 @@ export function BoardView() {
     time?: string;
     stage: StageId;
     format?: string;
+    assigneeId: string;
   }> = [];
 
   fichas.forEach((f) => {
+    if (f.stage === 'publicada') return;
+    const activeLinkedTasks = tasks.filter(
+      (t) => t.fichaId === f.id && t.status !== 'cancelada'
+    );
+    const allLinkedTasksCompleted =
+      activeLinkedTasks.length > 0 &&
+      activeLinkedTasks.every((t) => t.status === 'completada');
+    if (allLinkedTasksCompleted) return;
+
     Object.values(f.channels).forEach((ch) => {
       if (ch.status === 'programada' && ch.scheduledDate) {
         upcomingSchedule.push({
@@ -120,6 +130,7 @@ export function BoardView() {
           time: ch.scheduledTime,
           stage: f.stage,
           format: f.format,
+          assigneeId: f.assigneeId,
         });
       }
     });
@@ -832,14 +843,16 @@ export function BoardView() {
                                   Ficha
                                 </button>
                               )}
-                              <button
-                                type="button"
-                                onClick={() => handleDeleteTask(task.id, task.title)}
-                                className="p-1 rounded-lg text-neutral-400 hover:text-rose-600 hover:bg-rose-50 dark:hover:bg-rose-950/40 transition-colors cursor-pointer"
-                                title="Eliminar tarea definitivamente"
-                              >
-                                <Trash2 className="w-3.5 h-3.5 stroke-[1.8]" />
-                              </button>
+                              {isMine && (
+                                <button
+                                  type="button"
+                                  onClick={() => handleDeleteTask(task.id, task.title, task.assigneeId)}
+                                  className="p-1 rounded-lg text-neutral-400 hover:text-rose-600 hover:bg-rose-50 dark:hover:bg-rose-950/40 transition-colors cursor-pointer"
+                                  title="Eliminar tarea definitivamente"
+                                >
+                                  <Trash2 className="w-3.5 h-3.5 stroke-[1.8]" />
+                                </button>
+                              )}
                             </div>
                           </div>
                         );
@@ -1059,19 +1072,21 @@ export function BoardView() {
                               <Calendar className="w-3.5 h-3.5" />
                             </button>
 
-                            {/* Intuitive Delete Schedule Button */}
-                            <button
-                              type="button"
-                              onClick={(e) => {
-                                e.stopPropagation();
-                                removeChannelSchedule(item.fichaId, item.channelId);
-                              }}
-                              className="w-7 h-7 rounded-xl flex items-center justify-center text-neutral-400 hover:text-red-500 hover:bg-red-50 dark:hover:bg-red-500/10 transition-all cursor-pointer opacity-70 group-hover:opacity-100"
-                              title="Eliminar entrega de la agenda"
-                              aria-label="Eliminar entrega"
-                            >
-                              <Trash2 className="w-3.5 h-3.5" />
-                            </button>
+                            {/* Intuitive Delete Schedule Button (only for assigned owner) */}
+                            {(!currentUser || item.assigneeId === currentUser.id) && (
+                              <button
+                                type="button"
+                                onClick={(e) => {
+                                  e.stopPropagation();
+                                  removeChannelSchedule(item.fichaId, item.channelId);
+                                }}
+                                className="w-7 h-7 rounded-xl flex items-center justify-center text-neutral-400 hover:text-red-500 hover:bg-red-50 dark:hover:bg-red-500/10 transition-all cursor-pointer opacity-70 group-hover:opacity-100"
+                                title="Eliminar entrega de la agenda"
+                                aria-label="Eliminar entrega"
+                              >
+                                <Trash2 className="w-3.5 h-3.5" />
+                              </button>
+                            )}
                           </div>
                         </div>
                       );

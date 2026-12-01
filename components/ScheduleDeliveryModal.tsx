@@ -384,6 +384,10 @@ export function ScheduleDeliveryModal({
         showToast('Selecciona una pieza existente');
         return;
       }
+      if (currentUser && existing.assigneeId !== currentUser.id) {
+        showToast('Solo el responsable asignado puede modificar o programar esta pieza existente.');
+        return;
+      }
       finalTitle = existing.title;
       if (newSubtitle.trim()) {
         updateFicha(targetFichaId, { subtitle: newSubtitle.trim() });
@@ -419,8 +423,9 @@ export function ScheduleDeliveryModal({
 
   const selectedFicha = fichas.find((f) => f.id === selectedFichaId);
   const filteredFichas = fichas.filter((f) =>
-    f.title.toLowerCase().includes(fichaSearchQuery.toLowerCase()) ||
-    f.format.toLowerCase().includes(fichaSearchQuery.toLowerCase())
+    (!currentUser || f.assigneeId === currentUser.id) &&
+    (f.title.toLowerCase().includes(fichaSearchQuery.toLowerCase()) ||
+      f.format.toLowerCase().includes(fichaSearchQuery.toLowerCase()))
   );
 
   return (

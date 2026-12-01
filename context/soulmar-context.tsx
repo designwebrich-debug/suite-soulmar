@@ -550,6 +550,13 @@ export function SoulmarProvider({ children }: { children: React.ReactNode }) {
 
   // Update Ficha with smart change detection and optimistic locking
   const updateFicha = useCallback((id: string, updates: Partial<EditorialFicha>, expectedVersion?: number) => {
+    const targetFicha = fichas.find((f) => f.id === id);
+    if (targetFicha && currentUser && targetFicha.assigneeId !== currentUser.id) {
+      const ownerName = profiles.find((p) => p.id === targetFicha.assigneeId)?.name || 'su responsable';
+      showToast(`Esta ficha le corresponde a ${ownerName}. Solo su perfil asignado puede editarla.`);
+      return { success: false };
+    }
+
     let hasConflict = false;
     const realChanges: string[] = [];
 
@@ -656,10 +663,17 @@ export function SoulmarProvider({ children }: { children: React.ReactNode }) {
     }
 
     return { success: true };
-  }, [profiles, logEvent, showToast]);
+  }, [fichas, currentUser, profiles, logEvent, showToast]);
 
   // Change Stage (Smart, with no redundant transitions)
   const changeFichaStage = useCallback((fichaId: string, newStage: StageId, note?: string) => {
+    const targetFicha = fichas.find((f) => f.id === fichaId);
+    if (targetFicha && currentUser && targetFicha.assigneeId !== currentUser.id) {
+      const ownerName = profiles.find((p) => p.id === targetFicha.assigneeId)?.name || 'su responsable';
+      showToast(`Esta pieza le corresponde a ${ownerName}. Solo su perfil asignado puede cambiar su etapa.`);
+      return;
+    }
+
     let previousStage: StageId | undefined = undefined;
     let fichaTitle = '';
 
@@ -678,6 +692,7 @@ export function SoulmarProvider({ children }: { children: React.ReactNode }) {
         if (newStage === 'publicada') {
           const today = getBogotaDateString();
           Object.keys(updatedChannels).forEach((chKey) => {
+            if (updatedChannels[chKey].status === 'cancelada') return;
             updatedChannels[chKey] = {
               ...updatedChannels[chKey],
               status: 'publicada',
@@ -686,12 +701,18 @@ export function SoulmarProvider({ children }: { children: React.ReactNode }) {
             };
           });
         } else if (f.stage === 'publicada') {
-          // Reverting from publicada
+          // Reverting from publicada: restore channels back to 'programada' with their scheduled date so they reappear in Agenda de eventos
+          const fallbackDate = getBogotaDateString();
           Object.keys(updatedChannels).forEach((chKey) => {
             if (updatedChannels[chKey].status === 'publicada') {
+              const ch = updatedChannels[chKey];
               updatedChannels[chKey] = {
-                ...updatedChannels[chKey],
-                status: 'pendiente',
+                ...ch,
+                status: 'programada',
+                scheduledDate: ch.scheduledDate || ch.publishedDate || fallbackDate,
+                scheduledTime: ch.scheduledTime || '18:00',
+                publishedDate: undefined,
+                publishedAt: undefined,
               };
             }
           });
@@ -771,10 +792,17 @@ export function SoulmarProvider({ children }: { children: React.ReactNode }) {
 
     logEvent(actionLabel, 'ficha', fichaId, detailsText, { fromStage: prevStageId, toStage: newStage });
     showToast(`${actionLabel}`);
-  }, [logEvent, showToast]);
+  }, [fichas, currentUser, profiles, logEvent, showToast]);
 
   // Update channel schedule
   const updateChannelSchedule = useCallback((fichaId: string, channelId: string, schedule: { scheduledDate: string; scheduledTime?: string }) => {
+    const targetFicha = fichas.find((f) => f.id === fichaId);
+    if (targetFicha && currentUser && targetFicha.assigneeId !== currentUser.id) {
+      const ownerName = profiles.find((p) => p.id === targetFicha.assigneeId)?.name || 'su responsable';
+      showToast(`Esta ficha le corresponde a ${ownerName}. Solo su perfil asignado puede programar entregas.`);
+      return;
+    }
+
     setFichas((prev) =>
       prev.map((f) => {
         if (f.id !== fichaId) return f;
@@ -802,10 +830,17 @@ export function SoulmarProvider({ children }: { children: React.ReactNode }) {
 
     logEvent('Canal programado', 'canal', `${fichaId}-${channelId}`, `${channelId.toUpperCase()} programado para el ${schedule.scheduledDate} a las ${schedule.scheduledTime || '12:00'}`);
     showToast(`${channelId.toUpperCase()} programado en calendario`);
-  }, [logEvent, showToast]);
+  }, [fichas, currentUser, profiles, logEvent, showToast]);
 
   // Remove channel schedule (unschedule delivery)
   const removeChannelSchedule = useCallback((fichaId: string, channelId: string) => {
+    const targetFicha = fichas.find((f) => f.id === fichaId);
+    if (targetFicha && currentUser && targetFicha.assigneeId !== currentUser.id) {
+      const ownerName = profiles.find((p) => p.id === targetFicha.assigneeId)?.name || 'su responsable';
+      showToast(`Esta entrega le corresponde a ${ownerName}. Solo su perfil asignado puede retirarla.`);
+      return;
+    }
+
     setFichas((prev) =>
       prev.map((f) => {
         if (f.id !== fichaId) return f;
@@ -835,10 +870,17 @@ export function SoulmarProvider({ children }: { children: React.ReactNode }) {
 
     logEvent('Entrega desprogramada', 'canal', `${fichaId}-${channelId}`, `Entrega en ${channelId.toUpperCase()} retirada del calendario`);
     showToast(`Entrega eliminada de la agenda`);
-  }, [logEvent, showToast]);
+  }, [fichas, currentUser, profiles, logEvent, showToast]);
 
   // Register Channel Publication
   const registerChannelPublication = useCallback((fichaId: string, channelId: string, data: { publishedDate: string; publishedUrl?: string }) => {
+    const targetFicha = fichas.find((f) => f.id === fichaId);
+    if (targetFicha && currentUser && targetFicha.assigneeId !== currentUser.id) {
+      const ownerName = profiles.find((p) => p.id === targetFicha.assigneeId)?.name || 'su responsable';
+      showToast(`Esta ficha le corresponde a ${ownerName}. Solo su perfil asignado puede registrar publicaciones.`);
+      return;
+    }
+
     setFichas((prev) =>
       prev.map((f) => {
         if (f.id !== fichaId) return f;
@@ -896,10 +938,17 @@ export function SoulmarProvider({ children }: { children: React.ReactNode }) {
 
     logEvent('Publicación registrada', 'canal', `${fichaId}-${channelId}`, `Publicación efectiva en ${channelId.toUpperCase()} el ${data.publishedDate}`, { url: data.publishedUrl });
     showToast(`Publicación registrada en ${channelId.toUpperCase()}`);
-  }, [currentUser, logEvent, showToast]);
+  }, [fichas, currentUser, profiles, logEvent, showToast]);
 
   // Cancel channel
   const cancelChannel = useCallback((fichaId: string, channelId: string, reason: string) => {
+    const targetFicha = fichas.find((f) => f.id === fichaId);
+    if (targetFicha && currentUser && targetFicha.assigneeId !== currentUser.id) {
+      const ownerName = profiles.find((p) => p.id === targetFicha.assigneeId)?.name || 'su responsable';
+      showToast(`Esta ficha le corresponde a ${ownerName}. Solo su perfil asignado puede cancelar canales.`);
+      return;
+    }
+
     setFichas((prev) =>
       prev.map((f) => {
         if (f.id !== fichaId) return f;
@@ -936,11 +985,17 @@ export function SoulmarProvider({ children }: { children: React.ReactNode }) {
 
     logEvent('Canal cancelado', 'canal', `${fichaId}-${channelId}`, `Canal ${channelId} cancelado: ${reason}`);
     showToast(`Canal ${channelId.toUpperCase()} cancelado`);
-  }, [logEvent, showToast]);
+  }, [fichas, currentUser, profiles, logEvent, showToast]);
 
   // Delete Ficha and all its linked publishing tasks
   const deleteFicha = useCallback((fichaId: string) => {
     const targetFicha = fichas.find((f) => f.id === fichaId);
+    if (targetFicha && currentUser && targetFicha.assigneeId !== currentUser.id) {
+      const ownerName = profiles.find((p) => p.id === targetFicha.assigneeId)?.name || 'su responsable';
+      showToast(`Esta ficha le corresponde a ${ownerName}. Solo su perfil asignado puede eliminarla.`);
+      return;
+    }
+
     const targetTitle = targetFicha?.title?.trim().toLowerCase();
 
     // 1. Delete ficha
@@ -964,7 +1019,7 @@ export function SoulmarProvider({ children }: { children: React.ReactNode }) {
     dbDeleteFicha(fichaId);
     logEvent('Ficha eliminada', 'ficha', fichaId, `Ficha y sus tareas eliminadas definitivamente`);
     showToast('Ficha y tareas vinculadas eliminadas');
-  }, [fichas, logEvent, showToast]);
+  }, [fichas, currentUser, profiles, logEvent, showToast]);
 
   // Task operations
   const createTask = useCallback((data: Omit<WeeklyTask, 'id' | 'createdAt' | 'status'>) => {
@@ -1009,6 +1064,83 @@ export function SoulmarProvider({ children }: { children: React.ReactNode }) {
       })
     );
 
+    // If reopening a completed task that has a linked ficha, reactivate the ficha and channels so it IMMEDIATELY manifests in Agenda de eventos!
+    if (!isNowCompleted) {
+      const normalizedTaskTitle = currentTask.title.trim().toLowerCase();
+      const linkedFichaId =
+        currentTask.fichaId ||
+        fichas.find(
+          (f) =>
+            f.assigneeId === currentTask.assigneeId &&
+            (f.title.trim().toLowerCase() === normalizedTaskTitle ||
+              normalizedTaskTitle.endsWith(`: ${f.title.trim().toLowerCase()}`))
+        )?.id;
+
+      if (linkedFichaId) {
+        setFichas((prevFichas) =>
+          prevFichas.map((f) => {
+            if (f.id !== linkedFichaId) return f;
+            const updatedChannels = { ...f.channels };
+            const channelKeys = Object.keys(updatedChannels);
+            const fallbackDate = currentTask.dueDate || getBogotaDateString();
+
+            if (channelKeys.length === 0) {
+              updatedChannels['instagram'] = {
+                channelId: 'instagram',
+                status: 'programada',
+                scheduledDate: fallbackDate,
+                scheduledTime: '18:00',
+              };
+            } else {
+              let hasProgramada = false;
+              channelKeys.forEach((chKey) => {
+                const ch = updatedChannels[chKey];
+                if (ch.status === 'publicada') {
+                  updatedChannels[chKey] = {
+                    ...ch,
+                    status: 'programada',
+                    scheduledDate: ch.scheduledDate || ch.publishedDate || fallbackDate,
+                    scheduledTime: ch.scheduledTime || '18:00',
+                    publishedDate: undefined,
+                    publishedAt: undefined,
+                  };
+                  hasProgramada = true;
+                } else if (ch.status === 'programada' && ch.scheduledDate) {
+                  hasProgramada = true;
+                }
+              });
+
+              // If no channel is currently scheduled (e.g. all were 'pendiente' or removed from agenda), schedule the primary active channel
+              if (!hasProgramada) {
+                const targetKey =
+                  channelKeys.find((k) => updatedChannels[k].status !== 'cancelada') || channelKeys[0];
+                const ch = updatedChannels[targetKey];
+                updatedChannels[targetKey] = {
+                  ...ch,
+                  status: 'programada',
+                  scheduledDate: ch.scheduledDate || ch.publishedDate || fallbackDate,
+                  scheduledTime: ch.scheduledTime || '18:00',
+                  publishedDate: undefined,
+                  publishedAt: undefined,
+                };
+              }
+            }
+
+            const newStage: StageId = f.stage === 'publicada' ? 'produccion' : f.stage;
+            const updatedFicha: EditorialFicha = {
+              ...f,
+              stage: newStage,
+              channels: updatedChannels,
+              version: f.version + 1,
+              updatedAt: nowIso,
+            };
+            dbUpsertFicha(updatedFicha);
+            return updatedFicha;
+          })
+        );
+      }
+    }
+
     const assigneeName = profiles.find((p) => p.id === currentTask.assigneeId)?.name || 'Responsable';
     logEvent(
       isNowCompleted ? 'Tarea completada' : 'Tarea reabierta',
@@ -1016,10 +1148,20 @@ export function SoulmarProvider({ children }: { children: React.ReactNode }) {
       taskId,
       `Tarea "${currentTask.title}" marcada como ${isNowCompleted ? 'realizada' : 'pendiente'} (${assigneeName})`
     );
-    showToast(isNowCompleted ? `Tarea finalizada: ${currentTask.title}` : `Tarea marcada como pendiente`);
-  }, [currentUser, tasks, profiles, logEvent, showToast]);
+    showToast(
+      isNowCompleted
+        ? `Tarea finalizada: ${currentTask.title}`
+        : `Tarea marcada como pendiente y restaurada en Agenda de eventos`
+    );
+  }, [currentUser, tasks, fichas, profiles, logEvent, showToast]);
 
   const cancelTask = useCallback((taskId: string, reason: string) => {
+    const targetTask = tasks.find((t) => t.id === taskId);
+    if (targetTask && currentUser && targetTask.assigneeId !== currentUser.id) {
+      const ownerName = profiles.find((p) => p.id === targetTask.assigneeId)?.name || 'su responsable';
+      showToast(`Esta tarea le corresponde a ${ownerName}. Solo su perfil puede cancelarla.`);
+      return;
+    }
     setTasks((prev) =>
       prev.map((t) => {
         if (t.id !== taskId) return t;
@@ -1035,9 +1177,15 @@ export function SoulmarProvider({ children }: { children: React.ReactNode }) {
     );
     logEvent('Tarea cancelada', 'tarea', taskId, `Tarea cancelada: ${reason}`);
     showToast('Tarea cancelada');
-  }, [logEvent, showToast]);
+  }, [tasks, currentUser, profiles, logEvent, showToast]);
 
   const rolloverTask = useCallback((taskId: string) => {
+    const targetTask = tasks.find((t) => t.id === taskId);
+    if (targetTask && currentUser && targetTask.assigneeId !== currentUser.id) {
+      const ownerName = profiles.find((p) => p.id === targetTask.assigneeId)?.name || 'su responsable';
+      showToast(`Esta tarea le corresponde a ${ownerName}. Solo su perfil puede moverla.`);
+      return;
+    }
     const currentMonday = getWeekMonday();
     setTasks((prev) =>
       prev.map((t) => {
@@ -1052,14 +1200,20 @@ export function SoulmarProvider({ children }: { children: React.ReactNode }) {
       })
     );
     showToast('Tarea incorporada a la semana actual');
-  }, [showToast]);
+  }, [tasks, currentUser, profiles, showToast]);
 
   const deleteTask = useCallback((taskId: string) => {
+    const targetTask = tasks.find((t) => t.id === taskId);
+    if (targetTask && currentUser && targetTask.assigneeId !== currentUser.id) {
+      const ownerName = profiles.find((p) => p.id === targetTask.assigneeId)?.name || 'su responsable';
+      showToast(`Esta tarea le corresponde a ${ownerName}. Solo su perfil puede eliminarla.`);
+      return;
+    }
     setTasks((prev) => prev.filter((t) => t.id !== taskId));
     dbDeleteTask(taskId);
     logEvent('Tarea eliminada', 'tarea', taskId, `Tarea eliminada definitivamente`);
     showToast('Tarea eliminada');
-  }, [logEvent, showToast]);
+  }, [tasks, currentUser, profiles, logEvent, showToast]);
 
   // Interventions
   const createIntervention = useCallback((data: Omit<CompanyIntervention, 'id' | 'createdAt'>) => {
@@ -1091,6 +1245,12 @@ export function SoulmarProvider({ children }: { children: React.ReactNode }) {
   }, [logEvent, showToast]);
 
   const unlinkAssetFromFicha = useCallback((assetId: string, fichaId: string) => {
+    const targetFicha = fichas.find((f) => f.id === fichaId);
+    if (targetFicha && currentUser && targetFicha.assigneeId !== currentUser.id) {
+      const ownerName = profiles.find((p) => p.id === targetFicha.assigneeId)?.name || 'su responsable';
+      showToast(`Esta ficha le corresponde a ${ownerName}. Solo su perfil asignado puede modificar sus archivos.`);
+      return;
+    }
     setAssets((prev) =>
       prev.map((a) => {
         if (a.id !== assetId) return a;
@@ -1116,7 +1276,7 @@ export function SoulmarProvider({ children }: { children: React.ReactNode }) {
       })
     );
     showToast('Activo desvinculado de la ficha');
-  }, [showToast]);
+  }, [fichas, currentUser, profiles, showToast]);
 
   const deleteAsset = useCallback((assetId: string) => {
     const target = assets.find((a) => a.id === assetId);

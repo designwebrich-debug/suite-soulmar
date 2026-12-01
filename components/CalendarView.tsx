@@ -47,6 +47,7 @@ interface CalendarEntry {
 
 export function CalendarView() {
   const {
+    currentUser,
     fichas,
     profiles,
     openFicha,
@@ -790,7 +791,7 @@ export function CalendarView() {
                       >
                         {STAGES[item.stage].name}
                       </span>
-                      {!item.isPublished && (
+                      {!item.isPublished && (!currentUser || item.assigneeId === currentUser.id) && (
                         <button
                           type="button"
                           onClick={(e) => {

@@ -25,6 +25,7 @@ import { renderMiniChannelIcon } from './MiniSocialIcons';
 
 export function FichasListView() {
   const {
+    currentUser,
     fichas,
     profiles,
     openFicha,
@@ -65,9 +66,10 @@ export function FichasListView() {
     };
   }, []);
 
-  // Delete ficha permanently
+  // Delete ficha permanently (owner only)
   const handleDeleteFicha = (e: React.MouseEvent, ficha: (typeof fichas)[number]) => {
     e.stopPropagation();
+    if (currentUser && ficha.assigneeId !== currentUser.id) return;
     if (
       window.confirm(
         `¿Eliminar definitivamente la ficha "${ficha.title}"?\n\nEsta acción borrará la ficha, sus tareas y su programación en todas las redes de forma permanente en Supabase.`
@@ -636,14 +638,16 @@ export function FichasListView() {
                           <span className="text-[10px] font-semibold text-neutral-400 dark:text-neutral-500">
                             {ficha.format}
                           </span>
-                          <button
-                            type="button"
-                            onClick={(e) => handleDeleteFicha(e, ficha)}
-                            className="p-1 -mr-1 rounded-lg text-neutral-400 hover:text-rose-600 hover:bg-rose-50 dark:hover:bg-rose-950/40 transition-colors cursor-pointer"
-                            title="Eliminar ficha de forma definitiva"
-                          >
-                            <Trash2 className="w-3.5 h-3.5 stroke-[1.8]" />
-                          </button>
+                          {(!currentUser || ficha.assigneeId === currentUser.id) && (
+                            <button
+                              type="button"
+                              onClick={(e) => handleDeleteFicha(e, ficha)}
+                              className="p-1 -mr-1 rounded-lg text-neutral-400 hover:text-rose-600 hover:bg-rose-50 dark:hover:bg-rose-950/40 transition-colors cursor-pointer"
+                              title="Eliminar ficha de forma definitiva"
+                            >
+                              <Trash2 className="w-3.5 h-3.5 stroke-[1.8]" />
+                            </button>
+                          )}
                         </div>
                       </div>
 
