@@ -37,8 +37,93 @@ import {
   dbUpsertComment,
   dbUpsertProfile,
 } from '@/lib/supabase-service';
+import {
+  loadBestPersistedState,
+  saveDualLayerState,
+  clearStateFromIDB,
+  readStateFromLocalStorage,
+  requestDurableStoragePermission,
+  PersistedPayload,
+} from '@/lib/media-storage';
 
 const STORAGE_KEY = 'suite_soulmar_v6_clean';
+
+/**
+ * Reconciles fichas and biblioteca assets bidirectionally:
+ * 1. Recovers ficha.mainCoverUrl from matching asset if missing.
+ * 2. Ensures every ficha with a mainCoverUrl has a corresponding linked portada_principal asset in Biblioteca.
+ * 3. Cleans orphaned referencedFichaIds pointing to deleted fichas and adds missing links.
+ */
+function reconcileFichasAndAssets(
+  rawFichas: EditorialFicha[],
+  rawAssets: Asset[]
+): { fichas: EditorialFicha[]; assets: Asset[] } {
+  const validFichaIds = new Set(rawFichas.map((f) => f.id));
+  const assetsList: Asset[] = rawAssets.map((a) => ({
+    ...a,
+    referencedFichaIds: Array.from(
+      new Set((a.referencedFichaIds || []).filter((fid) => validFichaIds.has(fid)))
+    ),
+  }));
+
+  const assetById = new Map<string, Asset>();
+  const assetByUrl = new Map<string, Asset>();
+  assetsList.forEach((a) => {
+    assetById.set(a.id, a);
+    if (a.url) assetByUrl.set(a.url, a);
+  });
+
+  const syncedFichas: EditorialFicha[] = rawFichas.map((f) => {
+    let coverUrl = f.mainCoverUrl;
+    let coverAssetId = f.mainCoverAssetId;
+
+    // Recover coverUrl from asset if mainCoverAssetId exists
+    if (!coverUrl && coverAssetId && assetById.has(coverAssetId)) {
+      coverUrl = assetById.get(coverAssetId)!.url;
+    }
+
+    if (coverUrl) {
+      let matchedAsset =
+        (coverAssetId ? assetById.get(coverAssetId) : undefined) ||
+        assetByUrl.get(coverUrl);
+
+      if (!matchedAsset) {
+        matchedAsset = {
+          id: `asset-cover-${f.id}`,
+          name: `Portada · ${f.title}`,
+          url: coverUrl,
+          type: 'portada_principal',
+          createdAt: f.updatedAt || f.createdAt || new Date().toISOString(),
+          referencedFichaIds: [f.id],
+        };
+        assetsList.unshift(matchedAsset);
+        assetById.set(matchedAsset.id, matchedAsset);
+        assetByUrl.set(matchedAsset.url, matchedAsset);
+      } else if (!matchedAsset.referencedFichaIds.includes(f.id)) {
+        matchedAsset.referencedFichaIds = [...matchedAsset.referencedFichaIds, f.id];
+      }
+
+      coverAssetId = matchedAsset.id;
+    }
+
+    // Ensure variant & attached asset IDs are also reflected in referencedFichaIds
+    const extraIds = [...(f.variantAssetIds || []), ...(f.attachedAssetIds || [])];
+    extraIds.forEach((aid) => {
+      const matched = assetById.get(aid);
+      if (matched && !matched.referencedFichaIds.includes(f.id)) {
+        matched.referencedFichaIds = [...matched.referencedFichaIds, f.id];
+      }
+    });
+
+    return {
+      ...f,
+      mainCoverUrl: coverUrl,
+      mainCoverAssetId: coverAssetId,
+    };
+  });
+
+  return { fichas: syncedFichas, assets: assetsList };
+}
 
 interface SoulmarContextType {
   // Session & Profiles
@@ -99,6 +184,7 @@ interface SoulmarContextType {
     originalIdea?: string;
     format?: string;
     coverAssetUrl?: string;
+    coverAssetId?: string;
     channels?: Record<string, ChannelDistribution>;
     assigneeId?: string;
     stage?: StageId;
@@ -127,8 +213,14 @@ interface SoulmarContextType {
 
   // Asset operations
   addAsset: (asset: Omit<Asset, 'id' | 'createdAt' | 'referencedFichaIds'> & { referencedFichaIds?: string[] }) => Asset;
+  updateAsset: (assetId: string, updates: { name?: string; type?: Asset['type'] }) => void;
+  linkAssetToFicha: (
+    assetId: string,
+    fichaId: string,
+    role?: 'portada_principal' | 'variante' | 'imagen'
+  ) => { success: boolean; error?: string };
   unlinkAssetFromFicha: (assetId: string, fichaId: string) => void;
-  deleteAsset: (assetId: string) => { success: boolean; error?: string };
+  deleteAsset: (assetId: string, forceUnlink?: boolean) => { success: boolean; error?: string; referencingFichaTitles?: string[] };
 
   // Comments
   addComment: (fichaId: string, text: string, type: 'comentario' | 'solicitud_cambio' | 'aprobacion') => void;
@@ -272,114 +364,153 @@ export function SoulmarProvider({ children }: { children: React.ReactNode }) {
     }
   }, [setTheme]);
 
-  // Hydration from LocalStorage & Cloud Supabase Sync
+  // Hydration from IndexedDB + LocalStorage & Cloud Supabase Sync
   const [isHydrated, setIsHydrated] = useState(false);
   const [isSupabaseConnected, setIsSupabaseConnected] = useState(isSupabaseConfigured);
 
   useEffect(() => {
-    // 1. Instant local hydration (prevents blank screen)
-    try {
-      const stored = localStorage.getItem(STORAGE_KEY);
-      if (stored) {
-        const parsed = JSON.parse(stored);
-        if (parsed.fichas) setFichas(parsed.fichas);
-        if (parsed.assets) setAssets(parsed.assets);
-        if (parsed.tasks) {
-          const currentFichas = parsed.fichas || [];
-          const activeFichaIds = new Set(currentFichas.map((f: EditorialFicha) => f.id));
-          const activeFichaTitles = currentFichas.map((f: EditorialFicha) => f.title.toLowerCase().trim()).filter(Boolean);
-          const validTasks = parsed.tasks.filter((t: WeeklyTask) => {
-            if (t.fichaId && !activeFichaIds.has(t.fichaId)) return false;
-            if (t.title.startsWith('Publicar en ')) {
-              if (activeFichaIds.size === 0) return false;
-              const matched = activeFichaTitles.some((title: string) => t.title.toLowerCase().includes(title));
-              if (!matched) return false;
-            }
-            return true;
-          });
-          setTasks(validTasks);
-        }
-        if (parsed.interventions) setInterventions(parsed.interventions);
-        if (parsed.history) setHistory(parsed.history);
-        if (parsed.comments) setComments(parsed.comments);
-        if (parsed.profiles) setProfiles(parsed.profiles);
-        if (parsed.currentUserId) {
-          const found = parsed.profiles?.find((p: UserProfile) => p.id === parsed.currentUserId) 
-            || OFFICIAL_PROFILES.find((p) => p.id === parsed.currentUserId) 
-            || OFFICIAL_PROFILES[0];
+    let cancelled = false;
+    requestDurableStoragePermission();
+
+    const applyPersistedSnapshot = (parsed: PersistedPayload) => {
+      const rawFichas: EditorialFicha[] = Array.isArray(parsed.fichas)
+        ? (parsed.fichas as EditorialFicha[])
+        : [];
+      const rawAssets: Asset[] = Array.isArray(parsed.assets) ? (parsed.assets as Asset[]) : [];
+      const reconciled = reconcileFichasAndAssets(rawFichas, rawAssets);
+
+      setFichas(reconciled.fichas);
+      setAssets(reconciled.assets);
+
+      if (Array.isArray(parsed.tasks)) {
+        const activeFichaIds = new Set(reconciled.fichas.map((f: EditorialFicha) => f.id));
+        const activeFichaTitles = reconciled.fichas
+          .map((f: EditorialFicha) => f.title.toLowerCase().trim())
+          .filter(Boolean);
+        const validTasks = (parsed.tasks as WeeklyTask[]).filter((t) => {
+          if (t.fichaId && !activeFichaIds.has(t.fichaId)) return false;
+          if (t.title.startsWith('Publicar en ')) {
+            if (activeFichaIds.size === 0) return false;
+            const matched = activeFichaTitles.some((title: string) => t.title.toLowerCase().includes(title));
+            if (!matched) return false;
+          }
+          return true;
+        });
+        setTasks(validTasks);
+      }
+
+      if (Array.isArray(parsed.interventions)) setInterventions(parsed.interventions as CompanyIntervention[]);
+      if (Array.isArray(parsed.history)) setHistory(parsed.history as ActivityEvent[]);
+      if (Array.isArray(parsed.comments)) setComments(parsed.comments as FichaComment[]);
+      const parsedProfiles = Array.isArray(parsed.profiles) ? (parsed.profiles as UserProfile[]) : [];
+      if (parsedProfiles.length > 0) setProfiles(parsedProfiles);
+
+      if ('currentUserId' in parsed) {
+        if (parsed.currentUserId === null) {
+          setCurrentUser(null);
+        } else if (parsed.currentUserId) {
+          const found =
+            parsedProfiles.find((p) => p.id === parsed.currentUserId) ||
+            OFFICIAL_PROFILES.find((p) => p.id === parsed.currentUserId) ||
+            OFFICIAL_PROFILES[0];
           setCurrentUser(found);
         }
       }
-    } catch (e) {
-      console.warn('Could not read from localStorage:', e);
-    }
-    setIsHydrated(true);
+    };
 
-    // 2. Cloud Supabase background sync + Realtime subscriptions
+    // 1. Instant local preview if localStorage has a complete (non-stripped) snapshot
+    const quickLs = readStateFromLocalStorage(STORAGE_KEY);
+    if (quickLs && !quickLs.__mediaInIdb) {
+      applyPersistedSnapshot(quickLs);
+    }
+
+    // 2. Authoritative async hydration from IndexedDB (high-capacity media store) + localStorage migration
+    loadBestPersistedState(STORAGE_KEY)
+      .then((persisted) => {
+        if (cancelled) return;
+        if (persisted) {
+          applyPersistedSnapshot(persisted);
+        }
+        setIsHydrated(true);
+      })
+      .catch((err) => {
+        console.warn('[Soulmar Storage] Hydration warning:', err);
+        if (!cancelled) setIsHydrated(true);
+      });
+
+    // 3. Cloud Supabase background sync + Realtime subscriptions
+    let channel: ReturnType<NonNullable<typeof supabase>['channel']> | null = null;
     if (isSupabaseConfigured) {
       fetchAllSupabaseData().then((data) => {
-        if (data) {
-          setIsSupabaseConnected(true);
-          if (data.fichas) setFichas(data.fichas);
-          if (data.assets) setAssets(data.assets);
-          if (data.tasks) setTasks(data.tasks);
-          if (data.interventions) setInterventions(data.interventions);
-          if (data.history) setHistory(data.history);
-          if (data.comments) setComments(data.comments);
-          if (data.profiles && data.profiles.length > 0) setProfiles(data.profiles);
-        }
+        if (cancelled || !data) return;
+        setIsSupabaseConnected(true);
+        const reconciled = reconcileFichasAndAssets(data.fichas || [], data.assets || []);
+        setFichas(reconciled.fichas);
+        setAssets(reconciled.assets);
+        if (data.tasks) setTasks(data.tasks);
+        if (data.interventions) setInterventions(data.interventions);
+        if (data.history) setHistory(data.history);
+        if (data.comments) setComments(data.comments);
+        if (data.profiles && data.profiles.length > 0) setProfiles(data.profiles);
       });
 
       if (supabase) {
-        const channel = supabase
+        channel = supabase
           .channel('public:suite_soulmar_realtime')
           .on('postgres_changes', { event: '*', schema: 'public', table: 'editorial_fichas' }, () => {
-            fetchAllSupabaseData().then((d) => d && setFichas(d.fichas));
+            fetchAllSupabaseData().then((d) => {
+              if (!d || cancelled) return;
+              const rec = reconcileFichasAndAssets(d.fichas || [], d.assets || []);
+              setFichas(rec.fichas);
+              setAssets(rec.assets);
+            });
           })
           .on('postgres_changes', { event: '*', schema: 'public', table: 'channel_distributions' }, () => {
-            fetchAllSupabaseData().then((d) => d && setFichas(d.fichas));
+            fetchAllSupabaseData().then((d) => d && !cancelled && setFichas(d.fichas));
           })
           .on('postgres_changes', { event: '*', schema: 'public', table: 'weekly_tasks' }, () => {
-            fetchAllSupabaseData().then((d) => d && setTasks(d.tasks));
+            fetchAllSupabaseData().then((d) => d && !cancelled && setTasks(d.tasks));
           })
           .on('postgres_changes', { event: '*', schema: 'public', table: 'assets' }, () => {
-            fetchAllSupabaseData().then((d) => d && setAssets(d.assets));
+            fetchAllSupabaseData().then((d) => {
+              if (!d || cancelled) return;
+              const rec = reconcileFichasAndAssets(d.fichas || [], d.assets || []);
+              setFichas(rec.fichas);
+              setAssets(rec.assets);
+            });
           })
           .on('postgres_changes', { event: '*', schema: 'public', table: 'company_interventions' }, () => {
-            fetchAllSupabaseData().then((d) => d && setInterventions(d.interventions));
+            fetchAllSupabaseData().then((d) => d && !cancelled && setInterventions(d.interventions));
           })
           .on('postgres_changes', { event: '*', schema: 'public', table: 'ficha_comments' }, () => {
-            fetchAllSupabaseData().then((d) => d && setComments(d.comments));
+            fetchAllSupabaseData().then((d) => d && !cancelled && setComments(d.comments));
           })
           .subscribe();
-
-        return () => {
-          if (supabase) {
-            supabase.removeChannel(channel);
-          }
-        };
       }
     }
+
+    return () => {
+      cancelled = true;
+      if (channel && supabase) {
+        supabase.removeChannel(channel);
+      }
+    };
   }, []);
 
-  // Save to LocalStorage on changes
+  // Save to IndexedDB (unlimited media) + LocalStorage mirror on every change after hydration
   useEffect(() => {
     if (!isHydrated) return;
-    try {
-      const payload = {
-        fichas,
-        assets,
-        tasks,
-        interventions,
-        history,
-        comments,
-        profiles,
-        currentUserId: currentUser?.id || null,
-      };
-      localStorage.setItem(STORAGE_KEY, JSON.stringify(payload));
-    } catch (e) {
-      console.warn('Could not save to localStorage:', e);
-    }
+    const payload = {
+      fichas,
+      assets,
+      tasks,
+      interventions,
+      history,
+      comments,
+      profiles,
+      currentUserId: currentUser?.id || null,
+    };
+    saveDualLayerState(STORAGE_KEY, payload);
   }, [fichas, assets, tasks, interventions, history, comments, profiles, currentUser, isHydrated]);
 
   // Log audit event helper
@@ -468,6 +599,7 @@ export function SoulmarProvider({ children }: { children: React.ReactNode }) {
     originalIdea?: string;
     format?: string;
     coverAssetUrl?: string;
+    coverAssetId?: string;
     channels?: Record<string, ChannelDistribution>;
     assigneeId?: string;
     stage?: StageId;
@@ -506,6 +638,7 @@ export function SoulmarProvider({ children }: { children: React.ReactNode }) {
       assigneeId: assignedUser,
       reviewerId: assignedUser === 'rich-moshe' ? 'mariana-caicedo' : 'rich-moshe',
       collaboratorIds: [],
+      mainCoverAssetId: data.coverAssetId || undefined,
       mainCoverUrl: data.coverAssetUrl || undefined,
       variantAssetIds: [],
       attachedAssetIds: [],
@@ -520,6 +653,22 @@ export function SoulmarProvider({ children }: { children: React.ReactNode }) {
 
     setFichas((prev) => [newFicha, ...prev]);
     dbUpsertFicha(newFicha);
+
+    // Link cover asset bidirectionally if provided
+    if (data.coverAssetId) {
+      setAssets((prev) =>
+        prev.map((a) => {
+          if (a.id !== data.coverAssetId) return a;
+          if (a.referencedFichaIds.includes(uniqueId)) return a;
+          const updated = {
+            ...a,
+            referencedFichaIds: [...a.referencedFichaIds, uniqueId],
+          };
+          dbUpsertAsset(updated);
+          return updated;
+        })
+      );
+    }
 
     // Create linked task in Weekly Tasks for the assigned person
     if (data.createLinkedTask !== false) {
@@ -587,7 +736,7 @@ export function SoulmarProvider({ children }: { children: React.ReactNode }) {
         if (updates.format !== undefined && updates.format !== f.format) {
           realChanges.push(`Formato cambiado a ${updates.format}`);
         }
-        if (updates.mainCoverUrl !== undefined && updates.mainCoverUrl !== f.mainCoverUrl) {
+        if ('mainCoverUrl' in updates && updates.mainCoverUrl !== f.mainCoverUrl) {
           realChanges.push(updates.mainCoverUrl ? `Nueva portada asignada` : `Portada retirada`);
         }
         if (updates.assigneeId !== undefined && updates.assigneeId !== f.assigneeId) {
@@ -1015,7 +1164,20 @@ export function SoulmarProvider({ children }: { children: React.ReactNode }) {
     // 3. Delete comments
     setComments((prev) => prev.filter((c) => c.fichaId !== fichaId));
 
-    // 4. Supabase DB delete
+    // 4. Clean up references in Biblioteca assets so deleted fichas never leave ghost links
+    setAssets((prev) =>
+      prev.map((a) => {
+        if (!a.referencedFichaIds.includes(fichaId)) return a;
+        const updated = {
+          ...a,
+          referencedFichaIds: a.referencedFichaIds.filter((id) => id !== fichaId),
+        };
+        dbUpsertAsset(updated);
+        return updated;
+      })
+    );
+
+    // 5. Supabase DB delete
     dbDeleteFicha(fichaId);
     logEvent('Ficha eliminada', 'ficha', fichaId, `Ficha y sus tareas eliminadas definitivamente`);
     showToast('Ficha y tareas vinculadas eliminadas');
@@ -1244,8 +1406,141 @@ export function SoulmarProvider({ children }: { children: React.ReactNode }) {
     return newAsset;
   }, [logEvent, showToast]);
 
+  const updateAsset = useCallback((assetId: string, updates: { name?: string; type?: Asset['type'] }) => {
+    setAssets((prev) =>
+      prev.map((a) => {
+        if (a.id !== assetId) return a;
+        const updated: Asset = {
+          ...a,
+          name: updates.name !== undefined ? updates.name.trim() || a.name : a.name,
+          type: updates.type !== undefined ? updates.type : a.type,
+        };
+        dbUpsertAsset(updated);
+        return updated;
+      })
+    );
+    showToast('Categoría y datos del activo actualizados');
+  }, [showToast]);
+
+  const linkAssetToFicha = useCallback(
+    (
+      assetId: string,
+      fichaId: string,
+      role?: 'portada_principal' | 'variante' | 'imagen'
+    ): { success: boolean; error?: string } => {
+      const targetFicha = fichas.find((f) => f.id === fichaId);
+      const targetAsset = assets.find((a) => a.id === assetId);
+
+      if (!targetFicha || !targetAsset) {
+        return { success: false, error: 'Ficha o activo no encontrado.' };
+      }
+
+      if (currentUser && targetFicha.assigneeId !== currentUser.id) {
+        const ownerName = profiles.find((p) => p.id === targetFicha.assigneeId)?.name || 'su responsable';
+        const msg = `Esta ficha le corresponde a ${ownerName}. Solo su perfil asignado puede vincular activos.`;
+        showToast(msg);
+        return { success: false, error: msg };
+      }
+
+      const effectiveRole: 'portada_principal' | 'variante' | 'imagen' =
+        role ||
+        (targetAsset.type === 'portada_principal'
+          ? 'portada_principal'
+          : targetAsset.type === 'variante'
+          ? 'variante'
+          : !targetFicha.mainCoverUrl
+          ? 'portada_principal'
+          : 'imagen');
+
+      const oldCoverAssetId =
+        effectiveRole === 'portada_principal' &&
+        targetFicha.mainCoverAssetId &&
+        targetFicha.mainCoverAssetId !== assetId
+          ? targetFicha.mainCoverAssetId
+          : undefined;
+
+      const oldCoverUrl =
+        effectiveRole === 'portada_principal' &&
+        targetFicha.mainCoverUrl &&
+        targetFicha.mainCoverUrl !== targetAsset.url
+          ? targetFicha.mainCoverUrl
+          : undefined;
+
+      const nextVariantIds =
+        effectiveRole === 'variante'
+          ? Array.from(new Set([...(targetFicha.variantAssetIds || []), assetId]))
+          : targetFicha.variantAssetIds || [];
+
+      const nextAttachedIds =
+        effectiveRole === 'imagen'
+          ? Array.from(new Set([...(targetFicha.attachedAssetIds || []), assetId]))
+          : targetFicha.attachedAssetIds || [];
+
+      // 1. Update ficha immutably
+      setFichas((prev) =>
+        prev.map((f) => {
+          if (f.id !== fichaId) return f;
+          const updated: EditorialFicha = {
+            ...f,
+            mainCoverUrl: effectiveRole === 'portada_principal' ? targetAsset.url : f.mainCoverUrl,
+            mainCoverAssetId: effectiveRole === 'portada_principal' ? assetId : f.mainCoverAssetId,
+            variantAssetIds: nextVariantIds,
+            attachedAssetIds: nextAttachedIds,
+            version: f.version + 1,
+            updatedAt: new Date().toISOString(),
+          };
+          dbUpsertFicha(updated);
+          return updated;
+        })
+      );
+
+      // 2. Update assets immutably (add reference to new asset & clean up replaced cover if no longer used in variants/attached)
+      setAssets((prev) =>
+        prev.map((a) => {
+          if (a.id === assetId) {
+            const nextRefs = a.referencedFichaIds.includes(fichaId)
+              ? a.referencedFichaIds
+              : [...a.referencedFichaIds, fichaId];
+            const updated: Asset = { ...a, referencedFichaIds: nextRefs };
+            dbUpsertAsset(updated);
+            return updated;
+          }
+          const wasOldCover =
+            (oldCoverAssetId && a.id === oldCoverAssetId) ||
+            (oldCoverUrl && a.url === oldCoverUrl);
+          if (
+            wasOldCover &&
+            !nextVariantIds.includes(a.id) &&
+            !nextAttachedIds.includes(a.id) &&
+            a.referencedFichaIds.includes(fichaId)
+          ) {
+            const updated: Asset = {
+              ...a,
+              referencedFichaIds: a.referencedFichaIds.filter((fid) => fid !== fichaId),
+            };
+            dbUpsertAsset(updated);
+            return updated;
+          }
+          return a;
+        })
+      );
+
+      const roleLabel =
+        effectiveRole === 'portada_principal'
+          ? 'Portada principal'
+          : effectiveRole === 'variante'
+          ? 'Variante de diseño'
+          : 'Imagen adjunta';
+      logEvent('Activo vinculado', 'ficha', fichaId, `"${targetAsset.name}" vinculado como ${roleLabel} en "${targetFicha.title}"`);
+      showToast(`Vinculado como ${roleLabel} en "${targetFicha.title}"`);
+      return { success: true };
+    },
+    [fichas, assets, currentUser, profiles, logEvent, showToast]
+  );
+
   const unlinkAssetFromFicha = useCallback((assetId: string, fichaId: string) => {
     const targetFicha = fichas.find((f) => f.id === fichaId);
+    const targetAsset = assets.find((a) => a.id === assetId);
     if (targetFicha && currentUser && targetFicha.assigneeId !== currentUser.id) {
       const ownerName = profiles.find((p) => p.id === targetFicha.assigneeId)?.name || 'su responsable';
       showToast(`Esta ficha le corresponde a ${ownerName}. Solo su perfil asignado puede modificar sus archivos.`);
@@ -1265,37 +1560,84 @@ export function SoulmarProvider({ children }: { children: React.ReactNode }) {
     setFichas((prev) =>
       prev.map((f) => {
         if (f.id !== fichaId) return f;
-        const updated = {
+        const isMainCover =
+          f.mainCoverAssetId === assetId ||
+          Boolean(targetAsset && f.mainCoverUrl === targetAsset.url);
+        const updated: EditorialFicha = {
           ...f,
-          mainCoverAssetId: f.mainCoverAssetId === assetId ? undefined : f.mainCoverAssetId,
+          mainCoverAssetId: isMainCover ? undefined : f.mainCoverAssetId,
+          mainCoverUrl: isMainCover ? undefined : f.mainCoverUrl,
           variantAssetIds: f.variantAssetIds.filter((id) => id !== assetId),
           attachedAssetIds: f.attachedAssetIds.filter((id) => id !== assetId),
+          version: f.version + 1,
+          updatedAt: new Date().toISOString(),
         };
         dbUpsertFicha(updated);
         return updated;
       })
     );
     showToast('Activo desvinculado de la ficha');
-  }, [fichas, currentUser, profiles, showToast]);
+  }, [fichas, assets, currentUser, profiles, showToast]);
 
-  const deleteAsset = useCallback((assetId: string) => {
+  const deleteAsset = useCallback((assetId: string, forceUnlink = false) => {
     const target = assets.find((a) => a.id === assetId);
     if (!target) return { success: false, error: 'Activo no encontrado' };
 
-    // Check if referenced in any ficha
-    if (target.referencedFichaIds.length > 0) {
-      const names = target.referencedFichaIds.join(', ');
+    // Determine all live fichas referencing this asset (by id, url, or referencedFichaIds)
+    const referencingFichas = fichas.filter(
+      (f) =>
+        target.referencedFichaIds.includes(f.id) ||
+        f.mainCoverAssetId === assetId ||
+        f.mainCoverUrl === target.url ||
+        f.variantAssetIds.includes(assetId) ||
+        f.attachedAssetIds.includes(assetId)
+    );
+
+    if (referencingFichas.length > 0 && !forceUnlink) {
+      const titles = referencingFichas.map((f) => f.title);
       return {
         success: false,
-        error: `No se puede eliminar: el activo está en uso en las fichas: ${names}. Desvincula primero esas fichas.`,
+        referencingFichaTitles: titles,
+        error: `Este activo está en uso en: ${titles.join(', ')}. Desvincúlalo primero para eliminarlo.`,
       };
+    }
+
+    if (referencingFichas.length > 0 && forceUnlink) {
+      const blockedFicha = referencingFichas.find(
+        (f) => currentUser && f.assigneeId !== currentUser.id
+      );
+      if (blockedFicha) {
+        const ownerName = profiles.find((p) => p.id === blockedFicha.assigneeId)?.name || 'su responsable';
+        const msg = `No puedes eliminar este activo porque está en uso en "${blockedFicha.title}" (pertenece a ${ownerName}).`;
+        showToast(msg);
+        return { success: false, error: msg };
+      }
+
+      const refIds = new Set(referencingFichas.map((f) => f.id));
+      setFichas((prev) =>
+        prev.map((f) => {
+          if (!refIds.has(f.id)) return f;
+          const isMainCover = f.mainCoverAssetId === assetId || f.mainCoverUrl === target.url;
+          const updated: EditorialFicha = {
+            ...f,
+            mainCoverAssetId: isMainCover ? undefined : f.mainCoverAssetId,
+            mainCoverUrl: isMainCover ? undefined : f.mainCoverUrl,
+            variantAssetIds: f.variantAssetIds.filter((id) => id !== assetId),
+            attachedAssetIds: f.attachedAssetIds.filter((id) => id !== assetId),
+            version: f.version + 1,
+            updatedAt: new Date().toISOString(),
+          };
+          dbUpsertFicha(updated);
+          return updated;
+        })
+      );
     }
 
     setAssets((prev) => prev.filter((a) => a.id !== assetId));
     dbDeleteAsset(assetId);
     showToast('Activo eliminado de biblioteca');
     return { success: true };
-  }, [assets, showToast]);
+  }, [assets, fichas, currentUser, profiles, showToast]);
 
   // Comments & change requests
   const addComment = useCallback((fichaId: string, text: string, type: 'comentario' | 'solicitud_cambio' | 'aprobacion') => {
@@ -1332,6 +1674,7 @@ export function SoulmarProvider({ children }: { children: React.ReactNode }) {
     setComments([]);
     setCurrentUser(OFFICIAL_PROFILES[0]);
     localStorage.removeItem(STORAGE_KEY);
+    clearStateFromIDB(STORAGE_KEY);
     showToast('Datos reiniciados al estado base de Soulmar');
   }, [showToast]);
 
@@ -1402,6 +1745,8 @@ export function SoulmarProvider({ children }: { children: React.ReactNode }) {
       createIntervention,
 
       addAsset,
+      updateAsset,
+      linkAssetToFicha,
       unlinkAssetFromFicha,
       deleteAsset,
 
@@ -1466,6 +1811,8 @@ export function SoulmarProvider({ children }: { children: React.ReactNode }) {
       deleteTask,
       createIntervention,
       addAsset,
+      updateAsset,
+      linkAssetToFicha,
       unlinkAssetFromFicha,
       deleteAsset,
       addComment,

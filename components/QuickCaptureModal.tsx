@@ -4,6 +4,7 @@ import React, { useState, useRef, useEffect } from 'react';
 import { useSoulmar } from '@/context/soulmar-context';
 import { CONTENT_FORMATS } from '@/lib/constants';
 import { getBogotaDateString } from '@/lib/date-utils';
+import { optimizeImageFile } from '@/lib/media-storage';
 import { X, Clipboard, Camera, Upload, Sparkles, Image as ImageIcon, Check } from 'lucide-react';
 
 export function QuickCaptureModal() {
@@ -16,6 +17,7 @@ export function QuickCaptureModal() {
   const [dueDate, setDueDate] = useState<string>('');
   const [coverPreview, setCoverPreview] = useState<string | null>(null);
   const [coverName, setCoverName] = useState<string>('');
+  const [coverMeta, setCoverMeta] = useState<{ fileSize?: number; mimeType?: string }>({});
 
   const fileInputRef = useRef<HTMLInputElement>(null);
   const cameraInputRef = useRef<HTMLInputElement>(null);
@@ -48,16 +50,14 @@ export function QuickCaptureModal() {
     }
   };
 
-  const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+  const handleFileChange = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     if (file) {
-      const reader = new FileReader();
-      reader.onload = () => {
-        const result = reader.result as string;
-        setCoverPreview(result);
-        setCoverName(file.name);
-      };
-      reader.readAsDataURL(file);
+      const optimized = await optimizeImageFile(file);
+      setCoverPreview(optimized.dataUrl);
+      setCoverName(file.name);
+      setCoverMeta({ fileSize: optimized.fileSize, mimeType: optimized.mimeType });
+      e.target.value = '';
     }
   };
 
@@ -65,13 +65,17 @@ export function QuickCaptureModal() {
     e.preventDefault();
 
     let assetUrl: string | undefined = undefined;
+    let assetId: string | undefined = undefined;
     if (coverPreview) {
       const createdAsset = addAsset({
-        name: coverName || `captura-${Date.now()}.png`,
+        name: coverName || `captura-${Date.now()}.webp`,
         url: coverPreview,
         type: 'portada_principal',
+        fileSize: coverMeta.fileSize,
+        mimeType: coverMeta.mimeType,
       });
       assetUrl = createdAsset.url;
+      assetId = createdAsset.id;
     }
 
     createQuickFicha({
@@ -79,6 +83,7 @@ export function QuickCaptureModal() {
       originalIdea: originalIdea.trim(),
       format,
       coverAssetUrl: assetUrl,
+      coverAssetId: assetId,
       assigneeId,
       dueDate: dueDate || getBogotaDateString(),
     });
@@ -88,6 +93,8 @@ export function QuickCaptureModal() {
     setOriginalIdea('');
     setFormat('Reel');
     setCoverPreview(null);
+    setCoverName('');
+    setCoverMeta({});
     setIsQuickCaptureOpen(false);
   };
 

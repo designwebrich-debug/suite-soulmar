@@ -36,6 +36,7 @@ import {
   Trash2,
 } from 'lucide-react';
 import { getBogotaDateString, formatShortDate } from '@/lib/date-utils';
+import { optimizeImageFile } from '@/lib/media-storage';
 
 interface Props {
   fichaId: string;
@@ -59,6 +60,9 @@ export function FichaDetailView({ fichaId }: Props) {
     history,
     profiles,
     assets,
+    addAsset,
+    linkAssetToFicha,
+    unlinkAssetFromFicha,
     currentUser,
     showToast,
   } = useSoulmar();
@@ -117,8 +121,9 @@ export function FichaDetailView({ fichaId }: Props) {
   // Cover image upload & drag-drop state
   const coverFileInputRef = useRef<HTMLInputElement>(null);
   const [isDraggingCover, setIsDraggingCover] = useState(false);
+  const [isUploadingCover, setIsUploadingCover] = useState(false);
 
-  const handleCoverUpload = (file: File) => {
+  const handleCoverUpload = async (file: File) => {
     if (!isOwner) {
       showToast(`Modo solo lectura: solo ${ownerName} puede cambiar la portada de esta ficha.`);
       return;
@@ -127,16 +132,52 @@ export function FichaDetailView({ fichaId }: Props) {
       showToast('Por favor selecciona una imagen válida (PNG, JPEG, WebP)');
       return;
     }
-    const reader = new FileReader();
-    reader.onload = (e) => {
-      const dataUrl = e.target?.result as string;
-      if (dataUrl && ficha) {
-        setMainCoverUrl(dataUrl);
-        updateFicha(ficha.id, { mainCoverUrl: dataUrl }, ficha.version);
-        showToast('Portada actualizada con éxito');
+    if (file.size > 25 * 1024 * 1024) {
+      showToast('La imagen supera el límite de 25 MB.');
+      return;
+    }
+    if (!ficha) return;
+
+    setIsUploadingCover(true);
+    try {
+      const optimized = await optimizeImageFile(file);
+      if (!optimized.dataUrl) {
+        showToast('No se pudo procesar la imagen seleccionada.');
+        return;
       }
-    };
-    reader.readAsDataURL(file);
+
+      // If there was a previous cover asset linked only as main cover, unlink it cleanly
+      const previousCoverAssetId = ficha.mainCoverAssetId;
+      if (
+        previousCoverAssetId &&
+        !ficha.variantAssetIds.includes(previousCoverAssetId) &&
+        !ficha.attachedAssetIds.includes(previousCoverAssetId)
+      ) {
+        unlinkAssetFromFicha(previousCoverAssetId, ficha.id);
+      }
+
+      // Save as a synchronized 'portada_principal' asset in Biblioteca
+      const createdAsset = addAsset({
+        name: file.name,
+        url: optimized.dataUrl,
+        type: 'portada_principal',
+        fileSize: optimized.fileSize,
+        mimeType: optimized.mimeType,
+        referencedFichaIds: [ficha.id],
+      });
+
+      setMainCoverUrl(optimized.dataUrl);
+      updateFicha(ficha.id, {
+        mainCoverUrl: optimized.dataUrl,
+        mainCoverAssetId: createdAsset.id,
+      });
+      showToast('Portada principal guardada y sincronizada en Biblioteca');
+    } catch (err) {
+      console.error('Error al subir portada:', err);
+      showToast('Ocurrió un error al procesar la imagen.');
+    } finally {
+      setIsUploadingCover(false);
+    }
   };
 
   const handleDragOver = (e: React.DragEvent) => {
@@ -503,6 +544,7 @@ export function FichaDetailView({ fichaId }: Props) {
               onChange={(e) => {
                 const file = e.target.files?.[0];
                 if (file) handleCoverUpload(file);
+                e.target.value = '';
               }}
             />
 
@@ -573,18 +615,29 @@ export function FichaDetailView({ fichaId }: Props) {
               <div className="flex items-center gap-2 pt-1">
                 <button
                   type="button"
+                  disabled={isUploadingCover}
                   onClick={() => coverFileInputRef.current?.click()}
-                  className="flex-1 py-2.5 px-3 rounded-2xl bg-neutral-100 hover:bg-neutral-200 dark:bg-white/10 dark:hover:bg-white/15 text-neutral-800 dark:text-neutral-200 text-xs font-semibold flex items-center justify-center gap-2 transition-all cursor-pointer shadow-2xs"
+                  className="flex-1 py-2.5 px-3 rounded-2xl bg-neutral-100 hover:bg-neutral-200 dark:bg-white/10 dark:hover:bg-white/15 text-neutral-800 dark:text-neutral-200 text-xs font-semibold flex items-center justify-center gap-2 transition-all cursor-pointer shadow-2xs disabled:opacity-60"
                 >
                   <Upload className="w-3.5 h-3.5" />
-                  <span>{mainCoverUrl ? 'Cambiar archivo' : 'Subir archivo (PNG/JPG)'}</span>
+                  <span>
+                    {isUploadingCover
+                      ? 'Optimizando y guardando...'
+                      : mainCoverUrl
+                      ? 'Cambiar archivo'
+                      : 'Subir archivo (PNG/JPG)'}
+                  </span>
                 </button>
                 {mainCoverUrl && (
                   <button
                     type="button"
                     onClick={() => {
                       setMainCoverUrl('');
-                      updateFicha(ficha.id, { mainCoverUrl: undefined }, ficha.version);
+                      if (ficha.mainCoverAssetId) {
+                        unlinkAssetFromFicha(ficha.mainCoverAssetId, ficha.id);
+                      } else {
+                        updateFicha(ficha.id, { mainCoverUrl: undefined, mainCoverAssetId: undefined });
+                      }
                       showToast('Portada eliminada');
                     }}
                     className="py-2.5 px-3 rounded-2xl bg-rose-50 hover:bg-rose-100 dark:bg-rose-950/40 text-rose-600 dark:text-rose-400 text-xs font-semibold transition-all cursor-pointer"
@@ -603,30 +656,35 @@ export function FichaDetailView({ fichaId }: Props) {
                   O seleccionar de Biblioteca ({assets.length})
                 </label>
                 <div className="grid grid-cols-4 gap-2 max-h-24 overflow-y-auto custom-scrollbar p-1">
-                  {assets.map((asset) => (
-                    <button
-                      key={asset.id}
-                      type="button"
-                      onClick={() => {
-                        setMainCoverUrl(asset.url);
-                        updateFicha(ficha.id, { mainCoverUrl: asset.url }, ficha.version);
-                        showToast(`Portada asignada: ${asset.name}`);
-                      }}
-                      className={`relative aspect-square rounded-xl overflow-hidden border-2 transition-all cursor-pointer ${
-                        mainCoverUrl === asset.url
-                          ? 'border-black dark:border-white ring-2 ring-black/20 dark:ring-white/20 scale-105'
-                          : 'border-transparent hover:border-black/30'
-                      }`}
-                      title={asset.name}
-                    >
-                      <img src={asset.url} alt={asset.name} className="w-full h-full object-cover" />
-                      {mainCoverUrl === asset.url && (
-                        <div className="absolute inset-0 bg-black/40 flex items-center justify-center text-white">
-                          <Check className="w-4 h-4 stroke-[3]" />
-                        </div>
-                      )}
-                    </button>
-                  ))}
+                  {assets.map((asset) => {
+                    const isSelectedCover =
+                      mainCoverUrl === asset.url || ficha.mainCoverAssetId === asset.id;
+                    return (
+                      <button
+                        key={asset.id}
+                        type="button"
+                        onClick={() => {
+                          const res = linkAssetToFicha(asset.id, ficha.id, 'portada_principal');
+                          if (res.success) {
+                            setMainCoverUrl(asset.url);
+                          }
+                        }}
+                        className={`relative aspect-square rounded-xl overflow-hidden border-2 transition-all cursor-pointer ${
+                          isSelectedCover
+                            ? 'border-black dark:border-white ring-2 ring-black/20 dark:ring-white/20 scale-105'
+                            : 'border-transparent hover:border-black/30'
+                        }`}
+                        title={asset.name}
+                      >
+                        <img src={asset.url} alt={asset.name} className="w-full h-full object-cover" />
+                        {isSelectedCover && (
+                          <div className="absolute inset-0 bg-black/40 flex items-center justify-center text-white">
+                            <Check className="w-4 h-4 stroke-[3]" />
+                          </div>
+                        )}
+                      </button>
+                    );
+                  })}
                 </div>
               </div>
             )}
