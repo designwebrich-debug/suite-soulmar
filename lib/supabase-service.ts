@@ -42,7 +42,7 @@ export async function fetchAllSupabaseData(): Promise<{
       supabase.from('assets').select('*').order('created_at', { ascending: false }),
       supabase.from('company_interventions').select('*').order('created_at', { ascending: false }),
       supabase.from('activity_events').select('*').order('timestamp', { ascending: false }),
-      supabase.from('ficha_comments').select('*').order('created_at', { ascending: true }),
+      supabase.from('ficha_comments').select('*').order('created_at', { ascending: false }),
       supabase.from('profiles').select('*'),
     ]);
 
@@ -380,11 +380,22 @@ export async function dbUpsertComment(comment: FichaComment) {
       author_name: comment.authorName,
       text: comment.text,
       type: comment.type,
+      created_at: comment.createdAt,
     };
     const { error } = await supabase.from('ficha_comments').upsert(row);
     if (error) console.error('[Supabase] dbUpsertComment error:', error);
   } catch (err) {
     console.error('[Supabase] dbUpsertComment error:', err);
+  }
+}
+
+export async function dbDeleteComment(commentId: string) {
+  if (!supabase || !isSupabaseConfigured) return;
+  try {
+    const { error } = await supabase.from('ficha_comments').delete().eq('id', commentId);
+    if (error) console.error('[Supabase] dbDeleteComment error:', error);
+  } catch (err) {
+    console.error('[Supabase] dbDeleteComment error:', err);
   }
 }
 

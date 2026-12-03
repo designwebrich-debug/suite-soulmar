@@ -15,6 +15,7 @@ export interface PersistedPayload {
   interventions?: unknown[];
   history?: unknown[];
   comments?: unknown[];
+  commentSeenMap?: Record<string, Record<string, string[]>>;
   profiles?: unknown[];
   currentUserId?: string | null;
   savedAt?: number;

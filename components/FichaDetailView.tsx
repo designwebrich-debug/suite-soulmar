@@ -6,6 +6,11 @@ import { EditorialFicha, StageId, ChannelDistribution } from '@/types/soulmar';
 import { STAGES, INITIAL_CHANNELS, CONTENT_FORMATS } from '@/lib/constants';
 import { FichaProgressMilestone } from './FichaProgressMilestone';
 import {
+  CoverBorderCommentButton,
+  CoverFloatingPillsOverlay,
+  MAX_FLOATING_COVER_COMMENTS,
+} from './CoverFloatingComments';
+import {
   ArrowLeft,
   Copy,
   Check,
@@ -57,6 +62,10 @@ export function FichaDetailView({ fichaId }: Props) {
     toggleTaskStatus,
     comments,
     addComment,
+    deleteComment,
+    markFichaCommentsAsRead,
+    getUnreadCommentsCount,
+    isCommentUnread,
     history,
     profiles,
     assets,
@@ -86,8 +95,15 @@ export function FichaDetailView({ fichaId }: Props) {
   const [internalDueDate, setInternalDueDate] = useState('');
   const [mainCoverUrl, setMainCoverUrl] = useState('');
 
-  // Active tab inside ficha: 'detalles' | 'canales' | 'comentarios'
-  const [activeTab, setActiveTab] = useState<'detalles' | 'canales' | 'comentarios'>('detalles');
+  // Active tab inside ficha (scoped per fichaId so switching fichas resets cleanly to 'detalles')
+  const [tabSelection, setTabSelection] = useState<{
+    fichaId: string;
+    tab: 'detalles' | 'canales' | 'comentarios';
+  }>({ fichaId, tab: 'detalles' });
+  const activeTab = tabSelection.fichaId === fichaId ? tabSelection.tab : 'detalles';
+  const setActiveTab = (tab: 'detalles' | 'canales' | 'comentarios') => {
+    setTabSelection({ fichaId, tab });
+  };
 
   // Copy feedbacks
   const [copiedField, setCopiedField] = useState<string | null>(null);
@@ -202,6 +218,8 @@ export function FichaDetailView({ fichaId }: Props) {
     if (file) handleCoverUpload(file);
   };
 
+  const unreadCommentsCount = ficha ? getUnreadCommentsCount(ficha.id) : 0;
+
   // Sync state when ficha changes
   useEffect(() => {
     if (ficha) {
@@ -219,6 +237,13 @@ export function FichaDetailView({ fichaId }: Props) {
       setMainCoverUrl(ficha.mainCoverUrl || '');
     }
   }, [ficha]);
+
+  // Mark comments as seen whenever the user is viewing the Comentarios tab
+  useEffect(() => {
+    if (ficha && activeTab === 'comentarios' && unreadCommentsCount > 0) {
+      markFichaCommentsAsRead(ficha.id);
+    }
+  }, [ficha, activeTab, unreadCommentsCount, markFichaCommentsAsRead]);
 
   if (!ficha) {
     return (
@@ -426,12 +451,26 @@ export function FichaDetailView({ fichaId }: Props) {
     }
   };
 
-  // Associated tasks & comments & history
+  // Associated tasks & comments (newest first) & history
   const fichaTasks = tasks.filter((t) => t.fichaId === ficha.id);
-  const fichaComments = comments.filter((c) => c.fichaId === ficha.id);
+  const fichaComments = [...comments]
+    .filter((c) => c.fichaId === ficha.id)
+    .sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime());
   const fichaEvents = history.filter(
     (h) => h.targetId === ficha.id || h.targetId.startsWith(`${ficha.id}-`)
   );
+
+  // Helper to jump directly to Comentarios tab & clear unread badge
+  const handleOpenCommentsTab = () => {
+    setActiveTab('comentarios');
+    markFichaCommentsAsRead(ficha.id);
+  };
+
+  // Helper to pin a floating comment from the cover (+) button
+  const handleAddFloatingCoverComment = (text: string) => {
+    addComment(ficha.id, text, 'comentario', { pinnedOnCover: true });
+    showToast('Comentario flotante fijado en la portada');
+  };
 
   return (
     <div className="space-y-6 animate-in fade-in duration-150">
@@ -548,66 +587,84 @@ export function FichaDetailView({ fichaId }: Props) {
               }}
             />
 
-            {/* Interactive Clickable & Draggable Cover Upload Box */}
-            <div
-              onClick={() => isOwner && coverFileInputRef.current?.click()}
-              onDragOver={handleDragOver}
-              onDragLeave={handleDragLeave}
-              onDrop={handleDrop}
-              className={`relative rounded-2xl overflow-hidden aspect-4/5 flex flex-col items-center justify-center border-2 border-dashed transition-all group ${
-                isOwner ? 'cursor-pointer' : 'cursor-default'
-              } ${
-                isDraggingCover && isOwner
-                  ? 'border-black dark:border-white bg-neutral-100 dark:bg-white/10 scale-[1.01]'
-                  : mainCoverUrl
-                  ? 'border-transparent bg-neutral-900 shadow-md'
-                  : 'border-neutral-300 dark:border-white/20 bg-neutral-50/80 dark:bg-white/[0.02] shadow-2xs'
-              }`}
-            >
-              {mainCoverUrl ? (
-                <>
-                  <img
-                    src={mainCoverUrl}
-                    alt={title}
-                    className={`w-full h-full object-cover transition-transform duration-300 ${isOwner ? 'group-hover:scale-105' : ''}`}
-                  />
-                  {/* Subtle Apple Hover Overlay (owner only) */}
-                  {isOwner && (
-                    <div className="absolute inset-0 bg-black/50 opacity-0 group-hover:opacity-100 transition-opacity flex flex-col items-center justify-center gap-2 p-4 text-center">
-                      <div className="w-11 h-11 rounded-full bg-white/20 backdrop-blur-md flex items-center justify-center text-white shadow-xs">
-                        <Upload className="w-5 h-5" />
-                      </div>
-                      <span className="text-xs font-semibold text-white">
-                        Haz clic para cambiar imagen
-                      </span>
-                      <span className="text-[10px] text-white/80">
-                        PNG, JPEG o WebP
-                      </span>
-                    </div>
-                  )}
-                </>
-              ) : (
-                <div className="flex flex-col items-center justify-center p-6 text-center space-y-3">
-                  <div className="w-14 h-14 rounded-2xl bg-white dark:bg-white/10 shadow-xs border border-black/5 flex items-center justify-center text-neutral-400 transition-all">
-                    <ImagePlus className="w-7 h-7" />
-                  </div>
-                  <div>
-                    <span className="text-xs font-bold text-neutral-800 dark:text-neutral-200 block">
-                      {isOwner ? 'Subir diseño de portada' : 'Sin portada asignada'}
-                    </span>
+            {/* Interactive Clickable & Draggable Cover Upload Box + Floating Comments Overlay */}
+            <div className="relative">
+              {/* Circular (+) Button on the border + Rounded Floating Comment Composer */}
+              <CoverBorderCommentButton
+                key={ficha.id}
+                totalCommentsCount={fichaComments.length}
+                currentUser={currentUser}
+                onAddFloatingComment={handleAddFloatingCoverComment}
+              />
+
+              <div
+                onClick={() => isOwner && coverFileInputRef.current?.click()}
+                onDragOver={handleDragOver}
+                onDragLeave={handleDragLeave}
+                onDrop={handleDrop}
+                className={`relative rounded-2xl overflow-hidden aspect-4/5 flex flex-col items-center justify-center border-2 border-dashed transition-all group ${
+                  isOwner ? 'cursor-pointer' : 'cursor-default'
+                } ${
+                  isDraggingCover && isOwner
+                    ? 'border-black dark:border-white bg-neutral-100 dark:bg-white/10 scale-[1.01]'
+                    : mainCoverUrl
+                    ? 'border-transparent bg-neutral-900 shadow-md'
+                    : 'border-neutral-300 dark:border-white/20 bg-neutral-50/80 dark:bg-white/[0.02] shadow-2xs'
+                }`}
+              >
+                {mainCoverUrl ? (
+                  <>
+                    <img
+                      src={mainCoverUrl}
+                      alt={title}
+                      className={`w-full h-full object-cover transition-transform duration-300 ${isOwner ? 'group-hover:scale-105' : ''}`}
+                    />
+                    {/* Subtle Apple Hover Overlay (owner only) */}
                     {isOwner && (
-                      <span className="text-[11px] text-neutral-400 block mt-0.5">
-                        Haz clic aquí o arrastra tu archivo (PNG, JPEG)
+                      <div className="absolute inset-0 z-10 bg-black/50 opacity-0 group-hover:opacity-100 transition-opacity flex flex-col items-center justify-center gap-2 p-4 text-center">
+                        <div className="w-11 h-11 rounded-full bg-white/20 backdrop-blur-md flex items-center justify-center text-white shadow-xs">
+                          <Upload className="w-5 h-5" />
+                        </div>
+                        <span className="text-xs font-semibold text-white">
+                          Haz clic para cambiar imagen
+                        </span>
+                        <span className="text-[10px] text-white/80">
+                          PNG, JPEG o WebP
+                        </span>
+                      </div>
+                    )}
+                  </>
+                ) : (
+                  <div className="flex flex-col items-center justify-center p-6 text-center space-y-3">
+                    <div className="w-14 h-14 rounded-2xl bg-white dark:bg-white/10 shadow-xs border border-black/5 flex items-center justify-center text-neutral-400 transition-all">
+                      <ImagePlus className="w-7 h-7" />
+                    </div>
+                    <div>
+                      <span className="text-xs font-bold text-neutral-800 dark:text-neutral-200 block">
+                        {isOwner ? 'Subir diseño de portada' : 'Sin portada asignada'}
+                      </span>
+                      {isOwner && (
+                        <span className="text-[11px] text-neutral-400 block mt-0.5">
+                          Haz clic aquí o arrastra tu archivo (PNG, JPEG)
+                        </span>
+                      )}
+                    </div>
+                    {isOwner && (
+                      <span className="px-3.5 py-1.5 rounded-full text-[11px] font-semibold bg-neutral-200/70 dark:bg-white/10 text-neutral-800 dark:text-neutral-200 shadow-2xs">
+                        Elegir imagen
                       </span>
                     )}
                   </div>
-                  {isOwner && (
-                    <span className="px-3.5 py-1.5 rounded-full text-[11px] font-semibold bg-neutral-200/70 dark:bg-white/10 text-neutral-800 dark:text-neutral-200 shadow-2xs">
-                      Elegir imagen
-                    </span>
-                  )}
-                </div>
-              )}
+                )}
+
+                {/* Up to 5 Persistent Floating Glassmorphic Comment Pills Over Cover */}
+                <CoverFloatingPillsOverlay
+                  comments={fichaComments}
+                  profiles={profiles}
+                  isCommentUnread={isCommentUnread}
+                  onOpenCommentsTab={handleOpenCommentsTab}
+                />
+              </div>
             </div>
 
             {/* Action Buttons under Cover (owner only) */}
@@ -917,23 +974,41 @@ export function FichaDetailView({ fichaId }: Props) {
             {/* Tabs Navigation (Apple Segmented Style) */}
             <div className="p-1 rounded-2xl bg-neutral-100/80 dark:bg-white/[0.04] border border-black/[0.04] flex items-center gap-1 overflow-x-auto">
               {[
-                { id: 'detalles', label: 'Detalles' },
-                { id: 'canales', label: `Canales (${Object.keys(ficha.channels).length})` },
-                { id: 'comentarios', label: `Comentarios (${fichaComments.length})` },
-              ].map((tab) => (
-                <button
-                  type="button"
-                  key={tab.id}
-                  onClick={() => setActiveTab(tab.id as any)}
-                  className={`flex-1 py-2 px-3 rounded-xl text-xs font-semibold whitespace-nowrap cursor-pointer transition-all text-center ${
-                    activeTab === tab.id
-                      ? 'bg-white dark:bg-neutral-800 text-black dark:text-white shadow-xs font-bold scale-[1.01]'
-                      : 'text-neutral-500 hover:text-black dark:text-neutral-400 dark:hover:text-white hover:bg-white/40'
-                  }`}
-                >
-                  {tab.label}
-                </button>
-              ))}
+                { id: 'detalles' as const, label: 'Detalles' },
+                { id: 'canales' as const, label: `Canales (${Object.keys(ficha.channels).length})` },
+                { id: 'comentarios' as const, label: `Comentarios (${fichaComments.length})` },
+              ].map((tab) => {
+                const showUnreadBadge = tab.id === 'comentarios' && unreadCommentsCount > 0;
+                return (
+                  <button
+                    type="button"
+                    key={tab.id}
+                    onClick={() => {
+                      if (tab.id === 'comentarios') {
+                        handleOpenCommentsTab();
+                      } else {
+                        setActiveTab(tab.id);
+                      }
+                    }}
+                    className={`flex-1 py-2 px-3 rounded-xl text-xs font-semibold whitespace-nowrap cursor-pointer transition-all text-center inline-flex items-center justify-center gap-1.5 ${
+                      activeTab === tab.id
+                        ? 'bg-white dark:bg-neutral-800 text-black dark:text-white shadow-xs font-bold scale-[1.01]'
+                        : 'text-neutral-500 hover:text-black dark:text-neutral-400 dark:hover:text-white hover:bg-white/40'
+                    }`}
+                  >
+                    <span>{tab.label}</span>
+                    {showUnreadBadge && (
+                      <span
+                        title={`${unreadCommentsCount} ${unreadCommentsCount === 1 ? 'comentario no visto' : 'comentarios no vistos'}`}
+                        aria-label={`${unreadCommentsCount} comentarios no vistos`}
+                        className="inline-flex items-center justify-center min-w-[18px] h-[18px] px-1 rounded-full bg-[#FF3B30] text-white text-[10px] font-bold leading-none shadow-[0_2px_8px_rgba(255,59,48,0.55)] animate-in zoom-in-75 duration-200"
+                      >
+                        {unreadCommentsCount > 99 ? '99+' : unreadCommentsCount}
+                      </span>
+                    )}
+                  </button>
+                );
+              })}
             </div>
 
             {/* TAB 1: DETALLES */}
@@ -1402,14 +1477,17 @@ export function FichaDetailView({ fichaId }: Props) {
                       Aún no hay comentarios o notas registradas.
                     </div>
                   ) : (
-                    fichaComments.map((comment) => {
+                    fichaComments.map((comment, idx) => {
                       const isApproved = comment.type === 'aprobacion';
                       const isChangeRequest = comment.type === 'solicitud_cambio';
+                      const isVisibleOnCover = idx < MAX_FLOATING_COVER_COMMENTS;
+                      const authorProfile = profiles.find((p) => p.id === comment.authorId);
+                      const canDelete = !currentUser || comment.authorId === currentUser.id;
 
                       return (
                         <div
                           key={comment.id}
-                          className={`p-3.5 rounded-2xl text-xs space-y-1.5 transition-all border ${
+                          className={`group/comment p-3.5 rounded-2xl text-xs space-y-1.5 transition-all border ${
                             isChangeRequest
                               ? 'bg-amber-50/90 dark:bg-[#2C2114] border-amber-200/80 dark:border-amber-800/50'
                               : isApproved
@@ -1417,39 +1495,65 @@ export function FichaDetailView({ fichaId }: Props) {
                               : 'bg-neutral-50/80 dark:bg-white/[0.04] border-neutral-200/80 dark:border-white/[0.08]'
                           }`}
                         >
-                          <div className="flex items-center justify-between font-semibold">
-                            <div className="flex items-center gap-1.5">
-                              {isApproved && <CheckCircle2 className="w-3.5 h-3.5 text-[#8DA9C4] shrink-0" />}
-                              {isChangeRequest && <AlertCircle className="w-3.5 h-3.5 text-amber-500 shrink-0" />}
-                              {!isApproved && !isChangeRequest && (
+                          <div className="flex items-center justify-between gap-2 font-semibold">
+                            <div className="flex items-center gap-2 min-w-0">
+                              {authorProfile?.avatarUrl ? (
+                                <img
+                                  src={authorProfile.avatarUrl}
+                                  alt={comment.authorName}
+                                  className="w-5 h-5 rounded-full object-cover border border-black/10 dark:border-white/15 shrink-0"
+                                />
+                              ) : isApproved ? (
+                                <CheckCircle2 className="w-3.5 h-3.5 text-[#8DA9C4] shrink-0" />
+                              ) : isChangeRequest ? (
+                                <AlertCircle className="w-3.5 h-3.5 text-amber-500 shrink-0" />
+                              ) : (
                                 <MessageSquare className="w-3.5 h-3.5 text-neutral-400 dark:text-neutral-500 shrink-0" />
                               )}
                               <span
-                                className={
+                                className={`truncate ${
                                   isChangeRequest
                                     ? 'text-amber-900 dark:text-amber-300 font-bold'
                                     : isApproved
                                     ? 'text-[#2B4A6F] dark:text-[#8DA9C4] font-bold'
                                     : 'text-neutral-900 dark:text-white font-bold'
-                                }
+                                }`}
                               >
                                 {comment.authorName}
                               </span>
+                              {isVisibleOnCover && (
+                                <span className="px-2 py-0.5 rounded-full text-[9px] font-semibold bg-black/[0.06] dark:bg-white/10 text-neutral-600 dark:text-neutral-300 shrink-0">
+                                  En portada
+                                </span>
+                              )}
                             </div>
-                            <span className="text-[10px] text-neutral-400 dark:text-neutral-500 font-mono">
-                              {new Date(comment.createdAt).toLocaleTimeString('es-CO', {
-                                hour: '2-digit',
-                                minute: '2-digit',
-                              })}
-                            </span>
+                            <div className="flex items-center gap-1.5 shrink-0">
+                              <span className="text-[10px] text-neutral-400 dark:text-neutral-500 font-mono">
+                                {new Date(comment.createdAt).toLocaleTimeString('es-CO', {
+                                  hour: '2-digit',
+                                  minute: '2-digit',
+                                })}
+                              </span>
+                              {canDelete && (
+                                <button
+                                  type="button"
+                                  onClick={() => deleteComment(comment.id)}
+                                  title="Eliminar comentario"
+                                  aria-label="Eliminar comentario"
+                                  className="opacity-0 group-hover/comment:opacity-100 focus:opacity-100 p-1 rounded-lg text-neutral-400 hover:text-rose-500 hover:bg-rose-500/10 transition-all cursor-pointer"
+                                >
+                                  <Trash2 className="w-3 h-3" />
+                                </button>
+                              )}
+                            </div>
                           </div>
                           <p
                             className={
                               isChangeRequest
-                                ? 'text-amber-950 dark:text-amber-100 leading-relaxed font-medium pl-5'
+                                ? 'text-amber-950 dark:text-amber-100 leading-relaxed font-medium pl-7'
                                 : isApproved
-                                ? 'text-[#1B365D] dark:text-neutral-100 leading-relaxed font-medium pl-5'
-                                : 'text-neutral-700 dark:text-neutral-200 leading-relaxed font-medium pl-5'
+                                ? 'text-[#1B365D] dark:text-neutral-100 leading-relaxed font-medium pl-7'
+                                : 'text-neutral-700 dark:text-neutral-200 leading-relaxed font-medium pl-7'
                             }
                           >
                             {comment.text}

@@ -9,6 +9,7 @@ import {
   ActivityEvent,
   Asset,
   FichaComment,
+  CommentSeenMap,
   ChannelItem,
   StageId,
   TaskStatus,
@@ -35,6 +36,7 @@ import {
   dbDeleteAsset,
   dbUpsertActivity,
   dbUpsertComment,
+  dbDeleteComment,
   dbUpsertProfile,
 } from '@/lib/supabase-service';
 import {
@@ -47,6 +49,45 @@ import {
 } from '@/lib/media-storage';
 
 const STORAGE_KEY = 'suite_soulmar_v6_clean';
+const COMMENT_SEEN_LS_KEY = 'suite_soulmar_comment_seen_v1';
+
+function readSeenMapFromLS(): CommentSeenMap {
+  if (typeof window === 'undefined') return {};
+  try {
+    const raw = localStorage.getItem(COMMENT_SEEN_LS_KEY);
+    if (!raw) return {};
+    const parsed = JSON.parse(raw);
+    return parsed && typeof parsed === 'object' ? (parsed as CommentSeenMap) : {};
+  } catch {
+    return {};
+  }
+}
+
+function writeSeenMapToLS(map: CommentSeenMap): void {
+  if (typeof window === 'undefined') return;
+  try {
+    localStorage.setItem(COMMENT_SEEN_LS_KEY, JSON.stringify(map));
+  } catch {
+    // Non-fatal; primary copy also persists in IndexedDB
+  }
+}
+
+function mergeCommentSeenMaps(a?: CommentSeenMap, b?: CommentSeenMap): CommentSeenMap {
+  const result: CommentSeenMap = {};
+  for (const source of [a, b]) {
+    if (!source || typeof source !== 'object') continue;
+    for (const [userId, fichaMap] of Object.entries(source)) {
+      if (!fichaMap || typeof fichaMap !== 'object') continue;
+      if (!result[userId]) result[userId] = {};
+      for (const [fichaId, ids] of Object.entries(fichaMap)) {
+        if (!Array.isArray(ids)) continue;
+        const existing = result[userId][fichaId] || [];
+        result[userId][fichaId] = Array.from(new Set([...existing, ...ids]));
+      }
+    }
+  }
+  return result;
+}
 
 /**
  * Reconciles fichas and biblioteca assets bidirectionally:
@@ -222,8 +263,18 @@ interface SoulmarContextType {
   unlinkAssetFromFicha: (assetId: string, fichaId: string) => void;
   deleteAsset: (assetId: string, forceUnlink?: boolean) => { success: boolean; error?: string; referencingFichaTitles?: string[] };
 
-  // Comments
-  addComment: (fichaId: string, text: string, type: 'comentario' | 'solicitud_cambio' | 'aprobacion') => void;
+  // Comments & Unread Tracking
+  commentSeenMap: CommentSeenMap;
+  addComment: (
+    fichaId: string,
+    text: string,
+    type: 'comentario' | 'solicitud_cambio' | 'aprobacion',
+    options?: { pinnedOnCover?: boolean }
+  ) => FichaComment;
+  deleteComment: (commentId: string) => void;
+  markFichaCommentsAsRead: (fichaId: string) => void;
+  getUnreadCommentsCount: (fichaId: string) => number;
+  isCommentUnread: (comment: FichaComment) => boolean;
 
   // Reset
   resetToSeedData: () => void;
@@ -286,6 +337,7 @@ export function SoulmarProvider({ children }: { children: React.ReactNode }) {
   const [interventions, setInterventions] = useState<CompanyIntervention[]>(SEED_INTERVENTIONS);
   const [history, setHistory] = useState<ActivityEvent[]>(SEED_HISTORY);
   const [comments, setComments] = useState<FichaComment[]>([]);
+  const [commentSeenMap, setCommentSeenMap] = useState<CommentSeenMap>({});
   const [channelsCatalog] = useState<ChannelItem[]>(INITIAL_CHANNELS);
 
   // Toast
@@ -402,6 +454,11 @@ export function SoulmarProvider({ children }: { children: React.ReactNode }) {
       if (Array.isArray(parsed.interventions)) setInterventions(parsed.interventions as CompanyIntervention[]);
       if (Array.isArray(parsed.history)) setHistory(parsed.history as ActivityEvent[]);
       if (Array.isArray(parsed.comments)) setComments(parsed.comments as FichaComment[]);
+      const lsSeen = readSeenMapFromLS();
+      const mergedSeen = mergeCommentSeenMaps(parsed.commentSeenMap, lsSeen);
+      if (Object.keys(mergedSeen).length > 0) {
+        setCommentSeenMap((prev) => mergeCommentSeenMaps(prev, mergedSeen));
+      }
       const parsedProfiles = Array.isArray(parsed.profiles) ? (parsed.profiles as UserProfile[]) : [];
       if (parsedProfiles.length > 0) setProfiles(parsedProfiles);
 
@@ -430,6 +487,11 @@ export function SoulmarProvider({ children }: { children: React.ReactNode }) {
         if (cancelled) return;
         if (persisted) {
           applyPersistedSnapshot(persisted);
+        } else {
+          const fallbackSeen = readSeenMapFromLS();
+          if (Object.keys(fallbackSeen).length > 0) {
+            setCommentSeenMap((prev) => mergeCommentSeenMaps(prev, fallbackSeen));
+          }
         }
         setIsHydrated(true);
       })
@@ -507,11 +569,13 @@ export function SoulmarProvider({ children }: { children: React.ReactNode }) {
       interventions,
       history,
       comments,
+      commentSeenMap,
       profiles,
       currentUserId: currentUser?.id || null,
     };
     saveDualLayerState(STORAGE_KEY, payload);
-  }, [fichas, assets, tasks, interventions, history, comments, profiles, currentUser, isHydrated]);
+    writeSeenMapToLS(commentSeenMap);
+  }, [fichas, assets, tasks, interventions, history, comments, commentSeenMap, profiles, currentUser, isHydrated]);
 
   // Log audit event helper
   const logEvent = useCallback((action: string, targetType: ActivityEvent['targetType'], targetId: string, details: string, metadata?: Record<string, unknown>) => {
@@ -1639,29 +1703,128 @@ export function SoulmarProvider({ children }: { children: React.ReactNode }) {
     return { success: true };
   }, [assets, fichas, currentUser, profiles, showToast]);
 
-  // Comments & change requests
-  const addComment = useCallback((fichaId: string, text: string, type: 'comentario' | 'solicitud_cambio' | 'aprobacion') => {
-    const newComment: FichaComment = {
-      id: `comment-${Date.now()}-${Math.random().toString(36).substring(2, 6)}`,
-      fichaId,
-      authorId: currentUser?.id || 'rich-moshe',
-      authorName: currentUser?.name || 'Rich Moshe',
-      text: text.trim(),
-      type,
-      createdAt: new Date().toISOString(),
-    };
-    setComments((prev) => [newComment, ...prev]);
-    dbUpsertComment(newComment);
-    // Don't duplicate activity event if it is an approval (already logged cleanly by changeFichaStage)
-    if (type !== 'aprobacion') {
-      logEvent(
-        type === 'solicitud_cambio' ? 'Cambios solicitados' : 'Comentario añadido',
-        'ficha',
+  // Comments & change requests (with floating cover pills & per-user unread tracking)
+  const addComment = useCallback(
+    (
+      fichaId: string,
+      text: string,
+      type: 'comentario' | 'solicitud_cambio' | 'aprobacion',
+      options?: { pinnedOnCover?: boolean }
+    ): FichaComment => {
+      const authorId = currentUser?.id || 'rich-moshe';
+      const newComment: FichaComment = {
+        id: `comment-${Date.now()}-${Math.random().toString(36).substring(2, 6)}`,
         fichaId,
-        text
-      );
-    }
-  }, [currentUser, logEvent]);
+        authorId,
+        authorName: currentUser?.name || 'Rich Moshe',
+        text: text.trim(),
+        type,
+        pinnedOnCover: options?.pinnedOnCover ?? false,
+        createdAt: new Date().toISOString(),
+      };
+      setComments((prev) => [newComment, ...prev]);
+      dbUpsertComment(newComment);
+
+      // Automatically mark this comment as seen by its own author
+      setCommentSeenMap((prev) => {
+        const userMap = prev[authorId] || {};
+        const existing = userMap[fichaId] || [];
+        if (existing.includes(newComment.id)) return prev;
+        const next: CommentSeenMap = {
+          ...prev,
+          [authorId]: {
+            ...userMap,
+            [fichaId]: [...existing, newComment.id],
+          },
+        };
+        writeSeenMapToLS(next);
+        return next;
+      });
+
+      // Don't duplicate activity event if it is an approval (already logged cleanly by changeFichaStage)
+      if (type !== 'aprobacion') {
+        logEvent(
+          type === 'solicitud_cambio' ? 'Cambios solicitados' : 'Comentario añadido',
+          'ficha',
+          fichaId,
+          text
+        );
+      }
+      return newComment;
+    },
+    [currentUser, logEvent]
+  );
+
+  const deleteComment = useCallback(
+    (commentId: string) => {
+      const target = comments.find((c) => c.id === commentId);
+      if (!target) return;
+      if (currentUser && target.authorId !== currentUser.id) {
+        showToast('Solo el autor del comentario puede eliminarlo.');
+        return;
+      }
+      setComments((prev) => prev.filter((c) => c.id !== commentId));
+      dbDeleteComment(commentId);
+      showToast('Comentario eliminado');
+    },
+    [comments, currentUser, showToast]
+  );
+
+  const markFichaCommentsAsRead = useCallback(
+    (fichaId: string) => {
+      const viewerId = currentUser?.id;
+      if (!viewerId) return;
+      const targetCommentIds = comments
+        .filter((c) => c.fichaId === fichaId)
+        .map((c) => c.id);
+      if (targetCommentIds.length === 0) return;
+
+      setCommentSeenMap((prev) => {
+        const userMap = prev[viewerId] || {};
+        const existing = userMap[fichaId] || [];
+        const existingSet = new Set(existing);
+        const missing = targetCommentIds.filter((id) => !existingSet.has(id));
+        if (missing.length === 0) return prev;
+        const next: CommentSeenMap = {
+          ...prev,
+          [viewerId]: {
+            ...userMap,
+            [fichaId]: [...existing, ...missing],
+          },
+        };
+        writeSeenMapToLS(next);
+        return next;
+      });
+    },
+    [currentUser, comments]
+  );
+
+  const isCommentUnread = useCallback(
+    (comment: FichaComment): boolean => {
+      const viewerId = currentUser?.id;
+      if (!viewerId) return false;
+      if (comment.authorId === viewerId) return false;
+      const seenIds = commentSeenMap[viewerId]?.[comment.fichaId];
+      return !seenIds || !seenIds.includes(comment.id);
+    },
+    [currentUser, commentSeenMap]
+  );
+
+  const getUnreadCommentsCount = useCallback(
+    (fichaId: string): number => {
+      const viewerId = currentUser?.id;
+      if (!viewerId) return 0;
+      const seenSet = new Set(commentSeenMap[viewerId]?.[fichaId] || []);
+      let count = 0;
+      for (const c of comments) {
+        if (c.fichaId === fichaId && c.authorId !== viewerId && !seenSet.has(c.id)) {
+          count += 1;
+        }
+      }
+      return count;
+    },
+    [currentUser, comments, commentSeenMap]
+  );
 
   // Reset to seed data
   const resetToSeedData = useCallback(() => {
@@ -1672,8 +1835,10 @@ export function SoulmarProvider({ children }: { children: React.ReactNode }) {
     setHistory(SEED_HISTORY);
     setProfiles(OFFICIAL_PROFILES);
     setComments([]);
+    setCommentSeenMap({});
     setCurrentUser(OFFICIAL_PROFILES[0]);
     localStorage.removeItem(STORAGE_KEY);
+    localStorage.removeItem(COMMENT_SEEN_LS_KEY);
     clearStateFromIDB(STORAGE_KEY);
     showToast('Datos reiniciados al estado base de Soulmar');
   }, [showToast]);
@@ -1750,7 +1915,12 @@ export function SoulmarProvider({ children }: { children: React.ReactNode }) {
       unlinkAssetFromFicha,
       deleteAsset,
 
+      commentSeenMap,
       addComment,
+      deleteComment,
+      markFichaCommentsAsRead,
+      getUnreadCommentsCount,
+      isCommentUnread,
 
       resetToSeedData,
 
@@ -1815,7 +1985,12 @@ export function SoulmarProvider({ children }: { children: React.ReactNode }) {
       linkAssetToFicha,
       unlinkAssetFromFicha,
       deleteAsset,
+      commentSeenMap,
       addComment,
+      deleteComment,
+      markFichaCommentsAsRead,
+      getUnreadCommentsCount,
+      isCommentUnread,
       resetToSeedData,
       toastMessage,
       showToast,

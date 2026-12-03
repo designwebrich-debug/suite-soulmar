@@ -19,6 +19,7 @@ import {
   Check,
   RotateCcw,
   Globe,
+  MessageSquare,
 } from 'lucide-react';
 import { formatShortDate } from '@/lib/date-utils';
 import { renderMiniChannelIcon } from './MiniSocialIcons';
@@ -40,6 +41,7 @@ export function FichasListView() {
     setSearchQuery,
     clearFilters,
     setIsQuickCaptureOpen,
+    getUnreadCommentsCount,
   } = useSoulmar();
 
   // Apple Filter Popover State
@@ -594,6 +596,7 @@ export function FichasListView() {
           {filteredFichas.map((ficha) => {
             const stageConfig = STAGES[ficha.stage];
             const assignee = profiles.find((p) => p.id === ficha.assigneeId);
+            const unreadComments = getUnreadCommentsCount(ficha.id);
 
             // Find next upcoming scheduled date or published date
             const scheduledDates = Object.values(ficha.channels)
@@ -635,6 +638,15 @@ export function FichasListView() {
                           {stageConfig.name}
                         </span>
                         <div className="flex items-center gap-1.5">
+                          {unreadComments > 0 && (
+                            <span
+                              title={`${unreadComments} ${unreadComments === 1 ? 'comentario no visto' : 'comentarios no vistos'}`}
+                              className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-full bg-[#FF3B30] text-white text-[10px] font-bold leading-none shadow-[0_2px_6px_rgba(255,59,48,0.45)]"
+                            >
+                              <MessageSquare className="w-2.5 h-2.5 fill-current" />
+                              <span>{unreadComments > 99 ? '99+' : unreadComments}</span>
+                            </span>
+                          )}
                           <span className="text-[10px] font-semibold text-neutral-400 dark:text-neutral-500">
                             {ficha.format}
                           </span>

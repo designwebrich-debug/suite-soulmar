@@ -134,8 +134,12 @@ export interface FichaComment {
   authorName: string;
   text: string;
   type: 'comentario' | 'solicitud_cambio' | 'aprobacion';
+  pinnedOnCover?: boolean;
   createdAt: string;
 }
+
+/** Tracks seen comment IDs per userId -> fichaId -> commentId[] */
+export type CommentSeenMap = Record<string, Record<string, string[]>>;
 
 export interface WeeklySummaryStats {
   uniquePieces: number;
