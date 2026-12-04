@@ -62,6 +62,7 @@ export function CalendarView() {
     setCalendarFocusedDate,
     removeChannelSchedule,
     openCreateEventModal,
+    requestConfirm,
   } = useSoulmar();
 
   // Calendar Mode: 'mes' | 'agenda' | 'ano'
@@ -796,7 +797,13 @@ export function CalendarView() {
                           type="button"
                           onClick={(e) => {
                             e.stopPropagation();
-                            removeChannelSchedule(item.fichaId, item.channelId);
+                            requestConfirm({
+                              title: '¿Retirar del calendario?',
+                              itemName: item.title,
+                              description: 'Se eliminará esta fecha programada del calendario y la agenda.',
+                              confirmLabel: 'Retirar',
+                              onConfirm: () => removeChannelSchedule(item.fichaId, item.channelId),
+                            });
                           }}
                           className="w-7 h-7 rounded-lg bg-black/[0.03] dark:bg-white/[0.05] hover:bg-rose-50 dark:hover:bg-rose-950/40 text-neutral-400 hover:text-rose-600 dark:hover:text-rose-400 flex items-center justify-center transition-all cursor-pointer opacity-70 group-hover:opacity-100"
                           title="Retirar entrega del calendario"

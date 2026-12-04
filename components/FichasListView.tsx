@@ -42,6 +42,7 @@ export function FichasListView() {
     clearFilters,
     setIsQuickCaptureOpen,
     getUnreadCommentsCount,
+    requestConfirm,
   } = useSoulmar();
 
   // Apple Filter Popover State
@@ -68,17 +69,16 @@ export function FichasListView() {
     };
   }, []);
 
-  // Delete ficha permanently (owner only)
+  // Delete ficha permanently with Apple Confirmation Modal
   const handleDeleteFicha = (e: React.MouseEvent, ficha: (typeof fichas)[number]) => {
     e.stopPropagation();
-    if (currentUser && ficha.assigneeId !== currentUser.id) return;
-    if (
-      window.confirm(
-        `¿Eliminar definitivamente la ficha "${ficha.title}"?\n\nEsta acción borrará la ficha, sus tareas y su programación en todas las redes de forma permanente en Supabase.`
-      )
-    ) {
-      deleteFicha(ficha.id);
-    }
+    requestConfirm({
+      title: '¿Eliminar esta ficha?',
+      itemName: ficha.title,
+      description: 'Se eliminará la ficha junto con sus tareas y programación. Esta acción no se puede deshacer.',
+      confirmLabel: 'Eliminar',
+      onConfirm: () => deleteFicha(ficha.id),
+    });
   };
 
   // Filter fichas
@@ -137,7 +137,7 @@ export function FichasListView() {
       </div>
 
       {/* Apple Silicon Valley Glassmorphic Filter & Search Bar */}
-      <div className="bg-white/80 dark:bg-[#181822]/80 backdrop-blur-xl p-3.5 sm:p-4 rounded-3xl border border-black/[0.06] dark:border-white/[0.08] shadow-2xs space-y-3">
+      <div className="relative z-30 bg-white/80 dark:bg-[#181822]/80 backdrop-blur-xl p-3.5 sm:p-4 rounded-3xl border border-black/[0.06] dark:border-white/[0.08] shadow-2xs space-y-3">
         {/* Main Row: Search Input + Apple Pill Filters */}
         <div className="flex flex-col lg:flex-row items-stretch lg:items-center justify-between gap-3">
           {/* Apple Pill Search Input */}
@@ -650,16 +650,15 @@ export function FichasListView() {
                           <span className="text-[10px] font-semibold text-neutral-400 dark:text-neutral-500">
                             {ficha.format}
                           </span>
-                          {(!currentUser || ficha.assigneeId === currentUser.id) && (
-                            <button
-                              type="button"
-                              onClick={(e) => handleDeleteFicha(e, ficha)}
-                              className="p-1 -mr-1 rounded-lg text-neutral-400 hover:text-rose-600 hover:bg-rose-50 dark:hover:bg-rose-950/40 transition-colors cursor-pointer"
-                              title="Eliminar ficha de forma definitiva"
-                            >
-                              <Trash2 className="w-3.5 h-3.5 stroke-[1.8]" />
-                            </button>
-                          )}
+                          <button
+                            type="button"
+                            onClick={(e) => handleDeleteFicha(e, ficha)}
+                            className="p-1 -mr-1 rounded-lg text-neutral-400 hover:text-rose-600 hover:bg-rose-50 dark:hover:bg-rose-950/40 transition-colors cursor-pointer"
+                            title="Eliminar ficha"
+                            aria-label={`Eliminar ficha ${ficha.title}`}
+                          >
+                            <Trash2 className="w-3.5 h-3.5 stroke-[1.8]" />
+                          </button>
                         </div>
                       </div>
 

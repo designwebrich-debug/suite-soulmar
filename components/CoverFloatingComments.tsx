@@ -108,7 +108,7 @@ export function CoverBorderCommentButton({
       onMouseDown={(e) => e.stopPropagation()}
       className="pointer-events-none absolute inset-0 z-30"
     >
-      {/* Circular (+) Button perched cleanly on the top-right border of the cover box */}
+      {/* Circular (+) Button inset cleanly on the top-right corner of the cover, aligned optically with the top-left pill and well clear of the format badge */}
       <button
         type="button"
         aria-label={isOpen ? 'Cerrar caja de comentario flotante' : 'Fijar comentario flotante en portada'}
@@ -118,14 +118,14 @@ export function CoverBorderCommentButton({
           e.stopPropagation();
           setIsOpen((prev) => !prev);
         }}
-        className={`pointer-events-auto absolute -top-3 -right-3 w-9 h-9 rounded-full flex items-center justify-center cursor-pointer transition-all duration-200 ring-[3px] ring-white dark:ring-[#1A1A1E] shadow-[0_6px_18px_rgba(0,0,0,0.28)] active:scale-90 ${
+        className={`pointer-events-auto absolute top-3 right-3 w-8 h-8 rounded-full flex items-center justify-center cursor-pointer transition-all duration-200 backdrop-blur-xl border border-white/25 shadow-[0_6px_18px_rgba(0,0,0,0.32)] active:scale-90 ${
           isOpen
-            ? 'bg-neutral-900 text-white dark:bg-[#f4f4f5] dark:text-neutral-950 scale-105'
-            : 'bg-black hover:bg-neutral-800 text-white dark:bg-[#f4f4f5] dark:hover:bg-[#ffffff] dark:text-neutral-950 hover:scale-110'
+            ? 'bg-neutral-950 text-white scale-105 ring-2 ring-white/30'
+            : 'bg-neutral-950/75 hover:bg-neutral-950/95 text-white hover:scale-105'
         }`}
       >
         <Plus
-          className={`w-4 h-4 stroke-[2.6] transition-transform duration-200 ${
+          className={`w-4 h-4 stroke-[2.5] transition-transform duration-200 ${
             isOpen ? 'rotate-45' : 'rotate-0'
           }`}
         />
@@ -136,7 +136,7 @@ export function CoverBorderCommentButton({
         <div
           role="dialog"
           aria-label="Fijar comentario flotante"
-          className="pointer-events-auto absolute top-4 inset-x-3 z-40 animate-in fade-in zoom-in-95 slide-in-from-top-2 duration-150"
+          className="pointer-events-auto absolute top-14 inset-x-3 z-40 animate-in fade-in zoom-in-95 slide-in-from-top-2 duration-150"
         >
           <form
             onSubmit={handleSubmit}

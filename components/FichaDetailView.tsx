@@ -74,6 +74,7 @@ export function FichaDetailView({ fichaId }: Props) {
     unlinkAssetFromFicha,
     currentUser,
     showToast,
+    requestConfirm,
   } = useSoulmar();
 
   const ficha = fichas.find((f) => f.id === fichaId);
@@ -105,8 +106,16 @@ export function FichaDetailView({ fichaId }: Props) {
     setTabSelection({ fichaId, tab });
   };
 
-  // Copy feedbacks
+  // Copy feedbacks & tactile Save button state
   const [copiedField, setCopiedField] = useState<string | null>(null);
+  const [saveFeedback, setSaveFeedback] = useState<'idle' | 'saved'>('idle');
+  const saveFeedbackTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  useEffect(() => {
+    return () => {
+      if (saveFeedbackTimerRef.current) clearTimeout(saveFeedbackTimerRef.current);
+    };
+  }, []);
 
   // Note for requesting changes
   const [isRequestingChanges, setIsRequestingChanges] = useState(false);
@@ -304,6 +313,19 @@ export function FichaDetailView({ fichaId }: Props) {
       setTitle(ficha.title);
       setTopic(ficha.topic);
       setDescription(ficha.description);
+      return;
+    }
+
+    if (result.success) {
+      setSaveFeedback('saved');
+      if (saveFeedbackTimerRef.current) clearTimeout(saveFeedbackTimerRef.current);
+      saveFeedbackTimerRef.current = setTimeout(() => {
+        setSaveFeedback('idle');
+      }, 2400);
+
+      if (!result.changed) {
+        showToast('Ficha al día · Cambios guardados');
+      }
     }
   };
 
@@ -439,16 +461,22 @@ export function FichaDetailView({ fichaId }: Props) {
     setNewCommentText('');
   };
 
-  // Delete ficha
+  // Delete ficha with Apple Confirmation Modal
   const handleDeleteFicha = () => {
     if (!isOwner) {
       showToast(`Solo ${ownerName} puede eliminar esta ficha.`);
       return;
     }
-    if (confirm(`¿Estás seguro de que deseas eliminar la ficha "${ficha.title}"? Esta acción eliminará permanentemente la ficha y sus programaciones.`)) {
-      deleteFicha(ficha.id);
-      closeFicha();
-    }
+    requestConfirm({
+      title: '¿Eliminar esta ficha?',
+      itemName: ficha.title,
+      description: 'Se eliminará permanentemente la ficha junto con sus tareas y programación.',
+      confirmLabel: 'Eliminar',
+      onConfirm: () => {
+        deleteFicha(ficha.id);
+        closeFicha();
+      },
+    });
   };
 
   // Associated tasks & comments (newest first) & history
@@ -510,11 +538,25 @@ export function FichaDetailView({ fichaId }: Props) {
                 <Trash2 className="w-4 h-4" />
               </button>
               <button
+                type="button"
                 onClick={handleSaveAll}
-                className="px-5 py-2.5 rounded-full bg-black hover:bg-neutral-800 dark:bg-white dark:hover:bg-neutral-100 text-white dark:text-black text-xs font-semibold flex items-center gap-2 cursor-pointer shadow-sm hover:shadow-md active:scale-95 transition-all"
+                className={`px-5 py-2.5 rounded-full text-xs font-semibold flex items-center gap-2 cursor-pointer active:scale-95 transition-all duration-200 ${
+                  saveFeedback === 'saved'
+                    ? 'bg-emerald-600 hover:bg-emerald-600 text-white shadow-[0_6px_20px_rgba(16,185,129,0.35)] scale-[1.02]'
+                    : 'bg-black hover:bg-neutral-800 dark:bg-white dark:hover:bg-neutral-100 text-white dark:text-black shadow-sm hover:shadow-md'
+                }`}
               >
-                <Save className="w-3.5 h-3.5" />
-                <span>Guardar cambios</span>
+                {saveFeedback === 'saved' ? (
+                  <>
+                    <Check className="w-3.5 h-3.5 stroke-[2.8]" />
+                    <span>Guardado</span>
+                  </>
+                ) : (
+                  <>
+                    <Save className="w-3.5 h-3.5" />
+                    <span>Guardar cambios</span>
+                  </>
+                )}
               </button>
             </>
           ) : (
@@ -689,13 +731,21 @@ export function FichaDetailView({ fichaId }: Props) {
                   <button
                     type="button"
                     onClick={() => {
-                      setMainCoverUrl('');
-                      if (ficha.mainCoverAssetId) {
-                        unlinkAssetFromFicha(ficha.mainCoverAssetId, ficha.id);
-                      } else {
-                        updateFicha(ficha.id, { mainCoverUrl: undefined, mainCoverAssetId: undefined });
-                      }
-                      showToast('Portada eliminada');
+                      requestConfirm({
+                        title: '¿Eliminar portada?',
+                        itemName: ficha.title,
+                        description: 'Se quitará la imagen de portada de esta ficha.',
+                        confirmLabel: 'Eliminar',
+                        onConfirm: () => {
+                          setMainCoverUrl('');
+                          if (ficha.mainCoverAssetId) {
+                            unlinkAssetFromFicha(ficha.mainCoverAssetId, ficha.id);
+                          } else {
+                            updateFicha(ficha.id, { mainCoverUrl: undefined, mainCoverAssetId: undefined });
+                          }
+                          showToast('Portada eliminada');
+                        },
+                      });
                     }}
                     className="py-2.5 px-3 rounded-2xl bg-rose-50 hover:bg-rose-100 dark:bg-rose-950/40 text-rose-600 dark:text-rose-400 text-xs font-semibold transition-all cursor-pointer"
                     title="Eliminar portada actual"
@@ -1537,7 +1587,15 @@ export function FichaDetailView({ fichaId }: Props) {
                               {canDelete && (
                                 <button
                                   type="button"
-                                  onClick={() => deleteComment(comment.id)}
+                                  onClick={() => {
+                                    requestConfirm({
+                                      title: '¿Eliminar comentario?',
+                                      itemName: comment.text,
+                                      description: 'El comentario se eliminará de la ficha y de la portada.',
+                                      confirmLabel: 'Eliminar',
+                                      onConfirm: () => deleteComment(comment.id),
+                                    });
+                                  }}
                                   title="Eliminar comentario"
                                   aria-label="Eliminar comentario"
                                   className="opacity-0 group-hover/comment:opacity-100 focus:opacity-100 p-1 rounded-lg text-neutral-400 hover:text-rose-500 hover:bg-rose-500/10 transition-all cursor-pointer"

@@ -57,6 +57,7 @@ export function BoardView() {
     removeChannelSchedule,
     openCalendarAtDate,
     deleteTask,
+    requestConfirm,
   } = useSoulmar();
 
   const currentMonday = getWeekMonday();
@@ -252,9 +253,13 @@ export function BoardView() {
       showToast(`Solo ${assigneeName} puede eliminar esta tarea.`);
       return;
     }
-    if (confirm(`¿Deseas eliminar la tarea "${taskTitle}" definitivamente?`)) {
-      deleteTask(taskId);
-    }
+    requestConfirm({
+      title: '¿Eliminar tarea?',
+      itemName: taskTitle,
+      description: 'Esta tarea se eliminará de tu lista permanentemente.',
+      confirmLabel: 'Eliminar',
+      onConfirm: () => deleteTask(taskId),
+    });
   };
 
   // Scope tasks: filtradas estrictamente por el perfil seleccionado
@@ -1078,7 +1083,13 @@ export function BoardView() {
                                 type="button"
                                 onClick={(e) => {
                                   e.stopPropagation();
-                                  removeChannelSchedule(item.fichaId, item.channelId);
+                                  requestConfirm({
+                                    title: '¿Retirar de la agenda?',
+                                    itemName: `${item.title} · ${channel?.name || item.channelId}`,
+                                    description: 'Se quitará esta programación de la Agenda y el Calendario.',
+                                    confirmLabel: 'Retirar',
+                                    onConfirm: () => removeChannelSchedule(item.fichaId, item.channelId),
+                                  });
                                 }}
                                 className="w-7 h-7 rounded-xl flex items-center justify-center text-neutral-400 hover:text-red-500 hover:bg-red-50 dark:hover:bg-red-500/10 transition-all cursor-pointer opacity-70 group-hover:opacity-100"
                                 title="Eliminar entrega de la agenda"

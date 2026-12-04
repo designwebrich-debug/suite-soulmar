@@ -147,7 +147,7 @@ function ComparativeDualRing({
 }
 
 export function AppleFitnessRings() {
-  const { currentUser, showToast, profiles, tasks, toggleTaskStatus, openFicha, deleteTask } = useSoulmar();
+  const { currentUser, showToast, profiles, tasks, toggleTaskStatus, openFicha, deleteTask, requestConfirm } = useSoulmar();
   const currentMonday = getWeekMonday();
   const [selectedProfileId, setSelectedProfileId] = useState<string | null>(null);
 
@@ -475,9 +475,13 @@ export function AppleFitnessRings() {
                           <button
                             type="button"
                             onClick={() => {
-                              if (confirm(`¿Deseas eliminar la tarea "${task.title}" definitivamente?`)) {
-                                deleteTask(task.id);
-                              }
+                              requestConfirm({
+                                title: '¿Eliminar tarea?',
+                                itemName: task.title,
+                                description: 'Esta tarea se eliminará permanentemente.',
+                                confirmLabel: 'Eliminar',
+                                onConfirm: () => deleteTask(task.id),
+                              });
                             }}
                             className="p-1 rounded-lg text-neutral-400 hover:text-rose-600 hover:bg-rose-50 dark:hover:bg-rose-950/40 transition-colors cursor-pointer"
                             title="Eliminar tarea definitivamente"

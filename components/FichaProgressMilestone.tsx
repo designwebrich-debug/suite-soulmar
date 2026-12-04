@@ -32,17 +32,17 @@ export function FichaProgressMilestone({ ficha, showChannelDetails = true }: Pro
         </div>
 
         {showChannelDetails && activeChannels.length > 0 && (
-          <div className="text-neutral-600 flex items-center gap-1.5 text-[11px]">
+          <div className="text-neutral-600 dark:text-neutral-400 flex items-center gap-1.5 text-[11px] shrink-0">
             {isPartiallyPublished ? (
-              <span className="px-2 py-0.5 rounded-full bg-amber-100 text-amber-900 font-semibold">
+              <span className="px-2.5 py-0.5 rounded-full bg-amber-100 text-amber-900 font-semibold whitespace-nowrap">
                 {publishedChannels.length} de {activeChannels.length} canales publicados
               </span>
             ) : publishedChannels.length === activeChannels.length ? (
-              <span className="px-2 py-0.5 rounded-full bg-purple-100 text-purple-900 font-semibold">
-                Todos los canales publicados ({publishedChannels.length}/{activeChannels.length})
+              <span className="px-2.5 py-0.5 rounded-full bg-purple-100 text-purple-900 font-semibold whitespace-nowrap">
+                Canales duplicados ({publishedChannels.length}/{activeChannels.length})
               </span>
             ) : (
-              <span>{publishedChannels.length} de {activeChannels.length} publicados</span>
+              <span className="whitespace-nowrap">{publishedChannels.length} de {activeChannels.length} publicados</span>
             )}
           </div>
         )}

@@ -1,6 +1,6 @@
 'use client';
 
-import React, { createContext, useContext, useState, useEffect, useMemo, useCallback } from 'react';
+import React, { createContext, useContext, useState, useEffect, useMemo, useCallback, useRef } from 'react';
 import {
   UserProfile,
   EditorialFicha,
@@ -166,6 +166,16 @@ function reconcileFichasAndAssets(
   return { fichas: syncedFichas, assets: assetsList };
 }
 
+export interface ConfirmDialogOptions {
+  title: string;
+  itemName?: string;
+  description?: string;
+  confirmLabel?: string;
+  cancelLabel?: string;
+  tone?: 'danger' | 'warning';
+  onConfirm: () => void;
+}
+
 interface SoulmarContextType {
   // Session & Profiles
   currentUser: UserProfile | null;
@@ -233,7 +243,7 @@ interface SoulmarContextType {
     dueDate?: string;
     createLinkedTask?: boolean;
   }) => EditorialFicha;
-  updateFicha: (id: string, updates: Partial<EditorialFicha>, expectedVersion?: number) => { success: boolean; conflict?: boolean };
+  updateFicha: (id: string, updates: Partial<EditorialFicha>, expectedVersion?: number) => { success: boolean; conflict?: boolean; changed?: boolean };
   changeFichaStage: (fichaId: string, newStage: StageId, note?: string) => void;
   updateChannelSchedule: (fichaId: string, channelId: string, schedule: { scheduledDate: string; scheduledTime?: string }) => void;
   removeChannelSchedule: (fichaId: string, channelId: string) => void;
@@ -282,6 +292,11 @@ interface SoulmarContextType {
   // Feedback Toast
   toastMessage: string | null;
   showToast: (msg: string) => void;
+
+  // Global Apple Confirmation Dialog
+  confirmDialog: ConfirmDialogOptions | null;
+  requestConfirm: (options: ConfirmDialogOptions) => void;
+  closeConfirmDialog: () => void;
 
   // Theme (Modo Claro / Modo Oscuro)
   theme: 'light' | 'dark';
@@ -342,12 +357,25 @@ export function SoulmarProvider({ children }: { children: React.ReactNode }) {
 
   // Toast
   const [toastMessage, setToastMessage] = useState<string | null>(null);
+  const toastTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   const showToast = useCallback((msg: string) => {
     setToastMessage(msg);
-    setTimeout(() => {
+    if (toastTimerRef.current) clearTimeout(toastTimerRef.current);
+    toastTimerRef.current = setTimeout(() => {
       setToastMessage((prev) => (prev === msg ? null : prev));
-    }, 3000);
+    }, 3200);
+  }, []);
+
+  // Global Apple Confirmation Dialog
+  const [confirmDialog, setConfirmDialog] = useState<ConfirmDialogOptions | null>(null);
+
+  const requestConfirm = useCallback((options: ConfirmDialogOptions) => {
+    setConfirmDialog(options);
+  }, []);
+
+  const closeConfirmDialog = useCallback(() => {
+    setConfirmDialog(null);
   }, []);
 
   // Theme (Modo Claro / Modo Oscuro)
@@ -797,6 +825,13 @@ export function SoulmarProvider({ children }: { children: React.ReactNode }) {
         if (updates.description !== undefined && updates.description.trim() !== f.description.trim()) {
           realChanges.push(`Copy / descripción editado`);
         }
+        if (updates.hashtags !== undefined) {
+          const oldTags = (f.hashtags || []).join(' ');
+          const newTags = updates.hashtags.join(' ');
+          if (oldTags !== newTags) {
+            realChanges.push(`Hashtags actualizados`);
+          }
+        }
         if (updates.format !== undefined && updates.format !== f.format) {
           realChanges.push(`Formato cambiado a ${updates.format}`);
         }
@@ -806,6 +841,10 @@ export function SoulmarProvider({ children }: { children: React.ReactNode }) {
         if (updates.assigneeId !== undefined && updates.assigneeId !== f.assigneeId) {
           const profile = profiles.find((p) => p.id === updates.assigneeId);
           realChanges.push(`Responsable asignado a ${profile?.name || updates.assigneeId}`);
+        }
+        if (updates.reviewerId !== undefined && updates.reviewerId !== f.reviewerId) {
+          const profile = profiles.find((p) => p.id === updates.reviewerId);
+          realChanges.push(`Revisor actualizado a ${profile?.name || updates.reviewerId}`);
         }
         if (updates.stage !== undefined && updates.stage !== f.stage) {
           realChanges.push(`Etapa cambiada a ${STAGES[updates.stage]?.name || updates.stage}`);
@@ -872,10 +911,10 @@ export function SoulmarProvider({ children }: { children: React.ReactNode }) {
     // Only log history when genuine changes occurred
     if (realChanges.length > 0) {
       logEvent('Ficha editada', 'ficha', id, realChanges.join(' · '));
-      showToast('Modificaciones guardadas en ficha');
+      showToast('Cambios guardados correctamente');
     }
 
-    return { success: true };
+    return { success: true, changed: realChanges.length > 0 };
   }, [fichas, currentUser, profiles, logEvent, showToast]);
 
   // Change Stage (Smart, with no redundant transitions)
@@ -1203,12 +1242,6 @@ export function SoulmarProvider({ children }: { children: React.ReactNode }) {
   // Delete Ficha and all its linked publishing tasks
   const deleteFicha = useCallback((fichaId: string) => {
     const targetFicha = fichas.find((f) => f.id === fichaId);
-    if (targetFicha && currentUser && targetFicha.assigneeId !== currentUser.id) {
-      const ownerName = profiles.find((p) => p.id === targetFicha.assigneeId)?.name || 'su responsable';
-      showToast(`Esta ficha le corresponde a ${ownerName}. Solo su perfil asignado puede eliminarla.`);
-      return;
-    }
-
     const targetTitle = targetFicha?.title?.trim().toLowerCase();
 
     // 1. Delete ficha
@@ -1927,6 +1960,10 @@ export function SoulmarProvider({ children }: { children: React.ReactNode }) {
       toastMessage,
       showToast,
 
+      confirmDialog,
+      requestConfirm,
+      closeConfirmDialog,
+
       theme,
       setTheme,
       toggleTheme,
@@ -1994,6 +2031,9 @@ export function SoulmarProvider({ children }: { children: React.ReactNode }) {
       resetToSeedData,
       toastMessage,
       showToast,
+      confirmDialog,
+      requestConfirm,
+      closeConfirmDialog,
       theme,
       setTheme,
       toggleTheme,

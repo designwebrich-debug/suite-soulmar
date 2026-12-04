@@ -496,7 +496,7 @@ export function BibliotecaView() {
       </div>
 
       {/* Apple Silicon Valley Glassmorphic Filter & Search Bar */}
-      <div className="bg-white/80 dark:bg-[#181822]/80 backdrop-blur-xl p-3.5 sm:p-4 rounded-3xl border border-black/[0.06] dark:border-white/[0.08] shadow-2xs space-y-3">
+      <div className="relative z-30 bg-white/80 dark:bg-[#181822]/80 backdrop-blur-xl p-3.5 sm:p-4 rounded-3xl border border-black/[0.06] dark:border-white/[0.08] shadow-2xs space-y-3">
         {/* Main Row: Search Input + Apple Pill Filters */}
         <div className="flex flex-col lg:flex-row items-stretch lg:items-center justify-between gap-3">
           {/* Apple Pill Search Input */}
@@ -553,7 +553,7 @@ export function BibliotecaView() {
               </button>
 
               {openPopover === 'type' && (
-                <div className="absolute right-0 sm:left-0 sm:right-auto top-full mt-2 z-50 w-64 rounded-2xl p-1.5 bg-white/95 dark:bg-[#181822]/95 backdrop-blur-2xl border border-black/[0.08] dark:border-white/[0.12] shadow-2xl animate-in fade-in-0 zoom-in-95 duration-150">
+                <div className="absolute right-0 sm:left-0 sm:right-auto top-full mt-2 z-50 w-64 rounded-2xl p-1.5 bg-white/98 dark:bg-[#1C1C24]/98 backdrop-blur-2xl border border-black/[0.08] dark:border-white/[0.12] shadow-[0_20px_50px_rgba(0,0,0,0.18)] dark:shadow-[0_20px_50px_rgba(0,0,0,0.65)] animate-in fade-in-0 zoom-in-95 duration-150">
                   <div className="px-3 py-1.5 text-[10px] font-bold uppercase tracking-wider text-neutral-400 dark:text-neutral-500">
                     Tipo de Activo
                   </div>
@@ -655,7 +655,7 @@ export function BibliotecaView() {
               </button>
 
               {openPopover === 'usage' && (
-                <div className="absolute right-0 top-full mt-2 z-50 w-60 rounded-2xl p-1.5 bg-white/95 dark:bg-[#181822]/95 backdrop-blur-2xl border border-black/[0.08] dark:border-white/[0.12] shadow-2xl animate-in fade-in-0 zoom-in-95 duration-150">
+                <div className="absolute right-0 top-full mt-2 z-50 w-60 rounded-2xl p-1.5 bg-white/98 dark:bg-[#1C1C24]/98 backdrop-blur-2xl border border-black/[0.08] dark:border-white/[0.12] shadow-[0_20px_50px_rgba(0,0,0,0.18)] dark:shadow-[0_20px_50px_rgba(0,0,0,0.65)] animate-in fade-in-0 zoom-in-95 duration-150">
                   <div className="px-3 py-1.5 text-[10px] font-bold uppercase tracking-wider text-neutral-400 dark:text-neutral-500">
                     Estado de Vinculación
                   </div>
@@ -831,7 +831,9 @@ export function BibliotecaView() {
             return (
               <div
                 key={asset.id}
-                className="card-perla bg-white dark:bg-[#181822] border border-black/[0.06] dark:border-white/[0.08] p-3 flex flex-col justify-between group shadow-2xs hover:shadow-md transition-all rounded-2xl relative"
+                className={`card-perla bg-white dark:bg-[#181822] border border-black/[0.06] dark:border-white/[0.08] p-3 flex flex-col justify-between group shadow-2xs hover:shadow-md transition-all rounded-2xl relative ${
+                  isCatOpen ? 'z-20' : 'z-0'
+                }`}
               >
                 <div>
                   {/* Thumbnail */}
@@ -1720,69 +1722,63 @@ export function BibliotecaView() {
       )}
 
       {/* ========================================================================
-          MODAL 4: CONFIRMAR ELIMINACIÓN DE ACTIVO (Reemplaza window.alert)
+          MODAL 4: CONFIRMAR ELIMINACIÓN DE ACTIVO (Apple Minimalist Modal)
          ======================================================================== */}
       {deletingAsset && (
         <div
-          role="dialog"
+          role="alertdialog"
           aria-modal="true"
           onClick={(e) => {
             if (e.target === e.currentTarget) setDeletingAssetId(null);
           }}
-          className="fixed inset-0 z-50 bg-black/50 dark:bg-black/75 backdrop-blur-md flex items-center justify-center p-4 animate-in fade-in duration-150"
+          className="fixed inset-0 z-[100] bg-black/45 dark:bg-black/75 backdrop-blur-md flex items-center justify-center p-4 animate-in fade-in duration-150"
         >
-          <div className="bg-white dark:bg-[#181822] border border-black/10 dark:border-white/10 rounded-3xl max-w-md w-full p-6 shadow-2xl space-y-4 animate-in zoom-in-95 duration-150">
-            <div className="flex items-start gap-3">
-              <div className="w-10 h-10 rounded-2xl bg-rose-50 dark:bg-rose-950/50 text-rose-600 dark:text-rose-400 flex items-center justify-center shrink-0">
-                <AlertTriangle className="w-5 h-5" />
-              </div>
-              <div className="min-w-0">
-                <h3 className="text-sm font-bold text-neutral-900 dark:text-white">
-                  Eliminar activo de Biblioteca
-                </h3>
-                <p className="text-xs text-neutral-500 dark:text-neutral-400 mt-1 break-words">
-                  &ldquo;{deletingAsset.name}&rdquo;
-                </p>
-              </div>
+          <div className="w-full max-w-[360px] rounded-[28px] bg-white/95 dark:bg-[#1C1C22]/95 backdrop-blur-2xl border border-black/[0.08] dark:border-white/[0.12] shadow-[0_24px_70px_rgba(0,0,0,0.22)] dark:shadow-[0_24px_80px_rgba(0,0,0,0.75)] p-6 text-center space-y-5 animate-in zoom-in-95 fade-in duration-150">
+            <div className="w-12 h-12 mx-auto rounded-2xl bg-rose-50 dark:bg-rose-500/15 border border-rose-200/70 dark:border-rose-500/25 text-rose-600 dark:text-rose-400 flex items-center justify-center shadow-2xs">
+              <Trash2 className="w-5 h-5 stroke-[2]" />
             </div>
 
-            {(() => {
-              const linked = linkedFichasByAssetId.get(deletingAsset.id) || [];
-              const blockedByOther = linked.some(
-                (f) => currentUser && f.assigneeId !== currentUser.id
-              );
+            <div className="space-y-1.5">
+              <h3 className="text-[16px] font-bold tracking-tight text-neutral-900 dark:text-white leading-snug">
+                ¿Eliminar activo?
+              </h3>
+              <p className="text-xs font-semibold text-neutral-800 dark:text-neutral-200 bg-neutral-100/90 dark:bg-white/[0.06] border border-black/[0.05] dark:border-white/[0.08] px-3 py-1.5 rounded-xl truncate max-w-full">
+                {deletingAsset.name}
+              </p>
 
-              if (linked.length > 0) {
-                return (
-                  <div className="p-3 rounded-2xl bg-amber-50/90 dark:bg-amber-950/30 border border-amber-200/70 dark:border-amber-800/40 text-xs text-amber-900 dark:text-amber-200 space-y-1.5">
-                    <p className="font-semibold">
-                      Este activo está vinculado a {linked.length} ficha(s):
-                    </p>
-                    <ul className="list-disc pl-4 space-y-0.5 text-[11px]">
-                      {linked.map((f) => (
-                        <li key={f.id}>{f.title}</li>
-                      ))}
-                    </ul>
-                    {blockedByOther && (
-                      <p className="text-[11px] font-medium text-rose-700 dark:text-rose-300 pt-1">
-                        Alguna de estas fichas pertenece a otro perfil; no puedes desvincularla desde esta sesión.
-                      </p>
-                    )}
-                  </div>
+              {(() => {
+                const linked = linkedFichasByAssetId.get(deletingAsset.id) || [];
+                const blockedByOther = linked.some(
+                  (f) => currentUser && f.assigneeId !== currentUser.id
                 );
-              }
-              return (
-                <p className="text-xs text-neutral-600 dark:text-neutral-300">
-                  Esta acción eliminará el archivo de tu Biblioteca de forma permanente.
-                </p>
-              );
-            })()}
 
-            <div className="flex items-center justify-end gap-2 pt-2 border-t border-black/5 dark:border-white/10">
+                if (linked.length > 0) {
+                  return (
+                    <div className="mt-2 p-2.5 rounded-2xl bg-amber-50/90 dark:bg-amber-950/30 border border-amber-200/70 dark:border-amber-800/40 text-[11px] text-amber-900 dark:text-amber-200 text-left space-y-1">
+                      <p className="font-semibold">
+                        Vinculado a {linked.length} ficha{linked.length === 1 ? '' : 's'}: {linked.map((f) => f.title).join(', ')}
+                      </p>
+                      {blockedByOther && (
+                        <p className="text-rose-700 dark:text-rose-300 font-medium">
+                          Alguna ficha pertenece a otro perfil y no puede desvincularse desde esta sesión.
+                        </p>
+                      )}
+                    </div>
+                  );
+                }
+                return (
+                  <p className="text-xs text-neutral-500 dark:text-neutral-400 leading-relaxed pt-0.5">
+                    Esta acción no se puede deshacer.
+                  </p>
+                );
+              })()}
+            </div>
+
+            <div className="grid grid-cols-2 gap-2.5 pt-1">
               <button
                 type="button"
                 onClick={() => setDeletingAssetId(null)}
-                className="btn-secondary text-xs py-2 px-4 cursor-pointer"
+                className="py-2.5 px-4 rounded-full bg-neutral-100 hover:bg-neutral-200/80 dark:bg-white/[0.08] dark:hover:bg-white/[0.14] text-neutral-700 dark:text-neutral-200 text-xs font-semibold transition-all active:scale-95 cursor-pointer"
               >
                 Cancelar
               </button>
@@ -1804,9 +1800,9 @@ export function BibliotecaView() {
                         showToast(res.error);
                       }
                     }}
-                    className="px-4 py-2 rounded-full bg-rose-600 hover:bg-rose-700 text-white text-xs font-semibold cursor-pointer transition-colors disabled:opacity-45 disabled:cursor-not-allowed"
+                    className="py-2.5 px-4 rounded-full bg-rose-600 hover:bg-rose-700 text-white text-xs font-semibold shadow-sm hover:shadow-md transition-all active:scale-95 cursor-pointer disabled:opacity-45 disabled:cursor-not-allowed"
                   >
-                    {linked.length > 0 ? 'Desvincular y eliminar' : 'Eliminar definitivamente'}
+                    Eliminar
                   </button>
                 );
               })()}
