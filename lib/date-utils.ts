@@ -80,18 +80,27 @@ export function getDayName(dateStr: string): string {
   return name.charAt(0).toUpperCase() + name.slice(1);
 }
 
-// Format week range string e.g. "16 nov - 22 nov 2026"
+// Format week range string e.g. "7 – 13 dic. 2026" or "30 nov. – 6 dic. 2026"
 export function formatWeekRange(mondayStr: string): string {
   const sundayStr = getWeekSunday(mondayStr);
-  const startDay = parseBogotaDate(mondayStr).getUTCDate();
-  const endDay = parseBogotaDate(sundayStr).getUTCDate();
-  const monthName = new Intl.DateTimeFormat('es-CO', {
+  const startDate = parseBogotaDate(mondayStr);
+  const endDate = parseBogotaDate(sundayStr);
+  const startDay = startDate.getUTCDate();
+  const endDay = endDate.getUTCDate();
+  const startMonth = new Intl.DateTimeFormat('es-CO', {
     timeZone: 'America/Bogota',
     month: 'short',
-  }).format(parseBogotaDate(sundayStr));
-  const year = parseBogotaDate(sundayStr).getUTCFullYear();
+  }).format(startDate);
+  const endMonth = new Intl.DateTimeFormat('es-CO', {
+    timeZone: 'America/Bogota',
+    month: 'short',
+  }).format(endDate);
+  const year = endDate.getUTCFullYear();
 
-  return `${startDay} - ${endDay} ${monthName} ${year}`;
+  if (startMonth !== endMonth) {
+    return `${startDay} ${startMonth} – ${endDay} ${endMonth} ${year}`;
+  }
+  return `${startDay} – ${endDay} ${endMonth} ${year}`;
 }
 
 // Offset week by N weeks (+1 next week, -1 prev week)

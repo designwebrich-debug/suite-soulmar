@@ -13,7 +13,7 @@ import {
   formatShortDate,
   formatLongDate,
 } from '@/lib/date-utils';
-import { generateWeeklyReportPDF } from '@/lib/pdf-generator';
+import { WeeklyReportExportModal } from './WeeklyReportExportModal';
 import {
   Download,
   Calendar,
@@ -55,8 +55,7 @@ export function PublicacionesView() {
 
   // Filters
   const [filterAssignee, setFilterAssignee] = useState<string>('all');
-
-  const selectedSunday = getWeekSunday(selectedMonday);
+  const [isExportModalOpen, setIsExportModalOpen] = useState<boolean>(false);
 
   // 1. Effective Publications based on selected filters and timeScope
   const weekPublications: Array<{
@@ -73,27 +72,36 @@ export function PublicacionesView() {
   const uniqueFichaIds = new Set<string>();
 
   fichas.forEach((f) => {
-    Object.values(f.channels).forEach((ch) => {
-      if (ch.status === 'publicada' && ch.publishedDate) {
-        if (filterChannel !== 'all' && ch.channelId !== filterChannel) return;
-        if (filterAssignee !== 'all' && (ch.publishedBy || f.assigneeId) !== filterAssignee) return;
+    const isFichaPublished = f.stage === 'publicada';
+    Object.values(f.channels || {}).forEach((ch) => {
+      if (ch.status === 'cancelada') return;
+      const isChannelPublished = ch.status === 'publicada' || isFichaPublished;
+      if (!isChannelPublished) return;
 
-        // Apply time scope
-        if (timeScope === 'week' && !isDateInWeek(ch.publishedDate, selectedMonday)) return;
-        if (timeScope === 'month' && !ch.publishedDate.startsWith(selectedMonday.substring(0, 7))) return;
+      const effectiveDate =
+        ch.publishedDate ||
+        ch.scheduledDate ||
+        (f.updatedAt ? getBogotaDateString(new Date(f.updatedAt)) : undefined);
+      if (!effectiveDate) return;
 
-        uniqueFichaIds.add(f.id);
-        weekPublications.push({
-          fichaId: f.id,
-          title: f.title,
-          topic: f.topic,
-          channelId: ch.channelId,
-          publishedDate: ch.publishedDate,
-          publishedBy: ch.publishedBy || f.assigneeId,
-          publishedUrl: ch.publishedUrl,
-          coverUrl: f.mainCoverUrl,
-        });
-      }
+      if (filterChannel !== 'all' && ch.channelId !== filterChannel) return;
+      if (filterAssignee !== 'all' && (ch.publishedBy || f.assigneeId) !== filterAssignee) return;
+
+      // Apply time scope
+      if (timeScope === 'week' && !isDateInWeek(effectiveDate, selectedMonday)) return;
+      if (timeScope === 'month' && !effectiveDate.startsWith(selectedMonday.substring(0, 7))) return;
+
+      uniqueFichaIds.add(f.id);
+      weekPublications.push({
+        fichaId: f.id,
+        title: f.title,
+        topic: f.topic,
+        channelId: ch.channelId,
+        publishedDate: effectiveDate,
+        publishedBy: ch.publishedBy || f.assigneeId,
+        publishedUrl: ch.publishedUrl,
+        coverUrl: f.mainCoverUrl,
+      });
     });
   });
 
@@ -101,64 +109,31 @@ export function PublicacionesView() {
   const weekTasks = tasks.filter((t) => {
     if (t.status !== 'completada') return false;
     const dateToCheck = t.completedAt ? getBogotaDateString(new Date(t.completedAt)) : t.dueDate;
-    if (!isDateInWeek(dateToCheck, selectedMonday)) return false;
+    if (timeScope === 'week') {
+      if (!isDateInWeek(dateToCheck, selectedMonday) && !isDateInWeek(t.dueDate, selectedMonday)) {
+        return false;
+      }
+    } else if (timeScope === 'month') {
+      const monthPrefix = selectedMonday.substring(0, 7);
+      if (!dateToCheck.startsWith(monthPrefix) && !t.dueDate.startsWith(monthPrefix)) {
+        return false;
+      }
+    }
     if (filterAssignee !== 'all' && t.assigneeId !== filterAssignee) return false;
     return true;
   });
 
   // 3. Company Interventions in this week
   const weekInterventions = interventions.filter((item) => {
-    if (!isDateInWeek(item.date, selectedMonday)) return false;
+    if (timeScope === 'week' && !isDateInWeek(item.date, selectedMonday)) return false;
+    if (timeScope === 'month' && !item.date.startsWith(selectedMonday.substring(0, 7))) return false;
     if (filterAssignee !== 'all' && item.assigneeId !== filterAssignee) return false;
     return true;
   });
 
-  // PDF Export Trigger
+  // Open Apple Week Selector & Report Export Modal
   const handleDownloadPDF = () => {
-    const activeFiltersList: string[] = [];
-    if (filterChannel !== 'all') activeFiltersList.push(`Canal: ${filterChannel.toUpperCase()}`);
-    if (filterAssignee !== 'all') {
-      const p = profiles.find((x) => x.id === filterAssignee);
-      if (p) activeFiltersList.push(`Responsable: ${p.name}`);
-    }
-
-    generateWeeklyReportPDF({
-      mondayStr: selectedMonday,
-      sundayStr: selectedSunday,
-      generatedAt: new Date().toLocaleString('es-CO', { timeZone: 'America/Bogota' }),
-      uniquePiecesCount: uniqueFichaIds.size,
-      totalPublicationsCount: weekPublications.length,
-      completedTasksCount: weekTasks.length,
-      interventionsCount: weekInterventions.length,
-      publications: weekPublications.map((p) => ({
-        title: p.title,
-        channelId: p.channelId,
-        publishedDate: p.publishedDate,
-        assigneeName: profiles.find((prof) => prof.id === p.publishedBy)?.name || p.publishedBy || 'Rich Moshe',
-        url: p.publishedUrl,
-      })),
-      completedWork: weekTasks.map((t) => {
-        const associatedFicha = fichas.find((f) => f.id === t.fichaId);
-        return {
-          title: t.title,
-          type: 'tarea',
-          date: t.completedAt ? getBogotaDateString(new Date(t.completedAt)) : t.dueDate,
-          assigneeName: profiles.find((prof) => prof.id === t.assigneeId)?.name || t.assigneeId,
-          fichaTitle: associatedFicha?.title,
-        };
-      }),
-      interventions: weekInterventions.map((i) => ({
-        title: i.title,
-        category: i.category,
-        date: i.date,
-        assigneeName: profiles.find((prof) => prof.id === i.assigneeId)?.name || i.assigneeId,
-        summary: i.summary,
-        evidenceUrl: i.evidenceUrl,
-      })),
-      activeFilterSummary: activeFiltersList.length > 0 ? activeFiltersList.join(', ') : undefined,
-    });
-
-    showToast('Informe semanal PDF generado y descargado.');
+    setIsExportModalOpen(true);
   };
 
   return (
@@ -205,10 +180,24 @@ export function PublicacionesView() {
             <ChevronLeft className="w-4 h-4" />
           </button>
 
-          <div className="px-3 py-1.5 rounded-xl bg-white border border-neutral-200 text-xs font-bold text-black min-w-[170px] text-center flex items-center justify-center gap-2">
-            <Calendar className="w-3.5 h-3.5 text-neutral-500" />
+          <label
+            className="relative px-3 py-1.5 rounded-xl bg-white dark:bg-white/[0.06] hover:bg-neutral-50 dark:hover:bg-white/[0.1] border border-neutral-200 dark:border-white/10 text-xs font-bold text-black dark:text-white min-w-[180px] text-center flex items-center justify-center gap-2 cursor-pointer transition-colors"
+            title="Haz clic para saltar a cualquier semana pasada o futura"
+          >
+            <Calendar className="w-3.5 h-3.5 text-[#8DA9C4]" />
             <span>{formatWeekRange(selectedMonday)}</span>
-          </div>
+            <input
+              type="date"
+              value={selectedMonday}
+              onChange={(e) => {
+                if (e.target.value) {
+                  setSelectedMonday(getWeekMonday(e.target.value));
+                }
+              }}
+              aria-label="Seleccionar fecha para cambiar de semana"
+              className="absolute inset-0 opacity-0 cursor-pointer w-full h-full"
+            />
+          </label>
 
           <button
             onClick={() => setSelectedMonday(shiftWeek(selectedMonday, 1))}
@@ -507,6 +496,22 @@ export function PublicacionesView() {
           </div>
         )}
       </div>
+      {/* Apple Week Selector & Bento PDF Export Modal */}
+      <WeeklyReportExportModal
+        isOpen={isExportModalOpen}
+        onClose={() => setIsExportModalOpen(false)}
+        initialMonday={selectedMonday}
+        initialChannel={filterChannel}
+        initialAssignee={filterAssignee}
+        fichas={fichas}
+        tasks={tasks}
+        interventions={interventions}
+        profiles={profiles}
+        onExportSuccess={(exportedMonday) => {
+          setSelectedMonday(exportedMonday);
+          showToast(`Informe PDF generado (${formatWeekRange(exportedMonday)})`);
+        }}
+      />
     </div>
   );
 }
