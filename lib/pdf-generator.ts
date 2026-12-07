@@ -1121,10 +1121,15 @@ export async function generateWeeklyReportPDF(data: WeeklyReportData): Promise<v
 
       // Link
       if (pub.url) {
+        const linkText = 'Abrir post';
         doc.setFont('helvetica', 'bold');
         doc.setFontSize(7.3);
-        doc.setTextColor(...BRAND.blueMid);
-        doc.textWithLink('Ver post ↗', margin + 252, curY + 5.4, { url: pub.url });
+        doc.setTextColor(...BRAND.blueDeep);
+        const linkW = doc.getTextWidth(linkText);
+        doc.textWithLink(linkText, margin + 252, curY + 5.4, { url: pub.url });
+        doc.setDrawColor(...BRAND.blue);
+        doc.setLineWidth(0.22);
+        doc.line(margin + 252, curY + 6.0, margin + 252 + linkW, curY + 6.0);
       } else {
         doc.setFont('helvetica', 'normal');
         doc.setFontSize(7.3);
@@ -1246,8 +1251,18 @@ export async function generateWeeklyReportPDF(data: WeeklyReportData): Promise<v
     data.interventions.forEach((item) => {
       doc.setFont('helvetica', 'normal');
       doc.setFontSize(7.4);
-      const summaryLines = doc.splitTextToSize(item.summary || '', colW - 10).slice(0, 3);
-      const cardH = 14 + summaryLines.length * 3.6;
+      const cleanSummary = (item.summary || '').replace(/\s+/g, ' ').trim();
+      const summaryLines: string[] = cleanSummary
+        ? doc.splitTextToSize(cleanSummary, colW - 9.5).slice(0, 3)
+        : [];
+      const lineStep = 3.7;
+      const summaryStartOffset = 16.0;
+      const dividerOffset =
+        summaryLines.length > 0
+          ? summaryStartOffset + (summaryLines.length - 1) * lineStep + 3.4
+          : 14.4;
+      const footerTextOffset = dividerOffset + 4.3;
+      const cardH = footerTextOffset + 3.0;
 
       if (rightY + cardH > pageHeight - 15) {
         doc.addPage('a4', 'landscape');
@@ -1260,7 +1275,7 @@ export async function generateWeeklyReportPDF(data: WeeklyReportData): Promise<v
       doc.setFillColor(...BRAND.blueIce);
       doc.setDrawColor(...BRAND.blueBorder);
       doc.setLineWidth(0.25);
-      doc.roundedRect(rightX, rightY, colW, cardH, 3, 3, 'FD');
+      doc.roundedRect(rightX, rightY, colW, cardH, 3.2, 3.2, 'FD');
 
       // Category dark blue pill
       const catText = (item.category || 'GENERAL').toUpperCase();
@@ -1282,15 +1297,22 @@ export async function generateWeeklyReportPDF(data: WeeklyReportData): Promise<v
       doc.setFont('helvetica', 'bold');
       doc.setFontSize(8.4);
       doc.setTextColor(...BRAND.obsidian);
-      doc.text(truncateToWidth(doc, item.title, colW - 9), rightX + 4.5, rightY + 11.4);
+      doc.text(truncateToWidth(doc, item.title, colW - 9), rightX + 4.5, rightY + 11.6);
 
-      // Summary lines
+      // Summary lines (explicit per-line spacing so baseline math is 100% deterministic)
       if (summaryLines.length > 0) {
         doc.setFont('helvetica', 'normal');
         doc.setFontSize(7.4);
         doc.setTextColor(...BRAND.inkSecondary);
-        doc.text(summaryLines, rightX + 4.5, rightY + 15.6);
+        summaryLines.forEach((line, lineIdx) => {
+          doc.text(line, rightX + 4.5, rightY + summaryStartOffset + lineIdx * lineStep);
+        });
       }
+
+      // Subtle card footer divider
+      doc.setDrawColor(...BRAND.blueBorder);
+      doc.setLineWidth(0.2);
+      doc.line(rightX + 4.5, rightY + dividerOffset, rightX + colW - 4.5, rightY + dividerOffset);
 
       // Assignee bottom line
       doc.setFont('helvetica', 'bold');
@@ -1299,18 +1321,25 @@ export async function generateWeeklyReportPDF(data: WeeklyReportData): Promise<v
       doc.text(
         `Ejecutado por ${getShortPersonName(item.assigneeName)}`,
         rightX + 4.5,
-        rightY + cardH - 2.6
+        rightY + footerTextOffset
       );
 
       if (item.evidenceUrl) {
-        doc.setTextColor(...BRAND.blueMid);
-        doc.textWithLink('Evidencia ↗', rightX + colW - 4.5, rightY + cardH - 2.6, {
+        const evText = 'Ver evidencia';
+        doc.setFont('helvetica', 'bold');
+        doc.setFontSize(6.8);
+        doc.setTextColor(...BRAND.blueDeep);
+        const evW = doc.getTextWidth(evText);
+        const evX = rightX + colW - 4.5 - evW;
+        doc.textWithLink(evText, evX, rightY + footerTextOffset, {
           url: item.evidenceUrl,
-          align: 'right',
         });
+        doc.setDrawColor(...BRAND.blue);
+        doc.setLineWidth(0.22);
+        doc.line(evX, rightY + footerTextOffset + 0.6, evX + evW, rightY + footerTextOffset + 0.6);
       }
 
-      rightY += cardH + 2.6;
+      rightY += cardH + 2.8;
     });
   }
 
