@@ -1,8 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { ensureCloudSchema, getSql, isCloudDbConfigured } from '@/lib/cloud-db';
 
-export const dynamic = 'force-dynamic';
-
 const WORKSPACE_ID = 'primary';
 
 interface SyncPayloadBody {

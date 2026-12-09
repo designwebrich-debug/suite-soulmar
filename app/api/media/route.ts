@@ -2,8 +2,6 @@ import { NextRequest, NextResponse } from 'next/server';
 import crypto from 'crypto';
 import { ensureCloudSchema, getSql, isCloudDbConfigured } from '@/lib/cloud-db';
 
-export const dynamic = 'force-dynamic';
-
 const MAX_MEDIA_BYTES = 4 * 1024 * 1024; // 4 MB decoded safety cap
 
 export async function POST(request: NextRequest) {
