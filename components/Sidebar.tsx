@@ -30,6 +30,8 @@ export function Sidebar() {
     setTheme,
     toggleTheme,
     isSupabaseConnected,
+    cloudSyncStatus,
+    syncWithCloudNow,
   } = useSoulmar();
 
   const navItems = [
@@ -70,10 +72,39 @@ export function Sidebar() {
               Centro Operativo
             </span>
             <span className="text-neutral-300 dark:text-neutral-600 text-[10px]">•</span>
-            <span className={`inline-flex items-center gap-1 text-[9px] font-medium ${isSupabaseConnected ? 'text-emerald-600 dark:text-emerald-400' : 'text-neutral-400 dark:text-neutral-500'}`} title={isSupabaseConnected ? 'Sincronización en la nube con Supabase activa en tiempo real' : 'Almacenamiento local optimista activo'}>
-              <span className={`w-1.5 h-1.5 rounded-full ${isSupabaseConnected ? 'bg-emerald-500 animate-pulse' : 'bg-neutral-300 dark:bg-neutral-600'}`} />
-              {isSupabaseConnected ? 'Supabase Sync' : 'Local'}
-            </span>
+            <button
+              type="button"
+              onClick={() => syncWithCloudNow()}
+              className={`inline-flex items-center gap-1 text-[9px] font-semibold cursor-pointer transition-opacity hover:opacity-80 ${
+                cloudSyncStatus === 'syncing'
+                  ? 'text-[#6B8CAE] dark:text-[#8DA9C4]'
+                  : isSupabaseConnected || cloudSyncStatus === 'synced'
+                  ? 'text-emerald-600 dark:text-emerald-400'
+                  : 'text-neutral-400 dark:text-neutral-500'
+              }`}
+              title={
+                cloudSyncStatus === 'syncing'
+                  ? 'Sincronizando cambios con la nube...'
+                  : isSupabaseConnected || cloudSyncStatus === 'synced'
+                  ? 'Sincronización en la nube activa entre navegadores y dispositivos · Clic para actualizar ahora'
+                  : 'Modo local (sin conexión a la nube)'
+              }
+            >
+              <span
+                className={`w-1.5 h-1.5 rounded-full ${
+                  cloudSyncStatus === 'syncing'
+                    ? 'bg-[#8DA9C4] animate-ping'
+                    : isSupabaseConnected || cloudSyncStatus === 'synced'
+                    ? 'bg-emerald-500'
+                    : 'bg-neutral-300 dark:bg-neutral-600'
+                }`}
+              />
+              {cloudSyncStatus === 'syncing'
+                ? 'Sincronizando'
+                : isSupabaseConnected || cloudSyncStatus === 'synced'
+                ? 'En la nube'
+                : 'Local'}
+            </button>
           </div>
         </div>
 

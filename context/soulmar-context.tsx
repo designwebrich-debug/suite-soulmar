@@ -47,9 +47,34 @@ import {
   requestDurableStoragePermission,
   PersistedPayload,
 } from '@/lib/media-storage';
+import {
+  CloudWorkspacePayload,
+  fetchCloudWorkspace,
+  pushCloudWorkspace,
+  hasRealWorkspaceContent,
+  mergeCloudAndLocalOnFirstMigration,
+} from '@/lib/cloud-sync';
 
 const STORAGE_KEY = 'suite_soulmar_v6_clean';
 const COMMENT_SEEN_LS_KEY = 'suite_soulmar_comment_seen_v1';
+const CLOUD_MIGRATED_LS_KEY = 'suite_soulmar_cloud_migrated_v1';
+
+function computeWorkspaceFingerprint(payload: CloudWorkspacePayload): string {
+  try {
+    return JSON.stringify({
+      fichas: payload.fichas,
+      assets: payload.assets,
+      tasks: payload.tasks,
+      interventions: payload.interventions,
+      history: payload.history,
+      comments: payload.comments,
+      commentSeenMap: payload.commentSeenMap,
+      profiles: payload.profiles,
+    });
+  } catch {
+    return String(Date.now());
+  }
+}
 
 function readSeenMapFromLS(): CommentSeenMap {
   if (typeof window === 'undefined') return {};
@@ -251,6 +276,8 @@ interface SoulmarContextType {
   cancelChannel: (fichaId: string, channelId: string, reason: string) => void;
   deleteFicha: (fichaId: string) => void;
   isSupabaseConnected: boolean;
+  cloudSyncStatus: 'local' | 'syncing' | 'synced';
+  syncWithCloudNow: () => Promise<void>;
   
   // Task operations
   createTask: (data: Omit<WeeklyTask, 'id' | 'createdAt' | 'status'>) => void;
@@ -444,52 +471,204 @@ export function SoulmarProvider({ children }: { children: React.ReactNode }) {
     }
   }, [setTheme]);
 
-  // Hydration from IndexedDB + LocalStorage & Cloud Supabase Sync
+  // Hydration from IndexedDB + LocalStorage & Cloud Sync (Neon Postgres + optional Supabase)
   const [isHydrated, setIsHydrated] = useState(false);
   const [isSupabaseConnected, setIsSupabaseConnected] = useState(isSupabaseConfigured);
+  const [cloudSyncStatus, setCloudSyncStatus] = useState<'local' | 'syncing' | 'synced'>(
+    isSupabaseConfigured ? 'synced' : 'local'
+  );
+
+  // Cloud sync coordination refs (guarantee zero echo loops, zero race conditions, zero data loss)
+  const cloudConfiguredRef = useRef(false);
+  const cloudReadyRef = useRef(false);
+  const cloudRevisionRef = useRef<number>(0);
+  const lastSyncedFingerprintRef = useRef<string>('');
+  const cloudSaveTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const isCloudWritingRef = useRef(false);
+  const pendingCloudPayloadRef = useRef<CloudWorkspacePayload | null>(null);
+  const cloudWriteChainRef = useRef<Promise<void>>(Promise.resolve());
+  const localMutationSeqRef = useRef(0);
+
+  const applySharedWorkspaceSnapshot = useCallback(
+    (raw: Partial<CloudWorkspacePayload>): CloudWorkspacePayload => {
+      const rawFichas: EditorialFicha[] = Array.isArray(raw.fichas)
+        ? (raw.fichas as EditorialFicha[])
+        : [];
+      const rawAssets: Asset[] = Array.isArray(raw.assets) ? (raw.assets as Asset[]) : [];
+      const reconciled = reconcileFichasAndAssets(rawFichas, rawAssets);
+
+      const activeFichaIds = new Set(reconciled.fichas.map((f: EditorialFicha) => f.id));
+      const activeFichaTitles = reconciled.fichas
+        .map((f: EditorialFicha) => f.title.toLowerCase().trim())
+        .filter(Boolean);
+
+      const validTasks: WeeklyTask[] = Array.isArray(raw.tasks)
+        ? (raw.tasks as WeeklyTask[]).filter((t) => {
+            if (t.fichaId && !activeFichaIds.has(t.fichaId)) return false;
+            if (t.title.startsWith('Publicar en ')) {
+              if (activeFichaIds.size === 0) return false;
+              const matched = activeFichaTitles.some((title: string) =>
+                t.title.toLowerCase().includes(title)
+              );
+              if (!matched) return false;
+            }
+            return true;
+          })
+        : [];
+
+      const nextInterventions: CompanyIntervention[] = Array.isArray(raw.interventions)
+        ? (raw.interventions as CompanyIntervention[])
+        : [];
+      const nextHistory: ActivityEvent[] = Array.isArray(raw.history)
+        ? (raw.history as ActivityEvent[])
+        : [];
+      const nextComments: FichaComment[] = Array.isArray(raw.comments)
+        ? (raw.comments as FichaComment[])
+        : [];
+      const lsSeen = readSeenMapFromLS();
+      const mergedSeen = mergeCommentSeenMaps(raw.commentSeenMap, lsSeen);
+      const nextProfiles: UserProfile[] =
+        Array.isArray(raw.profiles) && raw.profiles.length > 0
+          ? (raw.profiles as UserProfile[])
+          : OFFICIAL_PROFILES;
+
+      const normalized: CloudWorkspacePayload = {
+        fichas: reconciled.fichas,
+        assets: reconciled.assets,
+        tasks: validTasks,
+        interventions: nextInterventions,
+        history: nextHistory,
+        comments: nextComments,
+        commentSeenMap: mergedSeen,
+        profiles: nextProfiles,
+      };
+
+      // Update fingerprint BEFORE setting React state so auto-save effect recognizes this snapshot
+      lastSyncedFingerprintRef.current = computeWorkspaceFingerprint(normalized);
+
+      setFichas(normalized.fichas);
+      setAssets(normalized.assets);
+      setTasks(normalized.tasks);
+      setInterventions(normalized.interventions);
+      setHistory(normalized.history);
+      setComments(normalized.comments);
+      setCommentSeenMap(normalized.commentSeenMap);
+      setProfiles(normalized.profiles);
+
+      // Refresh currentUser details if profile name/avatar changed remotely, without switching who is logged in
+      setCurrentUser((prev) => {
+        if (!prev) return prev;
+        return normalized.profiles.find((p) => p.id === prev.id) || prev;
+      });
+
+      return normalized;
+    },
+    []
+  );
+
+  const enqueueCloudPush = useCallback(
+    (payload: CloudWorkspacePayload, options?: { allowEmpty?: boolean; silent?: boolean }) => {
+      if (!cloudConfiguredRef.current) return Promise.resolve();
+      const seqAtDispatch = localMutationSeqRef.current;
+
+      const runPush = async () => {
+        isCloudWritingRef.current = true;
+        setCloudSyncStatus('syncing');
+        try {
+          const { result, externalizedPayload, replacedCount } = await pushCloudWorkspace(payload, {
+            allowEmpty: options?.allowEmpty,
+          });
+          if (result && result.configured) {
+            if (typeof result.revision === 'number' && result.revision >= cloudRevisionRef.current) {
+              cloudRevisionRef.current = result.revision;
+            }
+            const cleanFp = computeWorkspaceFingerprint(externalizedPayload);
+            lastSyncedFingerprintRef.current = cleanFp;
+
+            // If base64 cover images were uploaded to /api/media/img_..., swap them into local state if no newer edit occurred
+            if (replacedCount > 0 && localMutationSeqRef.current === seqAtDispatch) {
+              setFichas(externalizedPayload.fichas);
+              setAssets(externalizedPayload.assets);
+              if (externalizedPayload.profiles.length > 0) {
+                setProfiles(externalizedPayload.profiles);
+              }
+            }
+            setIsSupabaseConnected(true);
+            setCloudSyncStatus('synced');
+          } else {
+            setCloudSyncStatus('local');
+          }
+        } catch {
+          setCloudSyncStatus('local');
+        } finally {
+          isCloudWritingRef.current = false;
+        }
+      };
+
+      cloudWriteChainRef.current = cloudWriteChainRef.current.then(runPush, runPush);
+      return cloudWriteChainRef.current;
+    },
+    []
+  );
+
+  const syncWithCloudNow = useCallback(async () => {
+    if (!cloudConfiguredRef.current) {
+      const check = await fetchCloudWorkspace();
+      if (!check || !check.configured) {
+        showToast('Modo local activo (sin conexión a la nube)');
+        return;
+      }
+      cloudConfiguredRef.current = true;
+      setIsSupabaseConnected(true);
+    }
+
+    setCloudSyncStatus('syncing');
+    try {
+      // Flush any pending local save first
+      if (cloudSaveTimerRef.current) {
+        clearTimeout(cloudSaveTimerRef.current);
+        cloudSaveTimerRef.current = null;
+      }
+      if (pendingCloudPayloadRef.current) {
+        const toPush = pendingCloudPayloadRef.current;
+        pendingCloudPayloadRef.current = null;
+        await enqueueCloudPush(toPush, { allowEmpty: true });
+      }
+
+      const remote = await fetchCloudWorkspace();
+      if (remote && remote.configured) {
+        if (remote.revision > 0 && remote.payload && remote.revision >= cloudRevisionRef.current) {
+          cloudRevisionRef.current = remote.revision;
+          applySharedWorkspaceSnapshot(remote.payload);
+        }
+        setIsSupabaseConnected(true);
+        setCloudSyncStatus('synced');
+        showToast('Sincronizado con la nube');
+      } else {
+        setCloudSyncStatus('local');
+      }
+    } catch {
+      setCloudSyncStatus('local');
+    }
+  }, [applySharedWorkspaceSnapshot, enqueueCloudPush, showToast]);
 
   useEffect(() => {
     let cancelled = false;
     requestDurableStoragePermission();
 
     const applyPersistedSnapshot = (parsed: PersistedPayload) => {
-      const rawFichas: EditorialFicha[] = Array.isArray(parsed.fichas)
-        ? (parsed.fichas as EditorialFicha[])
-        : [];
-      const rawAssets: Asset[] = Array.isArray(parsed.assets) ? (parsed.assets as Asset[]) : [];
-      const reconciled = reconcileFichasAndAssets(rawFichas, rawAssets);
+      applySharedWorkspaceSnapshot({
+        fichas: (parsed.fichas as EditorialFicha[]) || [],
+        assets: (parsed.assets as Asset[]) || [],
+        tasks: (parsed.tasks as WeeklyTask[]) || [],
+        interventions: (parsed.interventions as CompanyIntervention[]) || [],
+        history: (parsed.history as ActivityEvent[]) || [],
+        comments: (parsed.comments as FichaComment[]) || [],
+        commentSeenMap: parsed.commentSeenMap || {},
+        profiles: (parsed.profiles as UserProfile[]) || OFFICIAL_PROFILES,
+      });
 
-      setFichas(reconciled.fichas);
-      setAssets(reconciled.assets);
-
-      if (Array.isArray(parsed.tasks)) {
-        const activeFichaIds = new Set(reconciled.fichas.map((f: EditorialFicha) => f.id));
-        const activeFichaTitles = reconciled.fichas
-          .map((f: EditorialFicha) => f.title.toLowerCase().trim())
-          .filter(Boolean);
-        const validTasks = (parsed.tasks as WeeklyTask[]).filter((t) => {
-          if (t.fichaId && !activeFichaIds.has(t.fichaId)) return false;
-          if (t.title.startsWith('Publicar en ')) {
-            if (activeFichaIds.size === 0) return false;
-            const matched = activeFichaTitles.some((title: string) => t.title.toLowerCase().includes(title));
-            if (!matched) return false;
-          }
-          return true;
-        });
-        setTasks(validTasks);
-      }
-
-      if (Array.isArray(parsed.interventions)) setInterventions(parsed.interventions as CompanyIntervention[]);
-      if (Array.isArray(parsed.history)) setHistory(parsed.history as ActivityEvent[]);
-      if (Array.isArray(parsed.comments)) setComments(parsed.comments as FichaComment[]);
-      const lsSeen = readSeenMapFromLS();
-      const mergedSeen = mergeCommentSeenMaps(parsed.commentSeenMap, lsSeen);
-      if (Object.keys(mergedSeen).length > 0) {
-        setCommentSeenMap((prev) => mergeCommentSeenMaps(prev, mergedSeen));
-      }
       const parsedProfiles = Array.isArray(parsed.profiles) ? (parsed.profiles as UserProfile[]) : [];
-      if (parsedProfiles.length > 0) setProfiles(parsedProfiles);
-
       if ('currentUserId' in parsed) {
         if (parsed.currentUserId === null) {
           setCurrentUser(null);
@@ -509,26 +688,181 @@ export function SoulmarProvider({ children }: { children: React.ReactNode }) {
       applyPersistedSnapshot(quickLs);
     }
 
-    // 2. Authoritative async hydration from IndexedDB (high-capacity media store) + localStorage migration
-    loadBestPersistedState(STORAGE_KEY)
-      .then((persisted) => {
+    // 2. Authoritative async hydration from IndexedDB + Cloud PostgreSQL Sync (/api/sync)
+    const initializeLocalAndCloud = async () => {
+      let localPersisted: PersistedPayload | null = null;
+      try {
+        localPersisted = await loadBestPersistedState(STORAGE_KEY);
         if (cancelled) return;
-        if (persisted) {
-          applyPersistedSnapshot(persisted);
+        if (localPersisted) {
+          applyPersistedSnapshot(localPersisted);
         } else {
           const fallbackSeen = readSeenMapFromLS();
           if (Object.keys(fallbackSeen).length > 0) {
             setCommentSeenMap((prev) => mergeCommentSeenMaps(prev, fallbackSeen));
           }
         }
-        setIsHydrated(true);
-      })
-      .catch((err) => {
+      } catch (err) {
         console.warn('[Soulmar Storage] Hydration warning:', err);
+      } finally {
         if (!cancelled) setIsHydrated(true);
-      });
+      }
 
-    // 3. Cloud Supabase background sync + Realtime subscriptions
+      if (cancelled) return;
+
+      // Connect to Neon PostgreSQL Cloud Sync API (/api/sync)
+      try {
+        setCloudSyncStatus('syncing');
+        const remote = await fetchCloudWorkspace();
+        if (cancelled) return;
+
+        if (remote && remote.configured) {
+          cloudConfiguredRef.current = true;
+          setIsSupabaseConnected(true);
+
+          const localWorkspace: CloudWorkspacePayload = {
+            fichas: Array.isArray(localPersisted?.fichas)
+              ? (localPersisted.fichas as EditorialFicha[])
+              : [],
+            assets: Array.isArray(localPersisted?.assets) ? (localPersisted.assets as Asset[]) : [],
+            tasks: Array.isArray(localPersisted?.tasks)
+              ? (localPersisted.tasks as WeeklyTask[])
+              : [],
+            interventions: Array.isArray(localPersisted?.interventions)
+              ? (localPersisted.interventions as CompanyIntervention[])
+              : [],
+            history: Array.isArray(localPersisted?.history)
+              ? (localPersisted.history as ActivityEvent[])
+              : [],
+            comments: Array.isArray(localPersisted?.comments)
+              ? (localPersisted.comments as FichaComment[])
+              : [],
+            commentSeenMap: mergeCommentSeenMaps(localPersisted?.commentSeenMap, readSeenMapFromLS()),
+            profiles:
+              Array.isArray(localPersisted?.profiles) && localPersisted.profiles.length > 0
+                ? (localPersisted.profiles as UserProfile[])
+                : OFFICIAL_PROFILES,
+          };
+
+          let alreadyMigrated = false;
+          try {
+            alreadyMigrated = localStorage.getItem(CLOUD_MIGRATED_LS_KEY) === '1';
+          } catch {
+            alreadyMigrated = false;
+          }
+
+          if (remote.revision > 0 && remote.payload) {
+            // Cloud already has authoritative data
+            if (!alreadyMigrated && hasRealWorkspaceContent(localWorkspace)) {
+              // First time this browser connects to cloud while having local-only data: union-merge so ZERO local data is lost
+              const merged = mergeCloudAndLocalOnFirstMigration(remote.payload, localWorkspace);
+              const cloudIdsCount =
+                (remote.payload.fichas?.length || 0) +
+                (remote.payload.tasks?.length || 0) +
+                (remote.payload.assets?.length || 0) +
+                (remote.payload.interventions?.length || 0) +
+                (remote.payload.comments?.length || 0);
+              const mergedIdsCount =
+                merged.fichas.length +
+                merged.tasks.length +
+                merged.assets.length +
+                merged.interventions.length +
+                merged.comments.length;
+
+              const normalized = applySharedWorkspaceSnapshot(merged);
+              cloudRevisionRef.current = remote.revision;
+
+              if (mergedIdsCount > cloudIdsCount) {
+                await enqueueCloudPush(normalized, { allowEmpty: false });
+                if (!cancelled) {
+                  showToast('Tus datos locales se combinaron y sincronizaron en la nube');
+                }
+              }
+            } else {
+              cloudRevisionRef.current = remote.revision;
+              applySharedWorkspaceSnapshot(remote.payload);
+            }
+          } else if (hasRealWorkspaceContent(localWorkspace)) {
+            // Cloud is brand new (revision 0) and this browser holds the user's real local data -> auto-migrate to cloud!
+            const normalized = applySharedWorkspaceSnapshot(localWorkspace);
+            await enqueueCloudPush(normalized, { allowEmpty: false });
+            if (!cancelled) {
+              showToast('Datos respaldados y sincronizados automáticamente en la nube');
+            }
+          } else {
+            // Both cloud and local are empty -> stay clean at revision 0 without pushing empty state
+            cloudRevisionRef.current = 0;
+            lastSyncedFingerprintRef.current = computeWorkspaceFingerprint(localWorkspace);
+          }
+
+          try {
+            localStorage.setItem(CLOUD_MIGRATED_LS_KEY, '1');
+          } catch {
+            // ignore storage quota
+          }
+
+          cloudReadyRef.current = true;
+          if (!cancelled) setCloudSyncStatus('synced');
+        } else {
+          if (!cancelled && !isSupabaseConfigured) {
+            setCloudSyncStatus('local');
+          }
+        }
+      } catch (err) {
+        console.warn('[Cloud Sync] Initial sync warning:', err);
+        if (!cancelled && !isSupabaseConfigured) {
+          setCloudSyncStatus('local');
+        }
+      }
+    };
+
+    initializeLocalAndCloud();
+
+    // Live cross-browser / cross-device polling (every 4s while tab visible + on focus)
+    const pollRemote = async () => {
+      if (cancelled || !cloudConfiguredRef.current || !cloudReadyRef.current) return;
+      if (isCloudWritingRef.current || cloudSaveTimerRef.current || pendingCloudPayloadRef.current) {
+        return;
+      }
+      if (typeof document !== 'undefined' && document.visibilityState !== 'visible') {
+        return;
+      }
+
+      const remote = await fetchCloudWorkspace(cloudRevisionRef.current);
+      if (cancelled || !remote || !remote.configured) return;
+      if (isCloudWritingRef.current || cloudSaveTimerRef.current || pendingCloudPayloadRef.current) {
+        return;
+      }
+
+      if (remote.changed && remote.payload && remote.revision > cloudRevisionRef.current) {
+        cloudRevisionRef.current = remote.revision;
+        applySharedWorkspaceSnapshot(remote.payload);
+      }
+    };
+
+    const pollInterval = setInterval(pollRemote, 4000);
+    const handleFocus = () => {
+      pollRemote();
+    };
+    const handleVisibilityChange = () => {
+      if (document.visibilityState === 'visible') {
+        pollRemote();
+      } else if (pendingCloudPayloadRef.current && cloudConfiguredRef.current) {
+        // Flush pending edits immediately when tab is hidden
+        if (cloudSaveTimerRef.current) {
+          clearTimeout(cloudSaveTimerRef.current);
+          cloudSaveTimerRef.current = null;
+        }
+        const toFlush = pendingCloudPayloadRef.current;
+        pendingCloudPayloadRef.current = null;
+        enqueueCloudPush(toFlush, { allowEmpty: true });
+      }
+    };
+
+    window.addEventListener('focus', handleFocus);
+    document.addEventListener('visibilitychange', handleVisibilityChange);
+
+    // 3. Optional Supabase Realtime sync if Supabase credentials are also configured
     let channel: ReturnType<NonNullable<typeof supabase>['channel']> | null = null;
     if (isSupabaseConfigured) {
       fetchAllSupabaseData().then((data) => {
@@ -581,13 +915,20 @@ export function SoulmarProvider({ children }: { children: React.ReactNode }) {
 
     return () => {
       cancelled = true;
+      clearInterval(pollInterval);
+      window.removeEventListener('focus', handleFocus);
+      document.removeEventListener('visibilitychange', handleVisibilityChange);
+      if (cloudSaveTimerRef.current) {
+        clearTimeout(cloudSaveTimerRef.current);
+        cloudSaveTimerRef.current = null;
+      }
       if (channel && supabase) {
         supabase.removeChannel(channel);
       }
     };
-  }, []);
+  }, [applySharedWorkspaceSnapshot, enqueueCloudPush, showToast]);
 
-  // Save to IndexedDB (unlimited media) + LocalStorage mirror on every change after hydration
+  // Save to IndexedDB + LocalStorage AND sync to Neon Cloud DB on every change after hydration
   useEffect(() => {
     if (!isHydrated) return;
     const payload = {
@@ -603,7 +944,49 @@ export function SoulmarProvider({ children }: { children: React.ReactNode }) {
     };
     saveDualLayerState(STORAGE_KEY, payload);
     writeSeenMapToLS(commentSeenMap);
-  }, [fichas, assets, tasks, interventions, history, comments, commentSeenMap, profiles, currentUser, isHydrated]);
+
+    // Push shared workspace mutations to cloud database (per-browser currentUserId is never synced)
+    if (cloudReadyRef.current && cloudConfiguredRef.current) {
+      const sharedPayload: CloudWorkspacePayload = {
+        fichas,
+        assets,
+        tasks,
+        interventions,
+        history,
+        comments,
+        commentSeenMap,
+        profiles,
+      };
+      const fp = computeWorkspaceFingerprint(sharedPayload);
+      if (fp !== lastSyncedFingerprintRef.current) {
+        localMutationSeqRef.current += 1;
+        pendingCloudPayloadRef.current = sharedPayload;
+        if (cloudSaveTimerRef.current) {
+          clearTimeout(cloudSaveTimerRef.current);
+        }
+        cloudSaveTimerRef.current = setTimeout(() => {
+          cloudSaveTimerRef.current = null;
+          const nextToPush = pendingCloudPayloadRef.current;
+          pendingCloudPayloadRef.current = null;
+          if (nextToPush) {
+            enqueueCloudPush(nextToPush, { allowEmpty: true });
+          }
+        }, 350);
+      }
+    }
+  }, [
+    fichas,
+    assets,
+    tasks,
+    interventions,
+    history,
+    comments,
+    commentSeenMap,
+    profiles,
+    currentUser,
+    isHydrated,
+    enqueueCloudPush,
+  ]);
 
   // Log audit event helper
   const logEvent = useCallback((action: string, targetType: ActivityEvent['targetType'], targetId: string, details: string, metadata?: Record<string, unknown>) => {
@@ -1933,6 +2316,8 @@ export function SoulmarProvider({ children }: { children: React.ReactNode }) {
       cancelChannel,
       deleteFicha,
       isSupabaseConnected,
+      cloudSyncStatus,
+      syncWithCloudNow,
 
       createTask,
       toggleTaskStatus,
@@ -2011,6 +2396,8 @@ export function SoulmarProvider({ children }: { children: React.ReactNode }) {
       cancelChannel,
       deleteFicha,
       isSupabaseConnected,
+      cloudSyncStatus,
+      syncWithCloudNow,
       createTask,
       toggleTaskStatus,
       cancelTask,
