@@ -2227,7 +2227,7 @@ export function FinanzasView() {
                     </div>
                   ) : (
                     <div
-                      className="divide-y divide-[#DFDEDE]/60 dark:divide-white/10 max-h-[380px] overflow-y-auto pr-1"
+                      className="divide-y divide-[#DFDEDE]/60 dark:divide-white/10 max-h-[380px] overflow-y-auto overflow-x-hidden pr-1"
                       onMouseLeave={() => setHoveredExpenseCategoryId(null)}
                     >
                       {filteredMonthExpenses.map((exp) => {
@@ -2239,7 +2239,7 @@ export function FinanzasView() {
                           <div
                             key={exp.id}
                             onMouseEnter={() => setHoveredExpenseCategoryId(exp.category)}
-                            className={`py-3 flex items-center justify-between gap-3 px-3 -mx-3 rounded-2xl transition-colors ${
+                            className={`py-3 flex items-center justify-between gap-3 px-2.5 rounded-2xl transition-colors ${
                               isCatHighlighted
                                 ? 'bg-[#F5F5F7] dark:bg-white/[0.06]'
                                 : 'hover:bg-[#F5F5F7]/70 dark:hover:bg-white/[0.03]'
@@ -2540,7 +2540,7 @@ export function FinanzasView() {
                     </span>
                   </div>
                   <div className="text-2xl sm:text-[28px] font-bold text-[#131314] dark:text-white font-title tabular-nums tracking-tight leading-none">
-                    -{formatCOP(totalExpenses)}
+                    {totalExpenses > 0 ? `-${formatCOP(totalExpenses)}` : '$0 COP'}
                   </div>
                   <p className="text-[11px] text-neutral-400 dark:text-neutral-500 tabular-nums">
                     {grossIncome > 0
