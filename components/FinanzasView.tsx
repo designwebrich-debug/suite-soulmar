@@ -1822,7 +1822,7 @@ export function FinanzasView() {
                       key={preset.name}
                       type="button"
                       onClick={() => openCreateVasija(preset)}
-                      className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-[11px] font-semibold bg-white dark:bg-white/[0.07] hover:bg-[#131314] hover:text-white dark:hover:bg-[#FFFFFF] dark:hover:text-[#131314] text-[#131314] dark:text-neutral-200 border border-[#DFDEDE] dark:border-white/10 shadow-2xs transition-all active:scale-95 cursor-pointer"
+                      className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-[11px] font-semibold bg-[#FFFFFF] hover:bg-[#131314] hover:text-white hover:border-[#131314] dark:bg-white/[0.07] dark:hover:bg-white/[0.16] dark:hover:border-white/30 text-[#131314] dark:text-neutral-100 dark:hover:text-white border border-[#DFDEDE] dark:border-white/12 shadow-2xs transition-all active:scale-95 cursor-pointer"
                     >
                       <span
                         className="w-2 h-2 rounded-full shrink-0"
@@ -1932,7 +1932,7 @@ export function FinanzasView() {
                 className={`inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full text-xs font-semibold transition-all active:scale-95 cursor-pointer ${
                   activeCategoryMeta
                     ? 'bg-[#131314] text-white dark:bg-[#FFFFFF] dark:text-[#131314]'
-                    : 'bg-white dark:bg-[#181820] text-[#131314] dark:text-neutral-200 border border-[#DFDEDE]/80 dark:border-white/10 hover:bg-neutral-50 dark:hover:bg-white/[0.08]'
+                    : 'bg-[#FFFFFF] dark:bg-[#181820] text-[#131314] dark:text-neutral-200 border border-[#DFDEDE]/80 dark:border-white/10 hover:bg-neutral-50 dark:hover:bg-white/[0.1]'
                 }`}
               >
                 {activeCategoryMeta ? (
@@ -2312,7 +2312,7 @@ export function FinanzasView() {
                           setVIcon(preset.icon);
                           setVDescription(preset.description);
                         }}
-                        className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-[11px] font-semibold bg-[#F5F5F7] hover:bg-[#131314] hover:text-white dark:bg-white/[0.07] dark:hover:bg-[#FFFFFF] dark:hover:text-[#131314] text-[#131314] dark:text-neutral-200 transition-all cursor-pointer"
+                        className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-[11px] font-semibold bg-[#F5F5F7] hover:bg-[#131314] hover:text-white dark:bg-white/[0.08] dark:hover:bg-white/[0.18] text-[#131314] dark:text-neutral-100 dark:hover:text-white border border-transparent dark:border-white/10 dark:hover:border-white/25 transition-all cursor-pointer"
                       >
                         <span
                           className="w-2 h-2 rounded-full"
