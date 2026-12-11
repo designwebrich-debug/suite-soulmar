@@ -1312,7 +1312,7 @@ export function AnalyticsView() {
                       onClick={() => setRevenueTab(tab.id)}
                       className={`px-3.5 py-1 rounded-full text-xs transition-all cursor-pointer ${
                         isActive
-                          ? 'bg-[#0D0E12] text-white dark:bg-[#FFFFFF] dark:text-[#0D0E12] shadow-xs font-semibold'
+                          ? 'bg-[#067EFC] text-white shadow-xs font-semibold'
                           : 'text-neutral-500 hover:text-black dark:text-neutral-400 dark:hover:text-white font-medium'
                       }`}
                     >
@@ -1330,7 +1330,7 @@ export function AnalyticsView() {
                   {/* Navegador de mes inline con degradado orgánico multi-stop Azul Eléctrico → Lavanda y texto blanco */}
                   <div className="flex items-center flex-wrap gap-2">
                     <div
-                      className="inline-flex items-center gap-1 p-1 rounded-full border border-white/25 shadow-[0_6px_18px_rgba(6,126,252,0.22),inset_0_1px_0_rgba(255,255,255,0.28)]"
+                      className="inline-flex items-center gap-1 p-1 rounded-full border-0 shadow-[0_6px_18px_rgba(6,126,252,0.22)]"
                       style={{
                         background:
                           'radial-gradient(110% 160% at 8% 10%, rgba(6, 126, 252, 0.95) 0%, rgba(6, 126, 252, 0) 68%), radial-gradient(115% 160% at 96% 92%, rgba(167, 139, 247, 0.92) 0%, rgba(167, 139, 247, 0) 70%), linear-gradient(112deg, #067EFC 0%, #2C78FA 26%, #567BF7 52%, #7D81F6 76%, #A78BF7 100%)',
@@ -1411,7 +1411,7 @@ export function AnalyticsView() {
                 </div>
 
                 <div className="grid grid-cols-2 gap-3.5 w-full md:w-auto">
-                  <div className="p-4 sm:px-6 rounded-2xl text-center space-y-1 bg-[#0D0E12] border border-black/10 dark:border-white/15 shadow-xs">
+                  <div className="p-4 sm:px-6 rounded-2xl text-center space-y-1 bg-[#A78BF7] border-0 shadow-[0_6px_18px_rgba(167,139,247,0.28)]">
                     <span className="text-[11px] font-bold text-white block">
                       Sesiones realizadas
                     </span>
