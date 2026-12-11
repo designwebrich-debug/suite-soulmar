@@ -1,12 +1,13 @@
 import { NextResponse } from 'next/server';
+import { ensureCloudSchema, getSql, isCloudDbConfigured } from '@/lib/cloud-db';
 
 const DEFAULT_SOULMAR_WEB_URL = 'https://www.soulmar.org';
+const ANALYTICS_CACHE_ID = 'soulmar_web_primary';
 
 /**
  * GET /api/analytics
- * Proxy seguro servidor-a-servidor hacia https://www.soulmar.org/api/suite-analytics.
- * - El token criptográfico (SOULMAR_SUITE_ANALYTICS_SECRET) nunca llega al navegador.
- * - Solo transporta métricas agregadas del dashboard (cero PII de pacientes).
+ * Consulta segura servidor-a-servidor hacia https://www.soulmar.org/api/suite-analytics
+ * y sincroniza el snapshot en Neon para el canal SSE en tiempo real.
  */
 export async function GET() {
   const secret = process.env.SOULMAR_SUITE_ANALYTICS_SECRET?.trim();
@@ -61,10 +62,35 @@ export async function GET() {
       );
     }
 
-    return NextResponse.json(data, {
-      status: 200,
-      headers: { 'Cache-Control': 'no-store, private' },
-    });
+    let revision = 0;
+
+    // Persistir en caché Neon para sincronizar el canal SSE con la revisión actual
+    if (isCloudDbConfigured() && data && data.ok === true) {
+      try {
+        await ensureCloudSchema();
+        const sql = getSql();
+        const serialized = JSON.stringify(data);
+        const rows = await sql`
+          INSERT INTO soulmar_analytics_cache (id, revision, payload, updated_at)
+          VALUES (${ANALYTICS_CACHE_ID}, 1, ${serialized}::jsonb, NOW())
+          ON CONFLICT (id) DO UPDATE SET
+            payload = EXCLUDED.payload,
+            updated_at = NOW()
+          RETURNING revision
+        `;
+        revision = Number((rows[0] as { revision: string | number })?.revision) || 1;
+      } catch (cacheErr) {
+        console.warn('[API /api/analytics GET] Cache sync warning:', cacheErr);
+      }
+    }
+
+    return NextResponse.json(
+      { ...data, revision },
+      {
+        status: 200,
+        headers: { 'Cache-Control': 'no-store, private' },
+      }
+    );
   } catch (err) {
     const isTimeout = err instanceof Error && err.name === 'TimeoutError';
     console.error('[API /api/analytics GET] Bridge error:', err instanceof Error ? err.message : err);

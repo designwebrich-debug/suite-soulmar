@@ -49,6 +49,14 @@ export function ensureCloudSchema(): Promise<void> {
         created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
       )
     `;
+    await sql`
+      CREATE TABLE IF NOT EXISTS soulmar_analytics_cache (
+        id TEXT PRIMARY KEY,
+        revision BIGINT NOT NULL DEFAULT 0,
+        payload JSONB NOT NULL DEFAULT '{}'::jsonb,
+        updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+      )
+    `;
   })().catch((err) => {
     schemaReadyPromise = null;
     throw err;

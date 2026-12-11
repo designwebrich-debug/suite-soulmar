@@ -1,5 +1,6 @@
 export interface SoulmarAnalyticsPayload {
   ok: boolean;
+  revision?: number;
   todayDate: string;
   kpis: {
     todayCount: number;
@@ -14,6 +15,8 @@ export interface SoulmarAnalyticsPayload {
     date: string;
     label: string;
     count: number;
+    confirmed?: number;
+    pending?: number;
   }>;
   demand: {
     topDay: string;
@@ -43,12 +46,17 @@ export interface SoulmarAnalyticsPayload {
       range: string;
       revenue: number;
       count: number;
+      totalCount?: number;
+      pendingCount?: number;
     }>;
     monthlyData: Array<{
       label: string;
+      shortLabel?: string;
       monthKey: string;
       revenue: number;
       count: number;
+      totalCount?: number;
+      pendingCount?: number;
     }>;
   };
   connectivity: {
