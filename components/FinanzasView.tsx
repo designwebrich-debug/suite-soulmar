@@ -2744,8 +2744,7 @@ export function FinanzasView() {
       )}
 
       {/* ======================================================================
-          BOTÓN FLOTANTE CIRCULAR LIQUID GLASS (+) — Crear Nueva Vasija
-          Réplica exacta 100% del botón flotante de soulmar.org
+          BOTÓN FLOTANTE CIRCULAR iOS 26 LIQUID GLASS (+) — Crear Nueva Vasija
           ====================================================================== */}
       <button
         type="button"
@@ -2753,19 +2752,14 @@ export function FinanzasView() {
         disabled={unallocatedPct <= 0}
         aria-label={unallocatedPct <= 0 ? '100% distribuido en Vasijas' : 'Crear nueva Vasija'}
         title={unallocatedPct <= 0 ? '100% distribuido en Vasijas' : 'Crear nueva Vasija'}
-        className="liquid-glass-fab fixed bottom-20 right-5 md:bottom-8 md:right-8 z-40 flex items-center justify-center w-16 h-16 rounded-full text-white overflow-hidden transition-all duration-300 hover:scale-105 hover:-translate-y-0.5 active:scale-95 cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed disabled:hover:scale-100 disabled:hover:translate-y-0"
+        className="liquid-glass-fab fixed bottom-20 right-5 md:bottom-8 md:right-8 z-40 flex items-center justify-center w-14 h-14 md:w-[60px] md:h-[60px] rounded-full overflow-hidden cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed"
       >
-        {/* Apple liquid glass convex specular highlight */}
-        <div
-          className="absolute top-0 left-2 right-2 h-7 rounded-full bg-gradient-to-b from-white/25 via-white/5 to-transparent pointer-events-none"
-          aria-hidden="true"
-        />
         <span
-          className={`relative z-10 flex items-center justify-center text-white transition-transform duration-300 ${
+          className={`relative z-10 flex items-center justify-center transition-transform duration-300 ease-out ${
             isVasijaModalOpen ? 'rotate-45' : 'rotate-0'
           }`}
         >
-          <Plus className="w-6 h-6 stroke-[2.6]" aria-hidden="true" />
+          <Plus className="w-[22px] h-[22px] stroke-[2.1]" aria-hidden="true" />
         </span>
       </button>
     </div>
