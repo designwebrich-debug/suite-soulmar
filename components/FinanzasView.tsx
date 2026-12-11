@@ -1360,60 +1360,67 @@ export function FinanzasView() {
       )}
 
       {/* ======================================================================
-          2. 4 KPIs EJECUTIVOS — PALETA 100% OFICIAL SOULMAR
+          2. 4 KPIs EJECUTIVOS — PALETA 100% OFICIAL SOULMAR (3 CARRILES ALINEADOS)
           ====================================================================== */}
       <section
         aria-label="Resumen financiero mensual"
-        className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4"
+        className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4 items-stretch"
       >
         {/* KPI 1: Ingresos Confirmados (Azul Eléctrico #067EFC) */}
-        <article className="card-perla bg-white dark:bg-[#16161B] p-5 flex flex-col justify-between gap-4">
-          <div className="flex items-center justify-between gap-2">
-            <div className="flex items-center gap-2">
-              <span className="w-2 h-2 rounded-full bg-[#067EFC]" aria-hidden="true" />
-              <h2 className="text-xs font-semibold text-neutral-500 dark:text-neutral-400">
+        <article className="card-perla bg-white dark:bg-[#16161B] p-5 grid grid-rows-[36px_auto_24px] gap-3.5 h-full">
+          <div className="h-9 flex items-center justify-between gap-2 min-w-0">
+            <div className="flex items-center gap-2 min-w-0">
+              <span className="w-2 h-2 rounded-full bg-[#067EFC] shrink-0" aria-hidden="true" />
+              <h2 className="text-xs font-semibold text-neutral-500 dark:text-neutral-400 truncate leading-none">
                 Ingresos confirmados
               </h2>
             </div>
-            <div className="w-9 h-9 rounded-2xl bg-[#067EFC]/10 border border-[#067EFC]/20 flex items-center justify-center text-[#067EFC]">
+            <div className="w-9 h-9 rounded-2xl bg-[#067EFC]/10 border border-[#067EFC]/20 flex items-center justify-center text-[#067EFC] shrink-0">
               <TrendingUp className="w-4 h-4" aria-hidden="true" />
             </div>
           </div>
-          <div>
-            <p className="text-2xl sm:text-[26px] font-bold text-[#131314] dark:text-white font-title tabular-nums tracking-tight">
+
+          <div className="flex items-center">
+            <p className="text-[22px] sm:text-[24px] xl:text-[25px] font-bold text-[#131314] dark:text-white font-title tabular-nums tracking-tight leading-none whitespace-nowrap">
               {loading && !analytics ? '—' : formatCOP(grossIncome)}
             </p>
-            <p className="text-[11px] text-neutral-500 dark:text-neutral-400 mt-1.5 font-medium">
-              {sessionsCount} {sessionsCount === 1 ? 'sesión confirmada' : 'sesiones confirmadas'} ·{' '}
-              {formatCOP(sessionPrice)} c/u
+          </div>
+
+          <div className="h-6 flex items-center min-w-0">
+            <p className="text-[11px] text-neutral-500 dark:text-neutral-400 font-medium truncate leading-none">
+              {sessionsCount} {sessionsCount === 1 ? 'sesión' : 'sesiones'} · {formatCOP(sessionPrice)} c/u
             </p>
           </div>
         </article>
 
         {/* KPI 2: Gastos Operativos (Ámbar #FFC876) */}
-        <article className="card-perla bg-white dark:bg-[#16161B] p-5 flex flex-col justify-between gap-4">
-          <div className="flex items-center justify-between gap-2">
-            <div className="flex items-center gap-2">
-              <span className="w-2 h-2 rounded-full bg-[#FFC876]" aria-hidden="true" />
-              <h2 className="text-xs font-semibold text-neutral-500 dark:text-neutral-400">
+        <article className="card-perla bg-white dark:bg-[#16161B] p-5 grid grid-rows-[36px_auto_24px] gap-3.5 h-full">
+          <div className="h-9 flex items-center justify-between gap-2 min-w-0">
+            <div className="flex items-center gap-2 min-w-0">
+              <span className="w-2 h-2 rounded-full bg-[#FFC876] shrink-0" aria-hidden="true" />
+              <h2 className="text-xs font-semibold text-neutral-500 dark:text-neutral-400 truncate leading-none">
                 Gastos operativos
               </h2>
             </div>
             <button
               type="button"
               onClick={openCreateExpense}
-              className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-full bg-[#FFC876]/30 hover:bg-[#FFC876]/55 text-[#131314] dark:bg-[#FFC876]/20 dark:hover:bg-[#FFC876]/30 dark:text-[#FFC876] text-[11px] font-semibold transition-all active:scale-95 cursor-pointer"
+              className="h-8 inline-flex items-center gap-1 px-3 rounded-full bg-[#FFC876]/30 hover:bg-[#FFC876]/55 text-[#131314] dark:bg-[#FFC876]/20 dark:hover:bg-[#FFC876]/30 dark:text-[#FFC876] text-[11px] font-semibold leading-none transition-all active:scale-95 cursor-pointer shrink-0"
               title="Registrar nuevo gasto"
             >
               <Plus className="w-3 h-3 stroke-[2.5]" aria-hidden="true" />
               <span>Gasto</span>
             </button>
           </div>
-          <div>
-            <p className="text-2xl sm:text-[26px] font-bold text-[#131314] dark:text-white font-title tabular-nums tracking-tight">
+
+          <div className="flex items-center">
+            <p className="text-[22px] sm:text-[24px] xl:text-[25px] font-bold text-[#131314] dark:text-white font-title tabular-nums tracking-tight leading-none whitespace-nowrap">
               {formatCOP(totalExpenses)}
             </p>
-            <p className="text-[11px] text-neutral-500 dark:text-neutral-400 mt-1.5 font-medium">
+          </div>
+
+          <div className="h-6 flex items-center min-w-0">
+            <p className="text-[11px] text-neutral-500 dark:text-neutral-400 font-medium truncate leading-none">
               {monthExpenses.length}{' '}
               {monthExpenses.length === 1 ? 'movimiento' : 'movimientos'}
               {grossIncome > 0 ? ` · ${expenseRatioPct}% de ingresos` : ''}
@@ -1422,79 +1429,83 @@ export function FinanzasView() {
         </article>
 
         {/* KPI 3: Ganancia Neta Mensual (Lima #C1FF38 + Grafito #131314) */}
-        <article className="card-perla bg-white dark:bg-[#16161B] p-5 flex flex-col justify-between gap-4">
-          <div className="flex items-center justify-between gap-2">
-            <div className="flex items-center gap-2">
+        <article className="card-perla bg-white dark:bg-[#16161B] p-5 grid grid-rows-[36px_auto_24px] gap-3.5 h-full">
+          <div className="h-9 flex items-center justify-between gap-2 min-w-0">
+            <div className="flex items-center gap-2 min-w-0">
               <span
-                className="w-2 h-2 rounded-full bg-[#C1FF38] ring-1 ring-[#131314]/15 dark:ring-[#C1FF38]/40"
+                className="w-2 h-2 rounded-full bg-[#C1FF38] ring-1 ring-[#131314]/15 dark:ring-[#C1FF38]/40 shrink-0"
                 aria-hidden="true"
               />
-              <h2 className="text-xs font-semibold text-neutral-500 dark:text-neutral-400">
+              <h2 className="text-xs font-semibold text-neutral-500 dark:text-neutral-400 truncate leading-none">
                 Ganancia neta mensual
               </h2>
             </div>
-            <div className="w-9 h-9 rounded-2xl bg-[#C1FF38]/35 dark:bg-[#C1FF38]/16 border border-[#C1FF38]/70 dark:border-[#C1FF38]/30 flex items-center justify-center text-[#131314] dark:text-[#C1FF38]">
+            <div className="w-9 h-9 rounded-2xl bg-[#C1FF38]/35 dark:bg-[#C1FF38]/16 border border-[#C1FF38]/70 dark:border-[#C1FF38]/30 flex items-center justify-center text-[#131314] dark:text-[#C1FF38] shrink-0">
               <Wallet className="w-4 h-4" aria-hidden="true" />
             </div>
           </div>
-          <div>
-            <p className="text-2xl sm:text-[26px] font-bold text-[#131314] dark:text-white font-title tabular-nums tracking-tight">
+
+          <div className="flex items-center">
+            <p className="text-[22px] sm:text-[24px] xl:text-[25px] font-bold text-[#131314] dark:text-white font-title tabular-nums tracking-tight leading-none whitespace-nowrap">
               {formatCOP(rawNetIncome)}
             </p>
-            <div className="mt-1.5 flex items-center gap-2">
-              <span
-                className={`inline-flex items-center px-2.5 py-0.5 rounded-full text-[10px] font-bold tabular-nums ${
-                  rawNetIncome < 0
-                    ? 'bg-[#FFC876] text-[#131314]'
-                    : 'bg-[#C1FF38] text-[#131314]'
-                }`}
-              >
-                {rawNetIncome < 0 ? 'Déficit mensual' : `${netMarginPct}% margen neto`}
-              </span>
-            </div>
+          </div>
+
+          <div className="h-6 flex items-center min-w-0">
+            <span
+              className={`h-6 inline-flex items-center px-2.5 rounded-full text-[10px] font-bold tabular-nums leading-none whitespace-nowrap ${
+                rawNetIncome < 0
+                  ? 'bg-[#FFC876] text-[#131314]'
+                  : 'bg-[#C1FF38] text-[#131314]'
+              }`}
+            >
+              {rawNetIncome < 0 ? 'Déficit mensual' : `${netMarginPct}% margen neto`}
+            </span>
           </div>
         </article>
 
         {/* KPI 4: Diezmo Automático 10% (Lavanda #A78BF7) */}
-        <article className="card-perla bg-white dark:bg-[#16161B] p-5 flex flex-col justify-between gap-4">
-          <div className="flex items-center justify-between gap-2">
-            <div className="flex items-center gap-2">
-              <span className="w-2 h-2 rounded-full bg-[#A78BF7]" aria-hidden="true" />
-              <h2 className="text-xs font-semibold text-neutral-500 dark:text-neutral-400">
+        <article className="card-perla bg-white dark:bg-[#16161B] p-5 grid grid-rows-[36px_auto_24px] gap-3.5 h-full">
+          <div className="h-9 flex items-center justify-between gap-2 min-w-0">
+            <div className="flex items-center gap-2 min-w-0">
+              <span className="w-2 h-2 rounded-full bg-[#A78BF7] shrink-0" aria-hidden="true" />
+              <h2 className="text-xs font-semibold text-neutral-500 dark:text-neutral-400 truncate leading-none">
                 Diezmo automático
               </h2>
             </div>
-            <span className="px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-[#A78BF7]/20 text-[#131314] dark:text-[#D5C6FF] tabular-nums">
+            <span className="h-8 inline-flex items-center px-3 rounded-full text-[11px] font-bold bg-[#A78BF7]/20 text-[#131314] dark:text-[#D5C6FF] tabular-nums leading-none shrink-0">
               10% fijo
             </span>
           </div>
-          <div>
-            <p className="text-2xl sm:text-[26px] font-bold text-[#131314] dark:text-white font-title tabular-nums tracking-tight">
+
+          <div className="flex items-center">
+            <p className="text-[22px] sm:text-[24px] xl:text-[25px] font-bold text-[#131314] dark:text-white font-title tabular-nums tracking-tight leading-none whitespace-nowrap">
               {formatCOP(titheAmount)}
             </p>
-            <div className="mt-1.5 flex items-center justify-between gap-2">
-              <button
-                type="button"
-                onClick={() => toggleFinanceTithePaid(activeMonthKey)}
-                className={`inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[10px] font-bold transition-all active:scale-95 cursor-pointer ${
-                  isTithePaid
-                    ? 'bg-[#C1FF38] text-[#131314]'
-                    : 'bg-[#FFC876]/40 hover:bg-[#FFC876]/70 text-[#131314] dark:bg-[#FFC876]/25 dark:text-[#FFC876]'
-                }`}
-              >
-                {isTithePaid ? (
-                  <>
-                    <CheckCircle2 className="w-3 h-3 stroke-[2.5]" aria-hidden="true" />
-                    <span>Entregado</span>
-                  </>
-                ) : (
-                  <span>Pendiente</span>
-                )}
-              </button>
-              <span className="text-[10px] text-neutral-400 tabular-nums font-medium">
-                12M: {formatCOP(tithe12MTotal)}
-              </span>
-            </div>
+          </div>
+
+          <div className="h-6 flex items-center justify-between gap-2 min-w-0">
+            <button
+              type="button"
+              onClick={() => toggleFinanceTithePaid(activeMonthKey)}
+              className={`h-6 inline-flex items-center gap-1 px-2.5 rounded-full text-[10px] font-bold leading-none transition-all active:scale-95 cursor-pointer shrink-0 ${
+                isTithePaid
+                  ? 'bg-[#C1FF38] text-[#131314]'
+                  : 'bg-[#FFC876]/40 hover:bg-[#FFC876]/70 text-[#131314] dark:bg-[#FFC876]/25 dark:text-[#FFC876]'
+              }`}
+            >
+              {isTithePaid ? (
+                <>
+                  <CheckCircle2 className="w-3 h-3 stroke-[2.5]" aria-hidden="true" />
+                  <span>Entregado</span>
+                </>
+              ) : (
+                <span>Pendiente</span>
+              )}
+            </button>
+            <span className="text-[10px] text-neutral-400 tabular-nums font-medium whitespace-nowrap truncate leading-none">
+              12M: {formatCOP(tithe12MTotal)}
+            </span>
           </div>
         </article>
       </section>
