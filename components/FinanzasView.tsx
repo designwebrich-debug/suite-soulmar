@@ -1454,12 +1454,12 @@ export function FinanzasView() {
       {/* ======================================================================
           3. DISTRIBUCIÓN COMPARATIVA EN ANILLO — ESTILO APPLE RINGS (TABLERO)
           ====================================================================== */}
-      <section className="card-perla bg-white dark:bg-[#16161B] p-6 sm:p-7">
+      <section className="card-perla bg-white dark:bg-[#16161B] p-6 sm:p-8">
         {(() => {
-          const ringSize = 224;
+          const ringSize = 276;
           const center = ringSize / 2;
-          const radius = 86;
-          const baseStroke = 20;
+          const radius = 112;
+          const baseStroke = 22;
           const circumference = 2 * Math.PI * radius;
 
           type RingSlice = {
@@ -1468,6 +1468,7 @@ export function FinanzasView() {
             pct: number;
             amount: number;
             color: string;
+            icon?: FinanceVasijaIcon;
             editable?: (typeof vasijasComputed)[number];
           };
 
@@ -1478,6 +1479,7 @@ export function FinanzasView() {
               pct: TITHE_PERCENT,
               amount: titheAmount,
               color: SOULMAR_PALETTE.lavanda,
+              icon: 'sparkles',
             },
             ...vasijasComputed.map((v) => ({
               id: v.id,
@@ -1485,31 +1487,39 @@ export function FinanzasView() {
               pct: v.percentage,
               amount: v.monthAmount,
               color: v.color,
+              icon: v.icon,
               editable: v,
             })),
           ];
 
-          const gapPx = allocatedSlices.length > 1 || unallocatedPct > 0 ? 4 : 0;
+          // Geometría líquida 100% redondeada (strokeLinecap="round"):
+          // Cada extremo redondeado sobresale baseStroke/2; restamos baseStroke + gap para separación perfecta
+          const segmentCount = allocatedSlices.length + (unallocatedPct > 0 ? 1 : 0);
+          const liquidGap = segmentCount > 1 ? 6 : 0;
+          const totalInset = segmentCount > 1 ? baseStroke + liquidGap : 0;
+          const startInset = totalInset / 2;
+
           let cumulativeLen = 0;
           const ringArcs = allocatedSlices.map((slice) => {
             const rawLen = (slice.pct / 100) * circumference;
-            const drawLen = Math.max(2, rawLen - gapPx);
-            const dashOffset = -cumulativeLen;
+            const isTiny = rawLen <= totalInset + 1;
+            const drawLen = isTiny ? 0.1 : rawLen - totalInset;
+            const startPos = isTiny ? cumulativeLen + rawLen / 2 : cumulativeLen + startInset;
             cumulativeLen += rawLen;
-            return { ...slice, drawLen, dashOffset };
+            return { ...slice, drawLen, dashOffset: -startPos };
           });
 
           const freeRawLen = (unallocatedPct / 100) * circumference;
-          const freeDrawLen = Math.max(0, freeRawLen - gapPx);
-          const freeDashOffset = -cumulativeLen;
+          const freeIsTiny = freeRawLen <= totalInset + 1;
+          const freeDrawLen = freeRawLen > 0 ? (freeIsTiny ? 0.1 : freeRawLen - totalInset) : 0;
+          const freeStartPos = freeIsTiny ? cumulativeLen + freeRawLen / 2 : cumulativeLen + startInset;
 
           return (
-            <div className="flex flex-col lg:flex-row items-center lg:items-stretch gap-7 lg:gap-10">
-              {/* IZQUIERDA: Un solo Anillo Comparativo estilo Apple Rings */}
-              <div className="flex flex-col items-center justify-center shrink-0 lg:px-4">
+            <div className="grid grid-cols-1 lg:grid-cols-[296px_minmax(0,1fr)] items-center gap-8 lg:gap-10">
+              {/* IZQUIERDA: Gran Anillo Comparativo Líquido ocupando todo el espacio */}
+              <div className="flex items-center justify-center w-full">
                 <div
-                  className="relative flex items-center justify-center select-none"
-                  style={{ width: ringSize, height: ringSize }}
+                  className="relative flex items-center justify-center select-none w-full max-w-[276px] aspect-square"
                   onMouseLeave={() => setHoveredAllocationId(null)}
                 >
                   <svg
@@ -1518,18 +1528,18 @@ export function FinanzasView() {
                     role="img"
                     aria-label={`Distribución circular de la ganancia neta: ${totalAllocatedPct}% distribuido y ${unallocatedPct}% libre`}
                   >
-                    {/* Pista base 100% */}
+                    {/* Pista circular continua de fondo */}
                     <circle
                       cx={center}
                       cy={center}
                       r={radius}
                       fill="none"
                       strokeWidth={baseStroke}
-                      className="stroke-[#ECECEF] dark:stroke-white/[0.08]"
+                      className="stroke-[#F0F0F3] dark:stroke-white/[0.07]"
                     />
 
-                    {/* Arco interactivo de Saldo libre */}
-                    {unallocatedPct > 0 && freeDrawLen > 2 && (
+                    {/* Arco redondeado líquido de Saldo libre */}
+                    {unallocatedPct > 0 && freeRawLen > 0 && (
                       <circle
                         cx={center}
                         cy={center}
@@ -1537,17 +1547,23 @@ export function FinanzasView() {
                         fill="none"
                         stroke={SOULMAR_PALETTE.salvia}
                         strokeWidth={hoveredAllocationId === 'free' ? baseStroke + 3 : baseStroke}
-                        strokeDasharray={`${freeDrawLen} ${circumference - freeDrawLen}`}
-                        strokeDashoffset={freeDashOffset}
-                        strokeLinecap="butt"
-                        opacity={hoveredAllocationId === 'free' ? 0.55 : 0.16}
+                        strokeDasharray={`${freeDrawLen} ${circumference}`}
+                        strokeDashoffset={-freeStartPos}
+                        strokeLinecap="round"
+                        opacity={
+                          hoveredAllocationId === 'free'
+                            ? 0.72
+                            : hoveredAllocationId !== null
+                            ? 0.14
+                            : 0.28
+                        }
                         onMouseEnter={() => setHoveredAllocationId('free')}
                         onClick={() => openCreateVasija()}
                         className="transition-all duration-300 ease-out cursor-pointer"
                       />
                     )}
 
-                    {/* Arcos de colores (Diezmo + cada Vasija) */}
+                    {/* Arcos líquidos redondeados (Diezmo + cada Vasija en su color) */}
                     {ringArcs.map((arc) => {
                       const isHovered = hoveredAllocationId === arc.id;
                       const isDimmed = hoveredAllocationId !== null && !isHovered;
@@ -1560,10 +1576,10 @@ export function FinanzasView() {
                           fill="none"
                           stroke={arc.color}
                           strokeWidth={isHovered ? baseStroke + 3.5 : baseStroke}
-                          strokeDasharray={`${arc.drawLen} ${circumference - arc.drawLen}`}
+                          strokeDasharray={`${arc.drawLen} ${circumference}`}
                           strokeDashoffset={arc.dashOffset}
-                          strokeLinecap="butt"
-                          opacity={isDimmed ? 0.3 : 1}
+                          strokeLinecap="round"
+                          opacity={isDimmed ? 0.28 : 1}
                           onMouseEnter={() => setHoveredAllocationId(arc.id)}
                           onClick={() => {
                             if (arc.editable) openEditVasija(arc.editable);
@@ -1577,32 +1593,33 @@ export function FinanzasView() {
                   </svg>
 
                   {/* Centro dinámico del anillo */}
-                  <div className="absolute inset-0 flex flex-col items-center justify-center pointer-events-none text-center px-6">
-                    <span className="text-[10px] uppercase font-bold tracking-[0.14em] text-neutral-400 dark:text-neutral-500 truncate max-w-[128px]">
+                  <div className="absolute inset-0 flex flex-col items-center justify-center pointer-events-none text-center px-8">
+                    <span className="text-[11px] uppercase font-bold tracking-[0.15em] text-neutral-400 dark:text-neutral-500 truncate max-w-[164px]">
                       {hoveredSummary ? hoveredSummary.name : 'Distribuido'}
                     </span>
-                    <span className="text-3xl sm:text-[34px] font-bold text-[#131314] dark:text-white font-title tabular-nums tracking-tight leading-none mt-1.5">
+                    <span className="text-4xl sm:text-[42px] font-bold text-[#131314] dark:text-white font-title tabular-nums tracking-tight leading-none mt-2">
                       {hoveredSummary ? `${hoveredSummary.pct}%` : `${totalAllocatedPct}%`}
                     </span>
-                    <span className="text-[11px] font-medium text-neutral-400 dark:text-neutral-500 tabular-nums mt-1.5">
+                    <span className="text-xs font-medium text-neutral-400 dark:text-neutral-500 tabular-nums mt-2">
                       {hoveredSummary ? formatCOP(hoveredSummary.amount) : formatCOP(netIncome)}
                     </span>
                   </div>
                 </div>
               </div>
 
-              {/* DERECHA: Desglose editorial limpio y aireado */}
-              <div className="flex-1 w-full flex flex-col justify-between gap-4 min-w-0">
-                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 pb-3 border-b border-[#DFDEDE]/60 dark:border-white/10">
-                  <div>
-                    <h2 className="text-base font-bold text-[#131314] dark:text-white font-title">
+              {/* DERECHA: Información perfectamente diagramada y alineada al píxel */}
+              <div className="w-full flex flex-col justify-center min-w-0">
+                {/* Encabezado alineado exactamente con los bordes izquierdo y derecho de la tabla */}
+                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-4 border-b border-[#DFDEDE]/70 dark:border-white/10">
+                  <div className="min-w-0">
+                    <h2 className="text-base sm:text-lg font-bold text-[#131314] dark:text-white font-title tracking-tight">
                       Distribución de Ganancia Neta
                     </h2>
                     <p className="text-xs text-neutral-500 dark:text-neutral-400 mt-0.5">
                       Comparativa de {activeMonth.label} · pasa el cursor para enfocar cada vasija
                     </p>
                   </div>
-                  <div className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-[#F5F5F7] dark:bg-white/[0.06] text-xs tabular-nums w-fit shrink-0">
+                  <div className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-[#F5F5F7] dark:bg-white/[0.06] border border-[#DFDEDE]/60 dark:border-white/10 text-xs tabular-nums w-fit shrink-0">
                     <span className="text-neutral-400 font-medium">Base neta</span>
                     <span className="font-bold text-[#131314] dark:text-white">
                       {formatCOP(netIncome)}
@@ -1610,14 +1627,15 @@ export function FinanzasView() {
                   </div>
                 </div>
 
-                {/* Filas limpias sincronizadas con el círculo */}
+                {/* Filas con rejilla estricta: ícono+nombre | porcentaje | monto COP */}
                 <div
-                  className="space-y-1"
+                  className="pt-3 space-y-1"
                   onMouseLeave={() => setHoveredAllocationId(null)}
                 >
                   {allocatedSlices.map((slice) => {
                     const isHovered = hoveredAllocationId === slice.id;
                     const isEditable = Boolean(slice.editable);
+                    const lightIcon = isLightHex(slice.color);
                     return (
                       <div
                         key={slice.id}
@@ -1633,7 +1651,7 @@ export function FinanzasView() {
                             if (slice.editable) openEditVasija(slice.editable);
                           }
                         }}
-                        className={`flex items-center justify-between gap-3 px-3.5 py-2.5 rounded-2xl transition-all ${
+                        className={`grid grid-cols-[minmax(0,1fr)_56px_112px] items-center gap-3 px-3 -mx-3 py-2.5 rounded-2xl transition-all ${
                           isEditable ? 'cursor-pointer' : 'cursor-default'
                         } ${
                           isHovered
@@ -1643,10 +1661,19 @@ export function FinanzasView() {
                       >
                         <div className="flex items-center gap-3 min-w-0">
                           <span
-                            className="w-3 h-3 rounded-full shrink-0 ring-1 ring-black/10 dark:ring-white/15"
-                            style={{ backgroundColor: slice.color }}
+                            className="w-7 h-7 rounded-xl flex items-center justify-center shrink-0 shadow-2xs"
+                            style={{
+                              backgroundColor: slice.color,
+                              color: lightIcon ? SOULMAR_PALETTE.grafito : '#FFFFFF',
+                            }}
                             aria-hidden="true"
-                          />
+                          >
+                            {slice.id === 'tithe' ? (
+                              <Sparkles className="w-3.5 h-3.5" />
+                            ) : (
+                              renderVasijaIcon(slice.icon || 'piggy', 'w-3.5 h-3.5')
+                            )}
+                          </span>
                           <span className="text-xs sm:text-sm font-semibold text-[#131314] dark:text-white truncate">
                             {slice.name}
                           </span>
@@ -1657,50 +1684,52 @@ export function FinanzasView() {
                           )}
                         </div>
 
-                        <div className="flex items-center gap-4 shrink-0 tabular-nums">
-                          <span className="text-xs sm:text-sm font-bold text-[#131314] dark:text-white">
-                            {slice.pct}%
-                          </span>
-                          <span className="text-xs font-medium text-neutral-500 dark:text-neutral-400 min-w-[92px] text-right">
-                            {formatCOP(slice.amount)}
-                          </span>
-                        </div>
+                        <span className="text-xs sm:text-sm font-bold text-[#131314] dark:text-white tabular-nums text-right">
+                          {slice.pct}%
+                        </span>
+
+                        <span className="text-xs font-medium text-neutral-500 dark:text-neutral-400 tabular-nums text-right">
+                          {formatCOP(slice.amount)}
+                        </span>
                       </div>
                     );
                   })}
 
-                  {/* Fila de Saldo Libre */}
+                  {/* Separador limpio + Fila de Saldo Libre alineada en las mismas 3 columnas */}
                   {unallocatedPct > 0 && (
-                    <button
-                      type="button"
-                      onMouseEnter={() => setHoveredAllocationId('free')}
-                      onClick={() => openCreateVasija()}
-                      className={`w-full flex items-center justify-between gap-3 px-3.5 py-2.5 mt-1 rounded-2xl border-t border-[#DFDEDE]/50 dark:border-white/10 transition-all cursor-pointer text-left ${
-                        hoveredAllocationId === 'free'
-                          ? 'bg-[#C9CAA4]/22 dark:bg-[#C9CAA4]/12'
-                          : 'hover:bg-[#C9CAA4]/14 dark:hover:bg-[#C9CAA4]/8'
-                      }`}
-                    >
-                      <div className="flex items-center gap-3 min-w-0">
-                        <span
-                          className="w-3 h-3 rounded-full shrink-0"
-                          style={{ backgroundColor: SOULMAR_PALETTE.salvia }}
-                          aria-hidden="true"
-                        />
-                        <span className="text-xs sm:text-sm font-semibold text-neutral-600 dark:text-neutral-300 truncate">
-                          Saldo libre sin asignar
-                        </span>
-                      </div>
+                    <>
+                      <div className="my-2 border-t border-[#DFDEDE]/60 dark:border-white/10" />
+                      <button
+                        type="button"
+                        onMouseEnter={() => setHoveredAllocationId('free')}
+                        onClick={() => openCreateVasija()}
+                        className={`w-[calc(100%+1.5rem)] grid grid-cols-[minmax(0,1fr)_56px_112px] items-center gap-3 px-3 -mx-3 py-2.5 rounded-2xl transition-all cursor-pointer text-left ${
+                          hoveredAllocationId === 'free'
+                            ? 'bg-[#C9CAA4]/22 dark:bg-[#C9CAA4]/12'
+                            : 'hover:bg-[#C9CAA4]/14 dark:hover:bg-[#C9CAA4]/8'
+                        }`}
+                      >
+                        <div className="flex items-center gap-3 min-w-0">
+                          <span
+                            className="w-7 h-7 rounded-xl flex items-center justify-center shrink-0 bg-[#C9CAA4]/45 dark:bg-[#C9CAA4]/20 text-[#131314] dark:text-[#E5E6C9]"
+                            aria-hidden="true"
+                          >
+                            <Wallet className="w-3.5 h-3.5" />
+                          </span>
+                          <span className="text-xs sm:text-sm font-semibold text-neutral-600 dark:text-neutral-300 truncate">
+                            Saldo libre sin asignar
+                          </span>
+                        </div>
 
-                      <div className="flex items-center gap-4 shrink-0 tabular-nums">
-                        <span className="text-xs sm:text-sm font-bold text-[#131314] dark:text-white">
+                        <span className="text-xs sm:text-sm font-bold text-[#131314] dark:text-white tabular-nums text-right">
                           {unallocatedPct}%
                         </span>
-                        <span className="text-xs font-medium text-neutral-500 dark:text-neutral-400 min-w-[92px] text-right">
+
+                        <span className="text-xs font-medium text-neutral-500 dark:text-neutral-400 tabular-nums text-right">
                           {formatCOP(unallocatedAmount)}
                         </span>
-                      </div>
-                    </button>
+                      </button>
+                    </>
                   )}
                 </div>
               </div>
