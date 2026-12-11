@@ -1174,20 +1174,26 @@ export function AnalyticsView() {
             aria-label="Métricas de demanda"
             className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-5"
           >
-            {/* Día de mayor demanda */}
+            {/* Día de mayor demanda (Temática Lima oficial #C1FF38 igual que Citas totales) */}
             <article className="card-perla bg-white dark:bg-[#16161B] p-6 flex items-center justify-between gap-4">
               <div className="space-y-1.5 min-w-0">
-                <h2 className="text-xs font-semibold text-neutral-500 dark:text-neutral-400">
-                  Día de mayor demanda
-                </h2>
+                <div className="flex items-center gap-2">
+                  <span
+                    className="w-2 h-2 rounded-full bg-[#C1FF38] ring-1 ring-black/15 dark:ring-[#C1FF38]/40 shrink-0"
+                    aria-hidden="true"
+                  />
+                  <h2 className="text-xs font-semibold text-neutral-500 dark:text-neutral-400">
+                    Día de mayor demanda
+                  </h2>
+                </div>
                 <p className="text-2xl sm:text-3xl font-bold text-black dark:text-white font-title truncate">
                   {data.demand.topDay}
                 </p>
-                <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-[11px] font-medium bg-neutral-100 dark:bg-white/[0.08] text-neutral-600 dark:text-neutral-300 tabular-nums">
+                <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-[#C1FF38] text-[#131314] shadow-2xs tabular-nums">
                   {data.demand.topDayPct}% de las sesiones
                 </span>
               </div>
-              <div className="w-11 h-11 rounded-2xl bg-neutral-100 dark:bg-white/[0.06] border border-black/[0.05] dark:border-white/10 flex items-center justify-center text-neutral-800 dark:text-neutral-200 shrink-0">
+              <div className="w-11 h-11 rounded-2xl bg-[#C1FF38]/28 dark:bg-[#C1FF38]/16 border border-[#9CD91A]/45 dark:border-[#C1FF38]/30 flex items-center justify-center text-[#131314] dark:text-[#C1FF38] shrink-0">
                 <Calendar className="w-5 h-5" aria-hidden="true" />
               </div>
             </article>
@@ -1426,22 +1432,16 @@ export function AnalyticsView() {
                 </div>
 
                 <div className="grid grid-cols-2 gap-3.5 w-full md:w-auto">
-                  <div
-                    className="p-4 sm:px-6 rounded-2xl text-center space-y-1 border border-white/25 shadow-[0_10px_26px_rgba(6,126,252,0.20),inset_0_1px_0_rgba(255,255,255,0.28)]"
-                    style={{
-                      background:
-                        'radial-gradient(125% 135% at 5% 0%, rgba(6, 126, 252, 0.94) 0%, rgba(6, 126, 252, 0) 66%), radial-gradient(125% 135% at 98% 100%, rgba(167, 139, 247, 0.92) 0%, rgba(167, 139, 247, 0) 68%), linear-gradient(130deg, #067EFC 0%, #2A78FA 26%, #577BF7 52%, #7E81F6 76%, #A78BF7 100%)',
-                    }}
-                  >
-                    <span className="text-[11px] font-medium text-white/90 block drop-shadow-[0_1px_1px_rgba(0,0,0,0.12)]">
+                  <div className="p-4 sm:px-6 rounded-2xl text-center space-y-1 bg-[#067EFC] border border-white/15 shadow-[0_8px_22px_rgba(6,126,252,0.24)]">
+                    <span className="text-[11px] font-medium text-white/90 block">
                       Sesiones realizadas
                     </span>
-                    <span className="text-xl font-bold text-white font-title block tabular-nums drop-shadow-[0_1px_2px_rgba(0,0,0,0.16)]">
+                    <span className="text-xl font-bold text-white font-title block tabular-nums">
                       {activeRevenueMonth.count}
                     </span>
                   </div>
-                  <div className="p-4 sm:px-6 bg-gradient-to-br from-[#067EFC]/[0.08] to-[#A78BF7]/[0.15] border border-[#A78BF7]/25 rounded-2xl text-center space-y-1">
-                    <span className="text-[11px] font-semibold text-[#0558B8] dark:text-[#C5B3FF] block">
+                  <div className="p-4 sm:px-6 bg-emerald-500/[0.06] dark:bg-emerald-500/10 border border-emerald-500/15 rounded-2xl text-center space-y-1">
+                    <span className="text-[11px] font-medium text-emerald-700 dark:text-emerald-300 block">
                       Valor de sesión
                     </span>
                     <span className="text-xl font-bold text-black dark:text-white font-title block tabular-nums">
