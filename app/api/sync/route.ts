@@ -12,6 +12,9 @@ interface SyncPayloadBody {
   comments?: unknown[];
   commentSeenMap?: Record<string, Record<string, string[]>>;
   profiles?: unknown[];
+  financeVasijas?: unknown[];
+  financeExpenses?: unknown[];
+  financeTitheStatus?: Record<string, { paid: boolean; paidAt?: string; paidBy?: string }>;
 }
 
 function hasAnyWorkspaceItems(payload: SyncPayloadBody | null | undefined): boolean {
@@ -22,7 +25,9 @@ function hasAnyWorkspaceItems(payload: SyncPayloadBody | null | undefined): bool
       (Array.isArray(payload.tasks) && payload.tasks.length > 0) ||
       (Array.isArray(payload.interventions) && payload.interventions.length > 0) ||
       (Array.isArray(payload.comments) && payload.comments.length > 0) ||
-      (Array.isArray(payload.history) && payload.history.length > 0)
+      (Array.isArray(payload.history) && payload.history.length > 0) ||
+      (Array.isArray(payload.financeVasijas) && payload.financeVasijas.length > 0) ||
+      (Array.isArray(payload.financeExpenses) && payload.financeExpenses.length > 0)
   );
 }
 
@@ -114,6 +119,12 @@ export async function PUT(request: NextRequest) {
           ? rawPayload.commentSeenMap
           : {},
       profiles: Array.isArray(rawPayload.profiles) ? rawPayload.profiles : [],
+      financeVasijas: Array.isArray(rawPayload.financeVasijas) ? rawPayload.financeVasijas : [],
+      financeExpenses: Array.isArray(rawPayload.financeExpenses) ? rawPayload.financeExpenses : [],
+      financeTitheStatus:
+        rawPayload.financeTitheStatus && typeof rawPayload.financeTitheStatus === 'object'
+          ? rawPayload.financeTitheStatus
+          : {},
     };
 
     await ensureCloudSchema();

@@ -148,3 +148,61 @@ export interface WeeklySummaryStats {
   totalTasks: number;
   interventionsCount: number;
 }
+
+// ==============================================================================
+// FINANZAS · DIEZMO AUTOMÁTICO (10%), VASIJAS Y CONTABILIDAD INTELIGENTE
+// ==============================================================================
+
+export type FinanceVasijaIcon =
+  | 'piggy'
+  | 'shield'
+  | 'sparkles'
+  | 'briefcase'
+  | 'heart'
+  | 'graduation'
+  | 'plane'
+  | 'home'
+  | 'trending'
+  | 'landmark';
+
+export interface FinanceVasija {
+  id: string;
+  name: string;
+  percentage: number; // 0.5 – 90 (Diezmo reserva 10% automático)
+  color: string; // Color hex personalizado
+  icon: FinanceVasijaIcon;
+  description?: string;
+  createdBy: string;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export type FinanceExpenseCategory =
+  | 'operacion'
+  | 'marketing'
+  | 'consultorio'
+  | 'impuestos'
+  | 'formacion'
+  | 'otros';
+
+export interface FinanceExpense {
+  id: string;
+  title: string;
+  amount: number; // COP entero positivo
+  category: FinanceExpenseCategory;
+  date: string; // YYYY-MM-DD (America/Bogota)
+  notes?: string;
+  isRecurring?: boolean;
+  createdBy: string;
+  createdAt: string;
+}
+
+/** Registro mensual de entrega del Diezmo automático (clave YYYY-MM) */
+export type FinanceTitheStatusMap = Record<
+  string,
+  {
+    paid: boolean;
+    paidAt?: string;
+    paidBy?: string;
+  }
+>;

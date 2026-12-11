@@ -14,6 +14,9 @@ import {
   StageId,
   TaskStatus,
   ChannelDistribution,
+  FinanceVasija,
+  FinanceExpense,
+  FinanceTitheStatusMap,
 } from '@/types/soulmar';
 import { OFFICIAL_PROFILES, INITIAL_CHANNELS, STAGES } from '@/lib/constants';
 import {
@@ -70,6 +73,9 @@ function computeWorkspaceFingerprint(payload: CloudWorkspacePayload): string {
       comments: payload.comments,
       commentSeenMap: payload.commentSeenMap,
       profiles: payload.profiles,
+      financeVasijas: payload.financeVasijas || [],
+      financeExpenses: payload.financeExpenses || [],
+      financeTitheStatus: payload.financeTitheStatus || {},
     });
   } catch {
     return String(Date.now());
@@ -211,8 +217,8 @@ interface SoulmarContextType {
   updateProfile: (profileId: string, updates: { name?: string; roleTitle?: string; avatarUrl?: string }) => void;
 
   // Navigation
-  activeTab: 'tablero' | 'calendario' | 'fichas' | 'biblioteca' | 'publicaciones' | 'analytics';
-  setActiveTab: (tab: 'tablero' | 'calendario' | 'fichas' | 'biblioteca' | 'publicaciones' | 'analytics') => void;
+  activeTab: 'tablero' | 'calendario' | 'fichas' | 'biblioteca' | 'publicaciones' | 'analytics' | 'finanzas';
+  setActiveTab: (tab: 'tablero' | 'calendario' | 'fichas' | 'biblioteca' | 'publicaciones' | 'analytics' | 'finanzas') => void;
   selectedFichaId: string | null;
   openFicha: (id: string) => void;
   closeFicha: () => void;
@@ -313,6 +319,28 @@ interface SoulmarContextType {
   getUnreadCommentsCount: (fichaId: string) => number;
   isCommentUnread: (comment: FichaComment) => boolean;
 
+  // Finanzas (Diezmo 10%, Vasijas y Contabilidad de Gastos)
+  financeVasijas: FinanceVasija[];
+  financeExpenses: FinanceExpense[];
+  financeTitheStatus: FinanceTitheStatusMap;
+  addFinanceVasija: (
+    data: Omit<FinanceVasija, 'id' | 'createdBy' | 'createdAt' | 'updatedAt'>
+  ) => { success: boolean; error?: string; vasija?: FinanceVasija };
+  updateFinanceVasija: (
+    id: string,
+    updates: Partial<Omit<FinanceVasija, 'id' | 'createdBy' | 'createdAt'>>
+  ) => { success: boolean; error?: string };
+  deleteFinanceVasija: (id: string) => void;
+  addFinanceExpense: (
+    data: Omit<FinanceExpense, 'id' | 'createdBy' | 'createdAt'>
+  ) => FinanceExpense;
+  updateFinanceExpense: (
+    id: string,
+    updates: Partial<Omit<FinanceExpense, 'id' | 'createdBy' | 'createdAt'>>
+  ) => void;
+  deleteFinanceExpense: (id: string) => void;
+  toggleFinanceTithePaid: (monthKey: string) => void;
+
   // Reset
   resetToSeedData: () => void;
 
@@ -339,7 +367,7 @@ export function SoulmarProvider({ children }: { children: React.ReactNode }) {
   const [currentUser, setCurrentUser] = useState<UserProfile | null>(OFFICIAL_PROFILES[0]); // default to Rich Moshe
 
   // Navigation
-  const [activeTab, setActiveTab] = useState<'tablero' | 'calendario' | 'fichas' | 'biblioteca' | 'publicaciones' | 'analytics'>('tablero');
+  const [activeTab, setActiveTab] = useState<'tablero' | 'calendario' | 'fichas' | 'biblioteca' | 'publicaciones' | 'analytics' | 'finanzas'>('tablero');
   const [selectedFichaId, setSelectedFichaId] = useState<string | null>(null);
   const [calendarFocusedDate, setCalendarFocusedDate] = useState<string | null>(null);
 
@@ -381,6 +409,9 @@ export function SoulmarProvider({ children }: { children: React.ReactNode }) {
   const [comments, setComments] = useState<FichaComment[]>([]);
   const [commentSeenMap, setCommentSeenMap] = useState<CommentSeenMap>({});
   const [channelsCatalog] = useState<ChannelItem[]>(INITIAL_CHANNELS);
+  const [financeVasijas, setFinanceVasijas] = useState<FinanceVasija[]>([]);
+  const [financeExpenses, setFinanceExpenses] = useState<FinanceExpense[]>([]);
+  const [financeTitheStatus, setFinanceTitheStatus] = useState<FinanceTitheStatusMap>({});
 
   // Toast
   const [toastMessage, setToastMessage] = useState<string | null>(null);
@@ -531,6 +562,16 @@ export function SoulmarProvider({ children }: { children: React.ReactNode }) {
         Array.isArray(raw.profiles) && raw.profiles.length > 0
           ? (raw.profiles as UserProfile[])
           : OFFICIAL_PROFILES;
+      const nextFinanceVasijas: FinanceVasija[] = Array.isArray(raw.financeVasijas)
+        ? (raw.financeVasijas as FinanceVasija[])
+        : [];
+      const nextFinanceExpenses: FinanceExpense[] = Array.isArray(raw.financeExpenses)
+        ? (raw.financeExpenses as FinanceExpense[])
+        : [];
+      const nextFinanceTitheStatus: FinanceTitheStatusMap =
+        raw.financeTitheStatus && typeof raw.financeTitheStatus === 'object'
+          ? (raw.financeTitheStatus as FinanceTitheStatusMap)
+          : {};
 
       const normalized: CloudWorkspacePayload = {
         fichas: reconciled.fichas,
@@ -541,6 +582,9 @@ export function SoulmarProvider({ children }: { children: React.ReactNode }) {
         comments: nextComments,
         commentSeenMap: mergedSeen,
         profiles: nextProfiles,
+        financeVasijas: nextFinanceVasijas,
+        financeExpenses: nextFinanceExpenses,
+        financeTitheStatus: nextFinanceTitheStatus,
       };
 
       // Update fingerprint BEFORE setting React state so auto-save effect recognizes this snapshot
@@ -554,6 +598,9 @@ export function SoulmarProvider({ children }: { children: React.ReactNode }) {
       setComments(normalized.comments);
       setCommentSeenMap(normalized.commentSeenMap);
       setProfiles(normalized.profiles);
+      setFinanceVasijas(nextFinanceVasijas);
+      setFinanceExpenses(nextFinanceExpenses);
+      setFinanceTitheStatus(nextFinanceTitheStatus);
 
       // Refresh currentUser details if profile name/avatar changed remotely, without switching who is logged in
       setCurrentUser((prev) => {
@@ -666,6 +713,9 @@ export function SoulmarProvider({ children }: { children: React.ReactNode }) {
         comments: (parsed.comments as FichaComment[]) || [],
         commentSeenMap: parsed.commentSeenMap || {},
         profiles: (parsed.profiles as UserProfile[]) || OFFICIAL_PROFILES,
+        financeVasijas: (parsed.financeVasijas as FinanceVasija[]) || [],
+        financeExpenses: (parsed.financeExpenses as FinanceExpense[]) || [],
+        financeTitheStatus: parsed.financeTitheStatus || {},
       });
 
       const parsedProfiles = Array.isArray(parsed.profiles) ? (parsed.profiles as UserProfile[]) : [];
@@ -742,6 +792,13 @@ export function SoulmarProvider({ children }: { children: React.ReactNode }) {
               Array.isArray(localPersisted?.profiles) && localPersisted.profiles.length > 0
                 ? (localPersisted.profiles as UserProfile[])
                 : OFFICIAL_PROFILES,
+            financeVasijas: Array.isArray(localPersisted?.financeVasijas)
+              ? (localPersisted.financeVasijas as FinanceVasija[])
+              : [],
+            financeExpenses: Array.isArray(localPersisted?.financeExpenses)
+              ? (localPersisted.financeExpenses as FinanceExpense[])
+              : [],
+            financeTitheStatus: localPersisted?.financeTitheStatus || {},
           };
 
           let alreadyMigrated = false;
@@ -940,6 +997,9 @@ export function SoulmarProvider({ children }: { children: React.ReactNode }) {
       comments,
       commentSeenMap,
       profiles,
+      financeVasijas,
+      financeExpenses,
+      financeTitheStatus,
       currentUserId: currentUser?.id || null,
     };
     saveDualLayerState(STORAGE_KEY, payload);
@@ -956,6 +1016,9 @@ export function SoulmarProvider({ children }: { children: React.ReactNode }) {
         comments,
         commentSeenMap,
         profiles,
+        financeVasijas,
+        financeExpenses,
+        financeTitheStatus,
       };
       const fp = computeWorkspaceFingerprint(sharedPayload);
       if (fp !== lastSyncedFingerprintRef.current) {
@@ -983,6 +1046,9 @@ export function SoulmarProvider({ children }: { children: React.ReactNode }) {
     comments,
     commentSeenMap,
     profiles,
+    financeVasijas,
+    financeExpenses,
+    financeTitheStatus,
     currentUser,
     isHydrated,
     enqueueCloudPush,
@@ -2252,12 +2318,185 @@ export function SoulmarProvider({ children }: { children: React.ReactNode }) {
     setProfiles(OFFICIAL_PROFILES);
     setComments([]);
     setCommentSeenMap({});
+    setFinanceVasijas([]);
+    setFinanceExpenses([]);
+    setFinanceTitheStatus({});
     setCurrentUser(OFFICIAL_PROFILES[0]);
     localStorage.removeItem(STORAGE_KEY);
     localStorage.removeItem(COMMENT_SEEN_LS_KEY);
     clearStateFromIDB(STORAGE_KEY);
     showToast('Datos reiniciados al estado base de Soulmar');
   }, [showToast]);
+
+  // Finanzas CRUD (Diezmo 10% automático + Vasijas ilimitadas + Gastos)
+  const addFinanceVasija = useCallback(
+    (data: Omit<FinanceVasija, 'id' | 'createdBy' | 'createdAt' | 'updatedAt'>) => {
+      const cleanName = data.name.trim();
+      if (!cleanName) {
+        return { success: false, error: 'Escribe un nombre para la vasija.' };
+      }
+      const pct = Math.round(Number(data.percentage) * 10) / 10;
+      if (!Number.isFinite(pct) || pct <= 0 || pct > 90) {
+        return { success: false, error: 'El porcentaje debe estar entre 0.5% y 90%.' };
+      }
+      const currentUsed = financeVasijas.reduce((sum, v) => sum + v.percentage, 0);
+      if (currentUsed + pct > 90 + 0.001) {
+        const available = Math.max(0, Math.round((90 - currentUsed) * 10) / 10);
+        return {
+          success: false,
+          error: `Excede el 100% total (10% Diezmo reservado). Disponible: ${available}%.`,
+        };
+      }
+      const now = new Date().toISOString();
+      const newVasija: FinanceVasija = {
+        id: `vasija-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+        name: cleanName,
+        percentage: pct,
+        color: data.color || '#067EFC',
+        icon: data.icon || 'piggy',
+        description: data.description?.trim() || '',
+        createdBy: currentUser?.id || 'mariana-caicedo',
+        createdAt: now,
+        updatedAt: now,
+      };
+      setFinanceVasijas((prev) => [...prev, newVasija]);
+      showToast(`Vasija "${cleanName}" creada (${pct}%)`);
+      return { success: true, vasija: newVasija };
+    },
+    [financeVasijas, currentUser, showToast]
+  );
+
+  const updateFinanceVasija = useCallback(
+    (id: string, updates: Partial<Omit<FinanceVasija, 'id' | 'createdBy' | 'createdAt'>>) => {
+      const target = financeVasijas.find((v) => v.id === id);
+      if (!target) return { success: false, error: 'Vasija no encontrada.' };
+
+      const nextName = updates.name !== undefined ? updates.name.trim() : target.name;
+      if (!nextName) return { success: false, error: 'Escribe un nombre para la vasija.' };
+
+      const nextPct =
+        updates.percentage !== undefined
+          ? Math.round(Number(updates.percentage) * 10) / 10
+          : target.percentage;
+
+      if (!Number.isFinite(nextPct) || nextPct <= 0 || nextPct > 90) {
+        return { success: false, error: 'El porcentaje debe estar entre 0.5% y 90%.' };
+      }
+
+      const otherUsed = financeVasijas
+        .filter((v) => v.id !== id)
+        .reduce((sum, v) => sum + v.percentage, 0);
+      if (otherUsed + nextPct > 90 + 0.001) {
+        const available = Math.max(0, Math.round((90 - otherUsed) * 10) / 10);
+        return {
+          success: false,
+          error: `Excede el 100% total (10% Diezmo reservado). Máximo para esta vasija: ${available}%.`,
+        };
+      }
+
+      setFinanceVasijas((prev) =>
+        prev.map((v) =>
+          v.id === id
+            ? {
+                ...v,
+                ...updates,
+                name: nextName,
+                percentage: nextPct,
+                description:
+                  updates.description !== undefined ? updates.description.trim() : v.description,
+                updatedAt: new Date().toISOString(),
+              }
+            : v
+        )
+      );
+      showToast(`Vasija "${nextName}" actualizada`);
+      return { success: true };
+    },
+    [financeVasijas, showToast]
+  );
+
+  const deleteFinanceVasija = useCallback(
+    (id: string) => {
+      const target = financeVasijas.find((v) => v.id === id);
+      setFinanceVasijas((prev) => prev.filter((v) => v.id !== id));
+      if (target) showToast(`Vasija "${target.name}" eliminada`);
+    },
+    [financeVasijas, showToast]
+  );
+
+  const addFinanceExpense = useCallback(
+    (data: Omit<FinanceExpense, 'id' | 'createdBy' | 'createdAt'>) => {
+      const newExpense: FinanceExpense = {
+        id: `gasto-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+        title: data.title.trim(),
+        amount: Math.max(0, Math.round(Number(data.amount) || 0)),
+        category: data.category || 'operacion',
+        date: data.date || getBogotaDateString(),
+        notes: data.notes?.trim() || '',
+        isRecurring: Boolean(data.isRecurring),
+        createdBy: currentUser?.id || 'mariana-caicedo',
+        createdAt: new Date().toISOString(),
+      };
+      setFinanceExpenses((prev) => [newExpense, ...prev]);
+      showToast(`Gasto "${newExpense.title}" registrado`);
+      return newExpense;
+    },
+    [currentUser, showToast]
+  );
+
+  const updateFinanceExpense = useCallback(
+    (id: string, updates: Partial<Omit<FinanceExpense, 'id' | 'createdBy' | 'createdAt'>>) => {
+      setFinanceExpenses((prev) =>
+        prev.map((e) =>
+          e.id === id
+            ? {
+                ...e,
+                ...updates,
+                title: updates.title !== undefined ? updates.title.trim() : e.title,
+                amount:
+                  updates.amount !== undefined
+                    ? Math.max(0, Math.round(Number(updates.amount) || 0))
+                    : e.amount,
+                notes: updates.notes !== undefined ? updates.notes.trim() : e.notes,
+              }
+            : e
+        )
+      );
+      showToast('Gasto actualizado');
+    },
+    [showToast]
+  );
+
+  const deleteFinanceExpense = useCallback(
+    (id: string) => {
+      setFinanceExpenses((prev) => prev.filter((e) => e.id !== id));
+      showToast('Gasto eliminado');
+    },
+    [showToast]
+  );
+
+  const toggleFinanceTithePaid = useCallback(
+    (monthKey: string) => {
+      setFinanceTitheStatus((prev) => {
+        const current = prev[monthKey];
+        const nextPaid = !current?.paid;
+        showToast(
+          nextPaid
+            ? 'Diezmo del mes marcado como entregado'
+            : 'Diezmo del mes marcado como pendiente'
+        );
+        return {
+          ...prev,
+          [monthKey]: {
+            paid: nextPaid,
+            paidAt: nextPaid ? new Date().toISOString() : undefined,
+            paidBy: nextPaid ? currentUser?.id || 'mariana-caicedo' : undefined,
+          },
+        };
+      });
+    },
+    [currentUser, showToast]
+  );
 
   const value = useMemo(
     () => ({
@@ -2340,6 +2579,17 @@ export function SoulmarProvider({ children }: { children: React.ReactNode }) {
       getUnreadCommentsCount,
       isCommentUnread,
 
+      financeVasijas,
+      financeExpenses,
+      financeTitheStatus,
+      addFinanceVasija,
+      updateFinanceVasija,
+      deleteFinanceVasija,
+      addFinanceExpense,
+      updateFinanceExpense,
+      deleteFinanceExpense,
+      toggleFinanceTithePaid,
+
       resetToSeedData,
 
       toastMessage,
@@ -2415,6 +2665,16 @@ export function SoulmarProvider({ children }: { children: React.ReactNode }) {
       markFichaCommentsAsRead,
       getUnreadCommentsCount,
       isCommentUnread,
+      financeVasijas,
+      financeExpenses,
+      financeTitheStatus,
+      addFinanceVasija,
+      updateFinanceVasija,
+      deleteFinanceVasija,
+      addFinanceExpense,
+      updateFinanceExpense,
+      deleteFinanceExpense,
+      toggleFinanceTithePaid,
       resetToSeedData,
       toastMessage,
       showToast,

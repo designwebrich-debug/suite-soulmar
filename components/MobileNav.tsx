@@ -9,6 +9,7 @@ import {
   Image as ImageIcon,
   Send,
   BarChart3,
+  Wallet,
   Plus,
   User,
   Sun,
@@ -63,6 +64,24 @@ export function MobileNav() {
             aria-label="Abrir Analytics"
           >
             <BarChart3 className="w-4 h-4" />
+          </button>
+
+          {/* Quick Finanzas button on mobile */}
+          <button
+            type="button"
+            onClick={() => {
+              closeFicha();
+              setActiveTab('finanzas');
+            }}
+            className={`w-8 h-8 rounded-full flex items-center justify-center transition-colors cursor-pointer ${
+              activeTab === 'finanzas'
+                ? 'bg-[#0D0E12] text-white dark:bg-[#FFFFFF] dark:text-[#0D0E12] border border-black/10 dark:border-white/20'
+                : 'bg-neutral-100 dark:bg-white/10 text-neutral-600 dark:text-neutral-200'
+            }`}
+            title="Finanzas"
+            aria-label="Abrir Finanzas"
+          >
+            <Wallet className="w-4 h-4" />
           </button>
 
           {/* Pill button for Theme in mobile */}

@@ -11,6 +11,7 @@ import { FichaDetailView } from '@/components/FichaDetailView';
 import { BibliotecaView } from '@/components/BibliotecaView';
 import { PublicacionesView } from '@/components/PublicacionesView';
 import { AnalyticsView } from '@/components/AnalyticsView';
+import { FinanzasView } from '@/components/FinanzasView';
 import { ScheduleDeliveryModal } from '@/components/ScheduleDeliveryModal';
 import { InterventionModal } from '@/components/InterventionModal';
 import { ProfileModal } from '@/components/ProfileModal';
@@ -126,6 +127,7 @@ function SuiteSoulmarMain() {
             {activeTab === 'biblioteca' && <BibliotecaView />}
             {activeTab === 'publicaciones' && <PublicacionesView />}
             {activeTab === 'analytics' && <AnalyticsView />}
+            {activeTab === 'finanzas' && <FinanzasView />}
           </>
         )}
       </main>

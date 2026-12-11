@@ -17,6 +17,9 @@ export interface PersistedPayload {
   comments?: unknown[];
   commentSeenMap?: Record<string, Record<string, string[]>>;
   profiles?: unknown[];
+  financeVasijas?: unknown[];
+  financeExpenses?: unknown[];
+  financeTitheStatus?: Record<string, { paid: boolean; paidAt?: string; paidBy?: string }>;
   currentUserId?: string | null;
   savedAt?: number;
   __mediaInIdb?: boolean;

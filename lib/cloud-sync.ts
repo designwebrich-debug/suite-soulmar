@@ -5,6 +5,9 @@ import {
   CompanyIntervention,
   EditorialFicha,
   FichaComment,
+  FinanceExpense,
+  FinanceTitheStatusMap,
+  FinanceVasija,
   UserProfile,
   WeeklyTask,
 } from '@/types/soulmar';
@@ -18,6 +21,9 @@ export interface CloudWorkspacePayload {
   comments: FichaComment[];
   commentSeenMap: CommentSeenMap;
   profiles: UserProfile[];
+  financeVasijas?: FinanceVasija[];
+  financeExpenses?: FinanceExpense[];
+  financeTitheStatus?: FinanceTitheStatusMap;
 }
 
 export interface CloudSyncFetchResponse {
@@ -190,7 +196,9 @@ export function hasRealWorkspaceContent(payload: Partial<CloudWorkspacePayload> 
       (Array.isArray(payload.assets) && payload.assets.length > 0) ||
       (Array.isArray(payload.tasks) && payload.tasks.length > 0) ||
       (Array.isArray(payload.interventions) && payload.interventions.length > 0) ||
-      (Array.isArray(payload.comments) && payload.comments.length > 0)
+      (Array.isArray(payload.comments) && payload.comments.length > 0) ||
+      (Array.isArray(payload.financeVasijas) && payload.financeVasijas.length > 0) ||
+      (Array.isArray(payload.financeExpenses) && payload.financeExpenses.length > 0)
   );
 }
 
@@ -245,5 +253,11 @@ export function mergeCloudAndLocalOnFirstMigration(
         : Array.isArray(local.profiles)
         ? local.profiles
         : [],
+    financeVasijas: mergeById(cloud.financeVasijas || [], local.financeVasijas || []),
+    financeExpenses: mergeById(cloud.financeExpenses || [], local.financeExpenses || []),
+    financeTitheStatus: {
+      ...(local.financeTitheStatus || {}),
+      ...(cloud.financeTitheStatus || {}),
+    },
   };
 }
