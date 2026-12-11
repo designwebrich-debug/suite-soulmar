@@ -9,11 +9,17 @@ Documento de continuidad para retomar el desarrollo exactamente donde quedó des
 - **Stack:** Next.js 16.4.6 (`cacheComponents` habilitado — **NO** usar `export const dynamic = 'force-dynamic'` en Route Handlers), React 19, TypeScript, Tailwind CSS v4, `lucide-react`, `jspdf`, `@neondatabase/serverless`.
 
 ## 2. Identidad Visual y Reglas de Diseño (Estándar Apple Silicon Valley)
-- **Paleta oficial Soulmar:**
-  - Blanco puro: `#FFFFFF`
-  - Negro obsidiana: `#0D0E12`
-  - Perla Apple: `#F5F5F7`
-  - **Azul oficial de marca Soulmar:** `#8DA9C4` (RGB `141, 169, 196`), con tonos derivados `#EEF3F8` (Ice Blue) y `#233B54` (Deep Blue).
+- **Paleta 100% oficial Soulmar (Manual de Marca):**
+  - **Primarios:**
+    - **Azul Niebla:** `#8DA9C3` (RGB `141, 169, 195`) — *Confianza y acción* (botones primarios, enlaces y acentos de marca; contraste con Grafito 7.6:1).
+    - **Salvia:** `#C9CAA4` (RGB `201, 202, 164`) — *Equilibrio* (superficies de apoyo, estados de calma y fondos de secciones; contraste con Grafito 11.0:1).
+    - **Ámbar:** `#FFC876` (RGB `255, 200, 118`) — *Calidez* (resaltes, momentos de decisión, insignias; contraste con Grafito 12.2:1).
+    - **Grafito:** `#131314` (RGB `19, 19, 20`) — *Texto y profundidad* (texto principal, fondo oscuro y logotipo; contraste con blanco 17.0:1).
+    - **Perla:** `#DFDEDE` (RGB `223, 222, 222`) — *Base neutra* (fondos, tarjetas, divisores y superficies; contraste con Grafito 13.8:1).
+  - **Secundarios:**
+    - **Azul Eléctrico:** `#067EFC` (RGB `6, 126, 252`) — *Acción y enlaces* (enlaces, botones de acción y elementos interactivos; contraste con Grafito 4.8:1).
+    - **Lavanda:** `#A78BF7` (RGB `167, 139, 247`) — *Energía digital* (campañas, contenido destacado y estados activos; contraste con Grafito 6.8:1).
+    - **Lima:** `#C1FF38` (RGB `193, 255, 56`) — *Vitalidad* (acento de alto impacto, etiquetas y llamadas de atención; contraste con Grafito 15.6:1).
 - **Estética obligatoria en toda la app (Modo Claro y Modo Oscuro):**
   - Contenedores `rounded-3xl`, superficies glassmorphic (`backdrop-blur-xl`), botones tipo píldora (`rounded-full`) y modales minimalistas.
   - **Prohibido usar `<select>` nativos del navegador** o `window.confirm()`: usar siempre popovers glassmorphic personalizados (como en `FichasListView`, `BibliotecaView` y `PublicacionesView`) y el modal global `requestConfirm()` (`components/ConfirmModal.tsx`) para cualquier botón de eliminar.
