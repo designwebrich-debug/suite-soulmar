@@ -1432,8 +1432,8 @@ export function AnalyticsView() {
                 </div>
 
                 <div className="grid grid-cols-2 gap-3.5 w-full md:w-auto">
-                  <div className="p-4 sm:px-6 rounded-2xl text-center space-y-1 bg-[#067EFC] border border-white/15 shadow-[0_8px_22px_rgba(6,126,252,0.24)]">
-                    <span className="text-[11px] font-medium text-white/90 block">
+                  <div className="p-4 sm:px-6 rounded-2xl text-center space-y-1 bg-[#0D0E12] border border-black/10 dark:border-white/15 shadow-xs">
+                    <span className="text-[11px] font-bold text-white block">
                       Sesiones realizadas
                     </span>
                     <span className="text-xl font-bold text-white font-title block tabular-nums">
