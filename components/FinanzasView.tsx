@@ -532,6 +532,7 @@ export function FinanzasView() {
     null | 'month' | 'expenseCategory' | 'modalCategory'
   >(null);
   const [hoveredAllocationId, setHoveredAllocationId] = useState<string | null>(null);
+  const [hoveredExpenseCategoryId, setHoveredExpenseCategoryId] = useState<string | null>(null);
 
   // Filtros del Libro de Gastos
   const [expenseCategoryFilter, setExpenseCategoryFilter] = useState<
@@ -1966,372 +1967,591 @@ export function FinanzasView() {
       </section>
 
       {/* ======================================================================
-          5. LIBRO INTELIGENTE DE GASTOS Y CONTABILIDAD (Apple Glassmorphic Bar)
+          5. LIBRO DE GASTOS Y CONTABILIDAD — ESPEJO 50/50 ESTILO DISTRIBUCIÓN
+          Izquierda: Información + Buscador/Filtros + Movimientos
+          Derecha: Anillo circular redondeado (igual a Distribución de Ganancia Neta)
+          Abajo: 3 Cards ejecutivas (Ingresos | Pérdidas/Ganancias | Gastos)
           ====================================================================== */}
-      <section className="card-perla bg-white dark:bg-[#16161B] p-6 sm:p-7 space-y-5">
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-4 border-b border-[#DFDEDE]/60 dark:border-white/10">
-          <div>
-            <div className="flex items-center gap-2">
-              <div className="w-7 h-7 rounded-xl bg-[#8DA9C3]/20 flex items-center justify-center text-[#131314] dark:text-[#8DA9C3]">
-                <Receipt className="w-3.5 h-3.5" aria-hidden="true" />
-              </div>
-              <h2 className="text-sm sm:text-base font-bold text-[#131314] dark:text-white font-title">
-                Libro de Gastos y Contabilidad · {activeMonth.label}
-              </h2>
-            </div>
-            <p className="text-xs text-neutral-500 dark:text-neutral-400 mt-1">
-              Cada egreso actualiza al instante tu utilidad neta, el Diezmo (10%) y todas tus Vasijas.
-            </p>
-          </div>
+      <section aria-label="Libro de Gastos y Contabilidad" className="space-y-6">
+        {(() => {
+          const ringSize = 400;
+          const center = ringSize / 2;
+          const outerR = 180;
+          const innerR = 140;
+          const cornerRadius = 7.5;
 
-          <div className="flex flex-wrap items-center gap-2">
-            {pendingRecurringTemplates.length > 0 && (
-              <button
-                type="button"
-                onClick={handleApplyRecurringExpenses}
-                className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-full text-xs font-semibold bg-[#C9CAA4]/30 hover:bg-[#C9CAA4]/50 dark:bg-[#C9CAA4]/15 dark:hover:bg-[#C9CAA4]/25 text-[#131314] dark:text-[#E5E6C9] transition-all active:scale-95 cursor-pointer"
-              >
-                <Repeat className="w-3.5 h-3.5" aria-hidden="true" />
-                <span>Aplicar fijos ({pendingRecurringTemplates.length})</span>
-              </button>
-            )}
+          const activeExpenseSlices = expenseCategoryBreakdown;
+          const gapDeg = activeExpenseSlices.length > 1 ? 1.8 : 0;
 
-            <button
-              type="button"
-              onClick={openCreateExpense}
-              className="inline-flex items-center gap-1.5 px-4 py-2 rounded-full text-xs font-semibold bg-[#131314] text-white hover:bg-[#262629] dark:bg-[#FFFFFF] dark:text-[#131314] dark:hover:bg-[#EAEAEA] active:scale-95 transition-all cursor-pointer shadow-xs"
-            >
-              <Plus className="w-3.5 h-3.5 stroke-[2.5]" aria-hidden="true" />
-              <span>Registrar gasto</span>
-            </button>
-          </div>
-        </div>
+          let currentDeg = 0;
+          const expenseRingArcs = activeExpenseSlices.map((cat) => {
+            const exactPct = totalExpenses > 0 ? (cat.amount / totalExpenses) * 100 : 0;
+            const sweepDeg = (exactPct / 100) * 360;
+            const startDeg = currentDeg + gapDeg / 2;
+            const endDeg = currentDeg + sweepDeg - gapDeg / 2;
+            currentDeg += sweepDeg;
+            return {
+              ...cat,
+              exactPct,
+              startDeg,
+              endDeg: Math.max(startDeg + 0.6, endDeg),
+            };
+          });
 
-        {/* Barra de Búsqueda + Popover Categoría + Control Segmentado Apple */}
-        <div
-          ref={expenseFilterRef}
-          className="relative z-20 flex flex-col lg:flex-row items-stretch lg:items-center justify-between gap-3 p-2.5 rounded-[22px] bg-[#F5F5F7] dark:bg-white/[0.04] border border-[#DFDEDE]/70 dark:border-white/10"
-        >
-          {/* Buscador Apple Pill */}
-          <div className="relative flex-1 min-w-[200px]">
-            <Search
-              className="w-3.5 h-3.5 text-neutral-400 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none"
-              aria-hidden="true"
-            />
-            <input
-              type="text"
-              value={expenseSearch}
-              onChange={(e) => setExpenseSearch(e.target.value)}
-              placeholder="Buscar movimiento o soporte..."
-              className="w-full pl-9 pr-8 py-1.5 rounded-full bg-white dark:bg-[#181820] border border-[#DFDEDE]/80 dark:border-white/10 text-xs text-[#131314] dark:text-white placeholder:text-neutral-400 outline-none focus:ring-2 focus:ring-[#8DA9C3]/40 font-medium"
-            />
-            {expenseSearch && (
-              <button
-                type="button"
-                onClick={() => setExpenseSearch('')}
-                className="absolute right-2.5 top-1/2 -translate-y-1/2 w-5 h-5 rounded-full flex items-center justify-center text-neutral-400 hover:text-[#131314] dark:hover:text-white cursor-pointer"
-                aria-label="Limpiar búsqueda"
-              >
-                <X className="w-3 h-3" />
-              </button>
-            )}
-          </div>
+          const hoveredExpenseCat = hoveredExpenseCategoryId
+            ? expenseRingArcs.find((c) => c.id === hoveredExpenseCategoryId) || null
+            : null;
 
-          <div className="flex flex-wrap items-center gap-2">
-            {/* Popover Glassmorphic de Categoría */}
-            <div className="relative">
-              <button
-                type="button"
-                onClick={() =>
-                  setOpenPopover(openPopover === 'expenseCategory' ? null : 'expenseCategory')
-                }
-                className={`inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full text-xs font-semibold transition-all active:scale-95 cursor-pointer ${
-                  activeCategoryMeta
-                    ? 'bg-[#131314] text-white dark:bg-[#FFFFFF] dark:text-[#131314]'
-                    : 'bg-[#FFFFFF] dark:bg-[#181820] text-[#131314] dark:text-neutral-200 border border-[#DFDEDE]/80 dark:border-white/10 hover:bg-neutral-50 dark:hover:bg-white/[0.1]'
-                }`}
-              >
-                {activeCategoryMeta ? (
-                  <span
-                    className="w-2 h-2 rounded-full shrink-0"
-                    style={{ backgroundColor: activeCategoryMeta.dot }}
-                  />
-                ) : (
-                  <SlidersHorizontal className="w-3.5 h-3.5 text-[#8DA9C3]" aria-hidden="true" />
-                )}
-                <span>{activeCategoryMeta ? activeCategoryMeta.label : 'Todas las categorías'}</span>
-                <ChevronDown
-                  className={`w-3.5 h-3.5 opacity-60 transition-transform duration-200 ${
-                    openPopover === 'expenseCategory' ? 'rotate-180' : ''
-                  }`}
-                  aria-hidden="true"
-                />
-              </button>
+          const isProfit = rawNetIncome > 0;
+          const isLoss = rawNetIncome < 0;
 
-              {openPopover === 'expenseCategory' && (
-                <div className="absolute right-0 sm:left-0 sm:right-auto top-full mt-2 z-50 w-64 rounded-[22px] p-1.5 bg-white/95 dark:bg-[#1A1A22]/95 backdrop-blur-2xl border border-[#DFDEDE] dark:border-white/15 shadow-[0_24px_60px_rgba(19,19,20,0.16)] dark:shadow-[0_24px_60px_rgba(0,0,0,0.7)] animate-in fade-in-0 zoom-in-95 duration-150">
-                  <div className="px-3 py-1.5 text-[10px] font-bold uppercase tracking-wider text-neutral-400">
-                    Categoría contable
-                  </div>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setExpenseCategoryFilter('all');
-                      setOpenPopover(null);
-                    }}
-                    className={`w-full flex items-center justify-between px-3 py-2 rounded-xl text-xs transition-colors cursor-pointer ${
-                      expenseCategoryFilter === 'all'
-                        ? 'bg-[#F5F5F7] dark:bg-white/10 text-[#131314] dark:text-white font-semibold'
-                        : 'text-neutral-600 dark:text-neutral-300 hover:bg-[#F5F5F7]/70 dark:hover:bg-white/[0.06]'
-                    }`}
-                  >
-                    <span>Todas las categorías</span>
-                    <div className="flex items-center gap-2">
-                      <span className="text-[10px] px-1.5 py-0.5 rounded-md bg-black/5 dark:bg-white/10 tabular-nums">
-                        {monthExpenses.length}
-                      </span>
-                      {expenseCategoryFilter === 'all' && <Check className="w-3.5 h-3.5 stroke-[2.5]" />}
-                    </div>
-                  </button>
-                  <div className="my-1 border-t border-[#DFDEDE]/60 dark:border-white/10" />
-                  {EXPENSE_CATEGORIES.map((cat) => {
-                    const count = monthExpenses.filter((e) => e.category === cat.id).length;
-                    const selected = expenseCategoryFilter === cat.id;
-                    return (
-                      <button
-                        key={cat.id}
-                        type="button"
-                        onClick={() => {
-                          setExpenseCategoryFilter(cat.id);
-                          setOpenPopover(null);
-                        }}
-                        className={`w-full flex items-center justify-between px-3 py-2 rounded-xl text-xs transition-colors cursor-pointer ${
-                          selected
-                            ? 'bg-[#F5F5F7] dark:bg-white/10 text-[#131314] dark:text-white font-semibold'
-                            : 'text-neutral-600 dark:text-neutral-300 hover:bg-[#F5F5F7]/70 dark:hover:bg-white/[0.06]'
-                        }`}
-                      >
-                        <span className="inline-flex items-center gap-2.5 truncate">
-                          <span
-                            className="w-2.5 h-2.5 rounded-full shrink-0 ring-1 ring-black/10"
-                            style={{ backgroundColor: cat.dot }}
-                          />
-                          <span className="truncate">{cat.label}</span>
-                        </span>
-                        <div className="flex items-center gap-2 shrink-0">
-                          <span className="text-[10px] px-1.5 py-0.5 rounded-md bg-black/5 dark:bg-white/10 tabular-nums">
-                            {count}
-                          </span>
-                          {selected && <Check className="w-3.5 h-3.5 stroke-[2.5]" />}
-                        </div>
-                      </button>
-                    );
-                  })}
-                </div>
-              )}
-            </div>
-
-            {/* Control Segmentado Apple: Todos | Fijos | Puntuales */}
-            <div
-              role="tablist"
-              aria-label="Tipo de gasto"
-              className="inline-flex items-center p-0.5 rounded-full bg-white dark:bg-[#181820] border border-[#DFDEDE]/80 dark:border-white/10"
-            >
-              {(
-                [
-                  { id: 'all', label: 'Todos' },
-                  { id: 'recurring', label: 'Fijos' },
-                  { id: 'oneoff', label: 'Puntuales' },
-                ] as const
-              ).map((tab) => {
-                const active = expenseTypeFilter === tab.id;
-                return (
-                  <button
-                    key={tab.id}
-                    type="button"
-                    role="tab"
-                    aria-selected={active}
-                    onClick={() => setExpenseTypeFilter(tab.id)}
-                    className={`px-3 py-1 rounded-full text-[11px] font-semibold transition-all cursor-pointer ${
-                      active
-                        ? 'bg-[#131314] text-white dark:bg-[#FFFFFF] dark:text-[#131314] shadow-2xs'
-                        : 'text-neutral-500 hover:text-[#131314] dark:text-neutral-400 dark:hover:text-white'
-                    }`}
-                  >
-                    {tab.label}
-                  </button>
-                );
-              })}
-            </div>
-          </div>
-        </div>
-
-        {/* Desglose visual por categoría cuando hay gastos */}
-        {expenseCategoryBreakdown.length > 0 && (
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
-            {expenseCategoryBreakdown.map((cat) => (
-              <div
-                key={cat.id}
-                className="p-3.5 rounded-2xl bg-[#F5F5F7]/80 dark:bg-white/[0.04] border border-[#DFDEDE]/60 dark:border-white/10 space-y-2"
-              >
-                <div className="flex items-center justify-between gap-2 text-xs">
-                  <span className="font-semibold text-[#131314] dark:text-white flex items-center gap-2 truncate">
-                    <span
-                      className="w-2.5 h-2.5 rounded-full shrink-0"
-                      style={{ backgroundColor: cat.dot }}
-                      aria-hidden="true"
-                    />
-                    {cat.label}
-                  </span>
-                  <span className="font-bold text-[#131314] dark:text-white tabular-nums shrink-0">
-                    {formatCOP(cat.amount)}
-                  </span>
-                </div>
-                <div className="h-1.5 w-full rounded-full bg-[#DFDEDE]/70 dark:bg-white/10 overflow-hidden">
-                  <div
-                    className="h-full rounded-full transition-all duration-500"
-                    style={{ width: `${Math.max(8, cat.pct)}%`, backgroundColor: cat.dot }}
-                  />
-                </div>
-              </div>
-            ))}
-          </div>
-        )}
-
-        {/* Lista de Movimientos */}
-        {filteredMonthExpenses.length === 0 ? (
-          <div className="py-10 text-center space-y-2.5">
-            <div className="w-12 h-12 rounded-2xl bg-[#C9CAA4]/25 dark:bg-[#C9CAA4]/12 flex items-center justify-center mx-auto text-[#131314] dark:text-[#C9CAA4]">
-              <Receipt className="w-5 h-5" aria-hidden="true" />
-            </div>
-            <p className="text-sm font-bold text-[#131314] dark:text-white font-title">
-              {monthExpenses.length === 0
-                ? `Sin gastos registrados en ${activeMonth.label}`
-                : 'Ningún gasto coincide con el filtro'}
-            </p>
-            <p className="text-xs text-neutral-500 dark:text-neutral-400 max-w-md mx-auto">
-              {monthExpenses.length === 0
-                ? 'Mientras no haya egresos, el 100% de tus ingresos confirmados entra como ganancia neta para el Diezmo y tus Vasijas.'
-                : 'Prueba limpiando la búsqueda o cambiando la categoría seleccionada.'}
-            </p>
-          </div>
-        ) : (
-          <div className="divide-y divide-[#DFDEDE]/60 dark:divide-white/10">
-            {filteredMonthExpenses.map((exp) => {
-              const catMeta =
-                EXPENSE_CATEGORIES.find((c) => c.id === exp.category) || EXPENSE_CATEGORIES[5];
-              const author = profiles.find((p) => p.id === exp.createdBy);
-              return (
-                <div
-                  key={exp.id}
-                  className="py-3.5 flex flex-col sm:flex-row sm:items-center justify-between gap-3 hover:bg-[#F5F5F7]/70 dark:hover:bg-white/[0.03] px-3 -mx-3 rounded-2xl transition-colors"
-                >
-                  <div className="flex items-start gap-3 min-w-0">
-                    <span
-                      className="w-2.5 h-2.5 rounded-full mt-1.5 shrink-0 ring-1 ring-black/10"
-                      style={{ backgroundColor: catMeta.dot }}
-                      aria-hidden="true"
-                    />
+          return (
+            <>
+              {/* BLOQUE 50/50: INFORMACIÓN A LA IZQUIERDA · GRÁFICA DE ANILLO A LA DERECHA */}
+              <div className="grid grid-cols-1 lg:grid-cols-2 items-center gap-6 lg:gap-8">
+                {/* MITAD IZQUIERDA (50%): Caja única .card-perla con información, filtros y movimientos */}
+                <div className="card-perla bg-white dark:bg-[#16161B] p-6 sm:p-7 space-y-5 w-full min-w-0">
+                  <div className="flex flex-wrap items-start sm:items-center justify-between gap-3 pb-4 border-b border-[#DFDEDE]/60 dark:border-white/10">
                     <div className="min-w-0">
-                      <div className="flex items-center gap-2 flex-wrap">
-                        <span className="text-xs sm:text-sm font-semibold text-[#131314] dark:text-white truncate">
-                          {exp.title}
-                        </span>
-                        <span className="px-2.5 py-0.5 rounded-full text-[10px] font-semibold bg-[#F5F5F7] dark:bg-white/[0.08] text-neutral-600 dark:text-neutral-300">
-                          {catMeta.label}
-                        </span>
-                        {exp.isRecurring && (
-                          <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-semibold bg-[#8DA9C3]/22 text-[#131314] dark:text-[#C5D8EB]">
-                            <Repeat className="w-2.5 h-2.5" aria-hidden="true" />
-                            Fijo mensual
-                          </span>
-                        )}
+                      <div className="flex items-center gap-2">
+                        <div className="w-7 h-7 rounded-xl bg-[#8DA9C3]/20 flex items-center justify-center text-[#131314] dark:text-[#8DA9C3] shrink-0">
+                          <Receipt className="w-3.5 h-3.5" aria-hidden="true" />
+                        </div>
+                        <h2 className="text-sm sm:text-base font-bold text-[#131314] dark:text-white font-title truncate">
+                          Libro de Gastos y Contabilidad · {activeMonth.label}
+                        </h2>
                       </div>
-                      <p className="text-[11px] text-neutral-400 dark:text-neutral-500 mt-0.5">
-                        {formatShortDate(exp.date)}
-                        {author ? ` · ${author.name}` : ''}
-                        {exp.notes ? ` · ${exp.notes}` : ''}
+                      <p className="text-xs text-neutral-500 dark:text-neutral-400 mt-1">
+                        Cada egreso actualiza al instante tu utilidad neta, el Diezmo (10%) y todas tus Vasijas.
                       </p>
                     </div>
-                  </div>
 
-                  <div className="flex items-center justify-between sm:justify-end gap-3 shrink-0">
-                    <span className="text-sm font-bold text-[#131314] dark:text-white font-title tabular-nums">
-                      -{formatCOP(exp.amount)}
-                    </span>
-                    <div className="flex items-center gap-1">
+                    <div className="flex flex-wrap items-center gap-2 shrink-0">
+                      {pendingRecurringTemplates.length > 0 && (
+                        <button
+                          type="button"
+                          onClick={handleApplyRecurringExpenses}
+                          className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-semibold bg-[#C9CAA4]/30 hover:bg-[#C9CAA4]/50 dark:bg-[#C9CAA4]/15 dark:hover:bg-[#C9CAA4]/25 text-[#131314] dark:text-[#E5E6C9] transition-all active:scale-95 cursor-pointer"
+                        >
+                          <Repeat className="w-3.5 h-3.5" aria-hidden="true" />
+                          <span>Aplicar fijos ({pendingRecurringTemplates.length})</span>
+                        </button>
+                      )}
+
                       <button
                         type="button"
-                        onClick={() => openEditExpense(exp)}
-                        className="w-8 h-8 rounded-full flex items-center justify-center text-neutral-400 hover:text-[#131314] dark:hover:text-white hover:bg-[#F5F5F7] dark:hover:bg-white/10 transition-all cursor-pointer"
-                        aria-label={`Editar gasto ${exp.title}`}
+                        onClick={openCreateExpense}
+                        className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-full text-xs font-semibold bg-[#131314] text-white hover:bg-[#262629] dark:bg-[#FFFFFF] dark:text-[#131314] dark:hover:bg-[#EAEAEA] active:scale-95 transition-all cursor-pointer shadow-xs"
                       >
-                        <Pencil className="w-3.5 h-3.5" aria-hidden="true" />
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => handleDeleteExpense(exp)}
-                        className="w-8 h-8 rounded-full flex items-center justify-center text-neutral-400 hover:text-[#131314] dark:hover:text-white hover:bg-[#FFC876]/40 dark:hover:bg-[#FFC876]/20 transition-all cursor-pointer"
-                        aria-label={`Eliminar gasto ${exp.title}`}
-                      >
-                        <Trash2 className="w-3.5 h-3.5" aria-hidden="true" />
+                        <Plus className="w-3.5 h-3.5 stroke-[2.5]" aria-hidden="true" />
+                        <span>Registrar gasto</span>
                       </button>
                     </div>
                   </div>
-                </div>
-              );
-            })}
-          </div>
-        )}
 
-        {/* Conciliación Contable Mensual (P&G Balanceado al peso COP) */}
-        <div className="pt-4 border-t border-[#DFDEDE]/60 dark:border-white/10 grid grid-cols-2 sm:grid-cols-5 gap-3 text-xs">
-          <div className="p-3.5 rounded-2xl bg-[#F5F5F7] dark:bg-white/[0.04]">
-            <span className="text-[10px] font-semibold text-neutral-400 flex items-center gap-1.5">
-              <span className="w-1.5 h-1.5 rounded-full bg-[#067EFC]" />
-              Ingresos
-            </span>
-            <span className="font-bold text-[#131314] dark:text-white tabular-nums mt-0.5 block">
-              {formatCOP(grossIncome)}
-            </span>
-          </div>
-          <div className="p-3.5 rounded-2xl bg-[#F5F5F7] dark:bg-white/[0.04]">
-            <span className="text-[10px] font-semibold text-neutral-400 flex items-center gap-1.5">
-              <span className="w-1.5 h-1.5 rounded-full bg-[#FFC876]" />
-              Gastos
-            </span>
-            <span className="font-bold text-[#131314] dark:text-white tabular-nums mt-0.5 block">
-              -{formatCOP(totalExpenses)}
-            </span>
-          </div>
-          <div className="p-3.5 rounded-2xl bg-[#F5F5F7] dark:bg-white/[0.04]">
-            <span className="text-[10px] font-semibold text-neutral-400 flex items-center gap-1.5">
-              <span className="w-1.5 h-1.5 rounded-full bg-[#A78BF7]" />
-              Diezmo (10%)
-            </span>
-            <span className="font-bold text-[#131314] dark:text-white tabular-nums mt-0.5 block">
-              {formatCOP(titheAmount)}
-            </span>
-          </div>
-          <div className="p-3.5 rounded-2xl bg-[#F5F5F7] dark:bg-white/[0.04]">
-            <span className="text-[10px] font-semibold text-neutral-400 flex items-center gap-1.5">
-              <span className="w-1.5 h-1.5 rounded-full bg-[#8DA9C3]" />
-              Vasijas ({customVasijasTotalPct}%)
-            </span>
-            <span className="font-bold text-[#131314] dark:text-white tabular-nums mt-0.5 block">
-              {formatCOP(customVasijasTotalCOP)}
-            </span>
-          </div>
-          <div className="p-3.5 rounded-2xl bg-[#131314] text-white col-span-2 sm:col-span-1">
-            <span className="text-[10px] font-semibold text-white/65 flex items-center gap-1.5">
-              <span className="w-1.5 h-1.5 rounded-full bg-[#C1FF38]" />
-              Saldo libre ({unallocatedPct}%)
-            </span>
-            <span className="font-bold text-white tabular-nums mt-0.5 block">
-              {formatCOP(unallocatedAmount)}
-            </span>
-          </div>
-        </div>
+                  {/* Barra de Búsqueda + Popover Categoría + Control Segmentado Apple */}
+                  <div
+                    ref={expenseFilterRef}
+                    className="relative z-20 flex flex-col gap-2.5 p-2.5 rounded-[22px] bg-[#F5F5F7] dark:bg-white/[0.04] border border-[#DFDEDE]/70 dark:border-white/10"
+                  >
+                    {/* Buscador Apple Pill */}
+                    <div className="relative w-full">
+                      <Search
+                        className="w-3.5 h-3.5 text-neutral-400 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none"
+                        aria-hidden="true"
+                      />
+                      <input
+                        type="text"
+                        value={expenseSearch}
+                        onChange={(e) => setExpenseSearch(e.target.value)}
+                        placeholder="Buscar movimiento o soporte..."
+                        className="w-full pl-9 pr-8 py-1.5 rounded-full bg-white dark:bg-[#181820] border border-[#DFDEDE]/80 dark:border-white/10 text-xs text-[#131314] dark:text-white placeholder:text-neutral-400 outline-none focus:ring-2 focus:ring-[#8DA9C3]/40 font-medium"
+                      />
+                      {expenseSearch && (
+                        <button
+                          type="button"
+                          onClick={() => setExpenseSearch('')}
+                          className="absolute right-2.5 top-1/2 -translate-y-1/2 w-5 h-5 rounded-full flex items-center justify-center text-neutral-400 hover:text-[#131314] dark:hover:text-white cursor-pointer"
+                          aria-label="Limpiar búsqueda"
+                        >
+                          <X className="w-3 h-3" />
+                        </button>
+                      )}
+                    </div>
+
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      {/* Popover Glassmorphic de Categoría */}
+                      <div className="relative">
+                        <button
+                          type="button"
+                          onClick={() =>
+                            setOpenPopover(openPopover === 'expenseCategory' ? null : 'expenseCategory')
+                          }
+                          className={`inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full text-xs font-semibold transition-all active:scale-95 cursor-pointer ${
+                            activeCategoryMeta
+                              ? 'bg-[#131314] text-white dark:bg-[#FFFFFF] dark:text-[#131314]'
+                              : 'bg-[#FFFFFF] dark:bg-[#181820] text-[#131314] dark:text-neutral-200 border border-[#DFDEDE]/80 dark:border-white/10 hover:bg-neutral-50 dark:hover:bg-white/[0.1]'
+                          }`}
+                        >
+                          {activeCategoryMeta ? (
+                            <span
+                              className="w-2 h-2 rounded-full shrink-0"
+                              style={{ backgroundColor: activeCategoryMeta.dot }}
+                            />
+                          ) : (
+                            <SlidersHorizontal className="w-3.5 h-3.5 text-[#8DA9C3]" aria-hidden="true" />
+                          )}
+                          <span>{activeCategoryMeta ? activeCategoryMeta.label : 'Todas las categorías'}</span>
+                          <ChevronDown
+                            className={`w-3.5 h-3.5 opacity-60 transition-transform duration-200 ${
+                              openPopover === 'expenseCategory' ? 'rotate-180' : ''
+                            }`}
+                            aria-hidden="true"
+                          />
+                        </button>
+
+                        {openPopover === 'expenseCategory' && (
+                          <div className="absolute left-0 top-full mt-2 z-50 w-64 rounded-[22px] p-1.5 bg-white/95 dark:bg-[#1A1A22]/95 backdrop-blur-2xl border border-[#DFDEDE] dark:border-white/15 shadow-[0_24px_60px_rgba(19,19,20,0.16)] dark:shadow-[0_24px_60px_rgba(0,0,0,0.7)] animate-in fade-in-0 zoom-in-95 duration-150">
+                            <div className="px-3 py-1.5 text-[10px] font-bold uppercase tracking-wider text-neutral-400">
+                              Categoría contable
+                            </div>
+                            <button
+                              type="button"
+                              onClick={() => {
+                                setExpenseCategoryFilter('all');
+                                setOpenPopover(null);
+                              }}
+                              className={`w-full flex items-center justify-between px-3 py-2 rounded-xl text-xs transition-colors cursor-pointer ${
+                                expenseCategoryFilter === 'all'
+                                  ? 'bg-[#F5F5F7] dark:bg-white/10 text-[#131314] dark:text-white font-semibold'
+                                  : 'text-neutral-600 dark:text-neutral-300 hover:bg-[#F5F5F7]/70 dark:hover:bg-white/[0.06]'
+                              }`}
+                            >
+                              <span>Todas las categorías</span>
+                              <div className="flex items-center gap-2">
+                                <span className="text-[10px] px-1.5 py-0.5 rounded-md bg-black/5 dark:bg-white/10 tabular-nums">
+                                  {monthExpenses.length}
+                                </span>
+                                {expenseCategoryFilter === 'all' && <Check className="w-3.5 h-3.5 stroke-[2.5]" />}
+                              </div>
+                            </button>
+                            <div className="my-1 border-t border-[#DFDEDE]/60 dark:border-white/10" />
+                            {EXPENSE_CATEGORIES.map((cat) => {
+                              const count = monthExpenses.filter((e) => e.category === cat.id).length;
+                              const selected = expenseCategoryFilter === cat.id;
+                              return (
+                                <button
+                                  key={cat.id}
+                                  type="button"
+                                  onClick={() => {
+                                    setExpenseCategoryFilter(cat.id);
+                                    setOpenPopover(null);
+                                  }}
+                                  className={`w-full flex items-center justify-between px-3 py-2 rounded-xl text-xs transition-colors cursor-pointer ${
+                                    selected
+                                      ? 'bg-[#F5F5F7] dark:bg-white/10 text-[#131314] dark:text-white font-semibold'
+                                      : 'text-neutral-600 dark:text-neutral-300 hover:bg-[#F5F5F7]/70 dark:hover:bg-white/[0.06]'
+                                  }`}
+                                >
+                                  <span className="inline-flex items-center gap-2.5 truncate">
+                                    <span
+                                      className="w-2.5 h-2.5 rounded-full shrink-0 ring-1 ring-black/10"
+                                      style={{ backgroundColor: cat.dot }}
+                                    />
+                                    <span className="truncate">{cat.label}</span>
+                                  </span>
+                                  <div className="flex items-center gap-2 shrink-0">
+                                    <span className="text-[10px] px-1.5 py-0.5 rounded-md bg-black/5 dark:bg-white/10 tabular-nums">
+                                      {count}
+                                    </span>
+                                    {selected && <Check className="w-3.5 h-3.5 stroke-[2.5]" />}
+                                  </div>
+                                </button>
+                              );
+                            })}
+                          </div>
+                        )}
+                      </div>
+
+                      {/* Control Segmentado Apple: Todos | Fijos | Puntuales */}
+                      <div
+                        role="tablist"
+                        aria-label="Tipo de gasto"
+                        className="inline-flex items-center p-0.5 rounded-full bg-white dark:bg-[#181820] border border-[#DFDEDE]/80 dark:border-white/10"
+                      >
+                        {(
+                          [
+                            { id: 'all', label: 'Todos' },
+                            { id: 'recurring', label: 'Fijos' },
+                            { id: 'oneoff', label: 'Puntuales' },
+                          ] as const
+                        ).map((tab) => {
+                          const active = expenseTypeFilter === tab.id;
+                          return (
+                            <button
+                              key={tab.id}
+                              type="button"
+                              role="tab"
+                              aria-selected={active}
+                              onClick={() => setExpenseTypeFilter(tab.id)}
+                              className={`px-3 py-1 rounded-full text-[11px] font-semibold transition-all cursor-pointer ${
+                                active
+                                  ? 'bg-[#131314] text-white dark:bg-[#FFFFFF] dark:text-[#131314] shadow-2xs'
+                                  : 'text-neutral-500 hover:text-[#131314] dark:text-neutral-400 dark:hover:text-white'
+                              }`}
+                            >
+                              {tab.label}
+                            </button>
+                          );
+                        })}
+                      </div>
+                    </div>
+                  </div>
+
+                  {/* Lista de Movimientos (hover sincronizado con el anillo de la derecha) */}
+                  {filteredMonthExpenses.length === 0 ? (
+                    <div className="py-10 text-center space-y-2.5">
+                      <div className="w-12 h-12 rounded-2xl bg-[#C9CAA4]/25 dark:bg-[#C9CAA4]/12 flex items-center justify-center mx-auto text-[#131314] dark:text-[#C9CAA4]">
+                        <Receipt className="w-5 h-5" aria-hidden="true" />
+                      </div>
+                      <p className="text-sm font-bold text-[#131314] dark:text-white font-title">
+                        {monthExpenses.length === 0
+                          ? `Sin gastos registrados en ${activeMonth.label}`
+                          : 'Ningún gasto coincide con el filtro'}
+                      </p>
+                      <p className="text-xs text-neutral-500 dark:text-neutral-400 max-w-md mx-auto">
+                        {monthExpenses.length === 0
+                          ? 'Mientras no haya egresos, el 100% de tus ingresos confirmados entra como ganancia neta para el Diezmo y tus Vasijas.'
+                          : 'Prueba limpiando la búsqueda o cambiando la categoría seleccionada.'}
+                      </p>
+                    </div>
+                  ) : (
+                    <div
+                      className="divide-y divide-[#DFDEDE]/60 dark:divide-white/10 max-h-[380px] overflow-y-auto pr-1"
+                      onMouseLeave={() => setHoveredExpenseCategoryId(null)}
+                    >
+                      {filteredMonthExpenses.map((exp) => {
+                        const catMeta =
+                          EXPENSE_CATEGORIES.find((c) => c.id === exp.category) || EXPENSE_CATEGORIES[5];
+                        const author = profiles.find((p) => p.id === exp.createdBy);
+                        const isCatHighlighted = hoveredExpenseCategoryId === exp.category;
+                        return (
+                          <div
+                            key={exp.id}
+                            onMouseEnter={() => setHoveredExpenseCategoryId(exp.category)}
+                            className={`py-3 flex items-center justify-between gap-3 px-3 -mx-3 rounded-2xl transition-colors ${
+                              isCatHighlighted
+                                ? 'bg-[#F5F5F7] dark:bg-white/[0.06]'
+                                : 'hover:bg-[#F5F5F7]/70 dark:hover:bg-white/[0.03]'
+                            }`}
+                          >
+                            <div className="flex items-start gap-2.5 min-w-0">
+                              <span
+                                className="w-2.5 h-2.5 rounded-full mt-1.5 shrink-0 ring-1 ring-black/10"
+                                style={{ backgroundColor: catMeta.dot }}
+                                aria-hidden="true"
+                              />
+                              <div className="min-w-0">
+                                <div className="flex items-center gap-1.5 flex-wrap">
+                                  <span className="text-xs sm:text-sm font-semibold text-[#131314] dark:text-white truncate">
+                                    {exp.title}
+                                  </span>
+                                  <span className="px-2 py-0.5 rounded-full text-[10px] font-semibold bg-[#F5F5F7] dark:bg-white/[0.08] text-neutral-600 dark:text-neutral-300">
+                                    {catMeta.label}
+                                  </span>
+                                  {exp.isRecurring && (
+                                    <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-semibold bg-[#8DA9C3]/22 text-[#131314] dark:text-[#C5D8EB]">
+                                      <Repeat className="w-2.5 h-2.5" aria-hidden="true" />
+                                      Fijo
+                                    </span>
+                                  )}
+                                </div>
+                                <p className="text-[11px] text-neutral-400 dark:text-neutral-500 mt-0.5 truncate">
+                                  {formatShortDate(exp.date)}
+                                  {author ? ` · ${author.name}` : ''}
+                                  {exp.notes ? ` · ${exp.notes}` : ''}
+                                </p>
+                              </div>
+                            </div>
+
+                            <div className="flex items-center gap-2 shrink-0">
+                              <span className="text-xs sm:text-sm font-bold text-[#131314] dark:text-white font-title tabular-nums">
+                                -{formatCOP(exp.amount)}
+                              </span>
+                              <div className="flex items-center gap-0.5">
+                                <button
+                                  type="button"
+                                  onClick={() => openEditExpense(exp)}
+                                  className="w-7 h-7 rounded-full flex items-center justify-center text-neutral-400 hover:text-[#131314] dark:hover:text-white hover:bg-[#F5F5F7] dark:hover:bg-white/10 transition-all cursor-pointer"
+                                  aria-label={`Editar gasto ${exp.title}`}
+                                >
+                                  <Pencil className="w-3.5 h-3.5" aria-hidden="true" />
+                                </button>
+                                <button
+                                  type="button"
+                                  onClick={() => handleDeleteExpense(exp)}
+                                  className="w-7 h-7 rounded-full flex items-center justify-center text-neutral-400 hover:text-[#131314] dark:hover:text-white hover:bg-[#FFC876]/40 dark:hover:bg-[#FFC876]/20 transition-all cursor-pointer"
+                                  aria-label={`Eliminar gasto ${exp.title}`}
+                                >
+                                  <Trash2 className="w-3.5 h-3.5" aria-hidden="true" />
+                                </button>
+                              </div>
+                            </div>
+                          </div>
+                        );
+                      })}
+                    </div>
+                  )}
+                </div>
+
+                {/* MITAD DERECHA (50%): Gráfica de Anillo Libre sin caja (idéntica a Distribución de Ganancia Neta) */}
+                <div className="flex flex-col items-center justify-center w-full py-2 gap-4">
+                  <div
+                    className="relative flex items-center justify-center select-none w-full max-w-[400px] aspect-square"
+                    onMouseLeave={() => setHoveredExpenseCategoryId(null)}
+                  >
+                    <svg
+                      className="w-full h-full overflow-visible"
+                      viewBox={`0 0 ${ringSize} ${ringSize}`}
+                      role="img"
+                      aria-label={`Distribución circular de gastos del mes: ${formatCOP(totalExpenses)} en ${expenseRingArcs.length} categorías`}
+                    >
+                      {expenseRingArcs.length === 0 ? (
+                        <circle
+                          cx={center}
+                          cy={center}
+                          r={(outerR + innerR) / 2}
+                          fill="none"
+                          strokeWidth={outerR - innerR}
+                          className="stroke-[#E4E4E8] dark:stroke-white/[0.1]"
+                        />
+                      ) : expenseRingArcs.length === 1 ? (
+                        <circle
+                          cx={center}
+                          cy={center}
+                          r={(outerR + innerR) / 2}
+                          fill="none"
+                          stroke={expenseRingArcs[0].dot}
+                          strokeWidth={
+                            hoveredExpenseCategoryId === expenseRingArcs[0].id
+                              ? outerR - innerR + 5.5
+                              : outerR - innerR
+                          }
+                          className="transition-all duration-300 ease-out cursor-pointer"
+                          onMouseEnter={() => setHoveredExpenseCategoryId(expenseRingArcs[0].id)}
+                          onClick={() =>
+                            setExpenseCategoryFilter(
+                              expenseCategoryFilter === expenseRingArcs[0].id ? 'all' : expenseRingArcs[0].id
+                            )
+                          }
+                        />
+                      ) : (
+                        expenseRingArcs.map((arc) => {
+                          const isHovered = hoveredExpenseCategoryId === arc.id;
+                          const isFiltered = expenseCategoryFilter === arc.id;
+                          const isDimmed =
+                            (hoveredExpenseCategoryId !== null && !isHovered) ||
+                            (hoveredExpenseCategoryId === null &&
+                              expenseCategoryFilter !== 'all' &&
+                              !isFiltered);
+                          return (
+                            <path
+                              key={arc.id}
+                              d={buildRoundedDonutArcPath(
+                                center,
+                                center,
+                                innerR,
+                                isHovered || isFiltered ? outerR + 5.5 : outerR,
+                                arc.startDeg,
+                                arc.endDeg,
+                                cornerRadius
+                              )}
+                              fill={arc.dot}
+                              opacity={isDimmed ? 0.3 : 1}
+                              onMouseEnter={() => setHoveredExpenseCategoryId(arc.id)}
+                              onClick={() =>
+                                setExpenseCategoryFilter(
+                                  expenseCategoryFilter === arc.id ? 'all' : arc.id
+                                )
+                              }
+                              className="transition-all duration-300 ease-out cursor-pointer"
+                            />
+                          );
+                        })
+                      )}
+                    </svg>
+
+                    {/* Centro dinámico del anillo */}
+                    <div className="absolute inset-0 flex flex-col items-center justify-center pointer-events-none text-center px-12">
+                      <span className="text-xs uppercase font-bold tracking-[0.16em] text-neutral-400 dark:text-neutral-500 truncate max-w-[220px]">
+                        {hoveredExpenseCat
+                          ? hoveredExpenseCat.label
+                          : totalExpenses > 0
+                          ? 'Gastos del mes'
+                          : 'Sin gastos'}
+                      </span>
+                      <span className="text-5xl sm:text-[54px] font-bold text-[#131314] dark:text-white font-title tabular-nums tracking-tight leading-none mt-2">
+                        {hoveredExpenseCat
+                          ? `${hoveredExpenseCat.pct}%`
+                          : totalExpenses > 0
+                          ? `${grossIncome > 0 ? expenseRatioPct : 100}%`
+                          : '0%'}
+                      </span>
+                      <span className="text-xs sm:text-sm font-medium text-neutral-400 dark:text-neutral-500 tabular-nums mt-2.5">
+                        {hoveredExpenseCat
+                          ? formatCOP(hoveredExpenseCat.amount)
+                          : totalExpenses > 0
+                          ? `-${formatCOP(totalExpenses)}`
+                          : '$0 COP'}
+                      </span>
+                    </div>
+                  </div>
+
+                  {/* Leyenda compacta interactiva debajo del anillo */}
+                  {expenseRingArcs.length > 0 && (
+                    <div
+                      className="flex flex-wrap items-center justify-center gap-2 max-w-[420px]"
+                      onMouseLeave={() => setHoveredExpenseCategoryId(null)}
+                    >
+                      {expenseRingArcs.map((cat) => {
+                        const isSelected = expenseCategoryFilter === cat.id;
+                        const isHovered = hoveredExpenseCategoryId === cat.id;
+                        return (
+                          <button
+                            key={cat.id}
+                            type="button"
+                            onMouseEnter={() => setHoveredExpenseCategoryId(cat.id)}
+                            onClick={() =>
+                              setExpenseCategoryFilter(isSelected ? 'all' : cat.id)
+                            }
+                            className={`inline-flex items-center gap-2 px-3 py-1.5 rounded-full text-[11px] font-semibold transition-all cursor-pointer border ${
+                              isSelected || isHovered
+                                ? 'bg-[#131314] text-white border-[#131314] dark:bg-white dark:text-[#131314] dark:border-white shadow-xs'
+                                : 'bg-white/80 dark:bg-white/[0.05] text-[#131314] dark:text-neutral-200 border-[#DFDEDE]/80 dark:border-white/10 hover:bg-[#F5F5F7] dark:hover:bg-white/[0.09]'
+                            }`}
+                          >
+                            <span
+                              className="w-2.5 h-2.5 rounded-full shrink-0"
+                              style={{ backgroundColor: cat.dot }}
+                              aria-hidden="true"
+                            />
+                            <span className="truncate max-w-[140px]">{cat.label}</span>
+                            <span className="opacity-75 tabular-nums">{cat.pct}%</span>
+                          </button>
+                        );
+                      })}
+                    </div>
+                  )}
+                </div>
+              </div>
+
+              {/* ==================================================================
+                  CARDS INFERIORES DE BALANCE: INGRESOS (IZQ) · PÉRDIDAS/GANANCIAS (CENTRO) · GASTOS (DER)
+                  ================================================================== */}
+              <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+                {/* 1. IZQUIERDA: INGRESOS */}
+                <div className="card-perla bg-white dark:bg-[#16161B] p-5 sm:p-6 flex flex-col justify-between gap-3">
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="text-xs font-semibold text-neutral-500 dark:text-neutral-400 flex items-center gap-2">
+                      <span className="w-2 h-2 rounded-full bg-[#067EFC]" aria-hidden="true" />
+                      Ingresos
+                    </span>
+                    <span className="px-2.5 py-0.5 rounded-full text-[10px] font-semibold bg-[#067EFC]/12 text-[#067EFC] dark:bg-[#067EFC]/20 dark:text-[#7BB8FF] tabular-nums">
+                      {sessionsCount} {sessionsCount === 1 ? 'sesión' : 'sesiones'}
+                    </span>
+                  </div>
+                  <div className="text-2xl sm:text-[28px] font-bold text-[#131314] dark:text-white font-title tabular-nums tracking-tight leading-none">
+                    {formatCOP(grossIncome)}
+                  </div>
+                  <p className="text-[11px] text-neutral-400 dark:text-neutral-500">
+                    Ingresos confirmados · {activeMonth.label}
+                  </p>
+                </div>
+
+                {/* 2. CENTRO: ESTADO FINANCIERO (GANANCIAS EN VERDE / PÉRDIDAS EN ROJO) */}
+                <div
+                  className={`card-perla bg-white dark:bg-[#16161B] p-5 sm:p-6 flex flex-col justify-between gap-3 border transition-colors ${
+                    isLoss
+                      ? 'border-red-500/25 dark:border-[#FF453A]/30'
+                      : isProfit
+                      ? 'border-emerald-500/25 dark:border-[#30D158]/30'
+                      : 'border-[#DFDEDE]/70 dark:border-white/10'
+                  }`}
+                >
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="text-xs font-semibold text-neutral-500 dark:text-neutral-400 flex items-center gap-2">
+                      <span
+                        className={`w-2 h-2 rounded-full ${
+                          isLoss
+                            ? 'bg-[#DC2626] dark:bg-[#FF453A]'
+                            : isProfit
+                            ? 'bg-[#16A34A] dark:bg-[#30D158]'
+                            : 'bg-neutral-400'
+                        }`}
+                        aria-hidden="true"
+                      />
+                      {isLoss ? 'Pérdidas' : isProfit ? 'Ganancias' : 'Balance neto'}
+                    </span>
+                    <span
+                      className={`px-2.5 py-0.5 rounded-full text-[10px] font-bold ${
+                        isLoss
+                          ? 'bg-red-500/12 text-[#DC2626] dark:bg-[#FF453A]/15 dark:text-[#FF453A]'
+                          : isProfit
+                          ? 'bg-emerald-500/12 text-[#16A34A] dark:bg-[#30D158]/15 dark:text-[#30D158]'
+                          : 'bg-neutral-200/70 text-neutral-600 dark:bg-white/10 dark:text-neutral-300'
+                      }`}
+                    >
+                      {isLoss ? 'En déficit' : isProfit ? 'En ganancia' : 'Equilibrio'}
+                    </span>
+                  </div>
+                  <div
+                    className={`text-2xl sm:text-[28px] font-bold font-title tabular-nums tracking-tight leading-none ${
+                      isLoss
+                        ? 'text-[#DC2626] dark:text-[#FF453A]'
+                        : isProfit
+                        ? 'text-[#16A34A] dark:text-[#30D158]'
+                        : 'text-[#131314] dark:text-white'
+                    }`}
+                  >
+                    {isLoss
+                      ? `-${formatCOP(Math.abs(rawNetIncome))}`
+                      : isProfit
+                      ? `+${formatCOP(rawNetIncome)}`
+                      : '$0 COP'}
+                  </div>
+                  <p className="text-[11px] text-neutral-400 dark:text-neutral-500 tabular-nums">
+                    {isLoss
+                      ? `Los gastos superan los ingresos (${netMarginPct}%)`
+                      : isProfit
+                      ? `Margen neto positivo del ${netMarginPct}%`
+                      : 'Ingresos y gastos en punto de equilibrio'}
+                  </p>
+                </div>
+
+                {/* 3. DERECHA: GASTOS */}
+                <div className="card-perla bg-white dark:bg-[#16161B] p-5 sm:p-6 flex flex-col justify-between gap-3">
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="text-xs font-semibold text-neutral-500 dark:text-neutral-400 flex items-center gap-2">
+                      <span className="w-2 h-2 rounded-full bg-[#FFC876]" aria-hidden="true" />
+                      Gastos
+                    </span>
+                    <span className="px-2.5 py-0.5 rounded-full text-[10px] font-semibold bg-[#FFC876]/22 text-[#131314] dark:bg-[#FFC876]/15 dark:text-[#FFC876] tabular-nums">
+                      {monthExpenses.length} {monthExpenses.length === 1 ? 'movimiento' : 'movimientos'}
+                    </span>
+                  </div>
+                  <div className="text-2xl sm:text-[28px] font-bold text-[#131314] dark:text-white font-title tabular-nums tracking-tight leading-none">
+                    -{formatCOP(totalExpenses)}
+                  </div>
+                  <p className="text-[11px] text-neutral-400 dark:text-neutral-500 tabular-nums">
+                    {grossIncome > 0
+                      ? `Equivale al ${expenseRatioPct}% de los ingresos`
+                      : `Egresos registrados · ${activeMonth.label}`}
+                  </p>
+                </div>
+              </div>
+            </>
+          );
+        })()}
       </section>
     </div>
 
