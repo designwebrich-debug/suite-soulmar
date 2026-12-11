@@ -1500,15 +1500,15 @@ export function FinanzasView() {
       </section>
 
       {/* ======================================================================
-          3. DISTRIBUCIÓN COMPARATIVA 50/50 — ANILLO CON ESQUINAS SUAVEMENTE REDONDEADAS
+          3. DISTRIBUCIÓN COMPARATIVA 50/50 — ANILLO FLOTANTE IZQUIERDO + TARJETA DERECHA
           ====================================================================== */}
-      <section className="card-perla bg-white dark:bg-[#16161B] p-6 sm:p-8">
+      <section aria-label="Distribución de Ganancia Neta">
         {(() => {
-          const ringSize = 320;
+          const ringSize = 400;
           const center = ringSize / 2;
-          const outerR = 142;
-          const innerR = 110;
-          const cornerRadius = 6;
+          const outerR = 180;
+          const innerR = 140;
+          const cornerRadius = 7.5;
 
           type RingSlice = {
             id: string;
@@ -1561,11 +1561,11 @@ export function FinanzasView() {
           const freeEndDeg = Math.max(freeStartDeg + 0.6, currentDeg + freeSweepDeg - gapDeg / 2);
 
           return (
-            <div className="grid grid-cols-1 lg:grid-cols-2 items-center gap-8 lg:gap-0">
-              {/* MITAD IZQUIERDA (50% EXACTO): Gráfica circular ocupando todo su espacio */}
-              <div className="flex items-center justify-center w-full lg:pr-10 lg:border-r lg:border-[#DFDEDE]/60 dark:lg:border-white/10">
+            <div className="grid grid-cols-1 lg:grid-cols-2 items-center gap-6 lg:gap-8">
+              {/* MITAD IZQUIERDA (50% EXACTO): Sin caja de fondo, círculo 25% más grande flotando limpio */}
+              <div className="flex items-center justify-center w-full py-2">
                 <div
-                  className="relative flex items-center justify-center select-none w-full max-w-[320px] aspect-square"
+                  className="relative flex items-center justify-center select-none w-full max-w-[400px] aspect-square"
                   onMouseLeave={() => setHoveredAllocationId(null)}
                 >
                   <svg
@@ -1581,18 +1581,18 @@ export function FinanzasView() {
                           center,
                           center,
                           innerR,
-                          hoveredAllocationId === 'free' ? outerR + 4 : outerR,
+                          hoveredAllocationId === 'free' ? outerR + 5 : outerR,
                           freeStartDeg,
                           freeEndDeg,
                           cornerRadius
                         )}
-                        className="fill-[#E9E9ED] dark:fill-white/[0.1] transition-all duration-300 ease-out cursor-pointer"
+                        className="fill-[#E4E4E8] dark:fill-white/[0.1] transition-all duration-300 ease-out cursor-pointer"
                         opacity={
                           hoveredAllocationId === 'free'
                             ? 1
                             : hoveredAllocationId !== null
                             ? 0.45
-                            : 0.9
+                            : 0.92
                         }
                         onMouseEnter={() => setHoveredAllocationId('free')}
                         onClick={() => openCreateVasija()}
@@ -1610,7 +1610,7 @@ export function FinanzasView() {
                             center,
                             center,
                             innerR,
-                            isHovered ? outerR + 4.5 : outerR,
+                            isHovered ? outerR + 5.5 : outerR,
                             arc.startDeg,
                             arc.endDeg,
                             cornerRadius
@@ -1630,22 +1630,22 @@ export function FinanzasView() {
                   </svg>
 
                   {/* Centro dinámico del anillo */}
-                  <div className="absolute inset-0 flex flex-col items-center justify-center pointer-events-none text-center px-10">
-                    <span className="text-[11px] uppercase font-bold tracking-[0.15em] text-neutral-400 dark:text-neutral-500 truncate max-w-[176px]">
+                  <div className="absolute inset-0 flex flex-col items-center justify-center pointer-events-none text-center px-12">
+                    <span className="text-xs uppercase font-bold tracking-[0.16em] text-neutral-400 dark:text-neutral-500 truncate max-w-[210px]">
                       {hoveredSummary ? hoveredSummary.name : 'Distribuido'}
                     </span>
-                    <span className="text-4xl sm:text-[44px] font-bold text-[#131314] dark:text-white font-title tabular-nums tracking-tight leading-none mt-2">
+                    <span className="text-5xl sm:text-[54px] font-bold text-[#131314] dark:text-white font-title tabular-nums tracking-tight leading-none mt-2">
                       {hoveredSummary ? `${hoveredSummary.pct}%` : `${totalAllocatedPct}%`}
                     </span>
-                    <span className="text-xs font-medium text-neutral-400 dark:text-neutral-500 tabular-nums mt-2">
+                    <span className="text-xs sm:text-sm font-medium text-neutral-400 dark:text-neutral-500 tabular-nums mt-2.5">
                       {hoveredSummary ? formatCOP(hoveredSummary.amount) : formatCOP(netIncome)}
                     </span>
                   </div>
                 </div>
               </div>
 
-              {/* MITAD DERECHA (50% EXACTO): Información compacta y alineada al píxel */}
-              <div className="w-full flex flex-col justify-center lg:pl-10 min-w-0">
+              {/* MITAD DERECHA (50% EXACTO): Única caja de fondo (.card-perla) con la información */}
+              <div className="card-perla bg-white dark:bg-[#16161B] p-6 sm:p-8 w-full flex flex-col justify-center min-w-0">
                 {/* Encabezado alineado con los extremos izquierdo y derecho */}
                 <div className="flex flex-wrap items-center justify-between gap-3 pb-4 border-b border-[#DFDEDE]/70 dark:border-white/10">
                   <div className="min-w-0">
