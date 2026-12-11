@@ -206,9 +206,11 @@ function renderVasijaIcon(iconId: FinanceVasijaIcon, className = 'w-5 h-5') {
   return <Comp className={className} />;
 }
 
-/** Determina si un hex es claro (Salvia, Ámbar, Lima, Perla, Azul Niebla) para usar Grafito #131314 encima */
+/** Determina si un hex es claro (Salvia, Ámbar, Lima, Perla, Azul Niebla) para usar Grafito #131314 encima.
+ * Lavanda (#A78BF7) usa siempre blanco (#FFFFFF) para máximo contraste visual del ícono. */
 function isLightHex(hex: string): boolean {
-  const clean = hex.replace('#', '');
+  const clean = hex.replace('#', '').toLowerCase();
+  if (clean === 'a78bf7') return false;
   if (clean.length !== 6) return false;
   const r = parseInt(clean.slice(0, 2), 16);
   const g = parseInt(clean.slice(2, 4), 16);
