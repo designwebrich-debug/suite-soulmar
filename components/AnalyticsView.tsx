@@ -48,7 +48,7 @@ interface PointData {
 
 const STATUS_PILLS: Array<{ id: StatusFilter; label: string; dotColor?: string }> = [
   { id: 'todos', label: 'Todas las citas (Fusión)' },
-  { id: 'confirmed', label: 'Confirmadas', dotColor: '#10B981' },
+  { id: 'confirmed', label: 'Confirmadas', dotColor: '#067EFC' },
   { id: 'pending', label: 'Pendientes', dotColor: '#F59E0B' },
   { id: 'cancelled', label: 'Canceladas', dotColor: '#F43F5E' },
 ];
@@ -59,7 +59,7 @@ const STATUS_BADGE_MAP: Record<
 > = {
   confirmed: {
     label: 'Confirmada',
-    cls: 'bg-emerald-500/10 text-emerald-700 dark:text-emerald-300 border border-emerald-500/20',
+    cls: 'bg-[#067EFC]/12 text-[#0558B8] dark:text-[#9BCAFF] border border-[#067EFC]/25',
   },
   pending: {
     label: 'Pendiente',
@@ -525,17 +525,19 @@ export function AnalyticsView() {
                 error
                   ? 'bg-amber-500/10 text-amber-700 dark:text-amber-300 border-amber-500/20'
                   : liveFlash
-                  ? 'bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 border-emerald-500/30 scale-[1.03]'
-                  : 'bg-[#EEF3F8] dark:bg-[#8DA9C4]/15 text-[#233B54] dark:text-[#BFD3E6] border-[#8DA9C4]/30'
+                  ? 'bg-gradient-to-r from-[#067EFC] to-[#A78BF7] text-[#131314] font-semibold border-white/20 scale-[1.03]'
+                  : 'bg-gradient-to-r from-[#067EFC]/10 to-[#A78BF7]/14 text-[#0558B8] dark:text-[#C5D8FF] border-[#067EFC]/25'
               }`}
             >
               <span
                 className={`w-1.5 h-1.5 rounded-full ${
                   error
                     ? 'bg-amber-500'
+                    : liveFlash
+                    ? 'bg-[#131314]'
                     : streamConnected
-                    ? 'bg-emerald-500 animate-pulse'
-                    : 'bg-[#8DA9C4]'
+                    ? 'bg-[#067EFC] animate-pulse'
+                    : 'bg-[#A78BF7]'
                 }`}
                 aria-hidden="true"
               />
@@ -567,7 +569,9 @@ export function AnalyticsView() {
             >
               <span
                 className={`w-2 h-2 rounded-full ${
-                  data.connectivity.googleCalendarConfigured ? 'bg-emerald-500' : 'bg-amber-400'
+                  data.connectivity.googleCalendarConfigured
+                    ? 'bg-gradient-to-r from-[#067EFC] to-[#A78BF7]'
+                    : 'bg-amber-400'
                 }`}
                 aria-hidden="true"
               />
@@ -656,11 +660,11 @@ export function AnalyticsView() {
             aria-label="Indicadores principales"
             className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-5"
           >
-            {/* KPI 1: Citas para hoy */}
+            {/* KPI 1: Citas para hoy (Azul Eléctrico #067EFC + Lavanda #A78BF7) */}
             <article className="card-perla bg-white dark:bg-[#16161B] p-6 flex items-center justify-between gap-4">
               <div className="space-y-1.5">
                 <div className="flex items-center gap-2">
-                  <span className="w-2 h-2 rounded-full bg-emerald-500" aria-hidden="true" />
+                  <span className="w-2 h-2 rounded-full bg-[#067EFC]" aria-hidden="true" />
                   <h2 className="text-xs font-semibold text-neutral-500 dark:text-neutral-400">
                     Citas para hoy
                   </h2>
@@ -668,11 +672,11 @@ export function AnalyticsView() {
                 <p className="text-3xl sm:text-4xl font-bold text-black dark:text-white font-title tabular-nums tracking-tight">
                   {data.kpis.todayCount}
                 </p>
-                <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-[11px] font-medium bg-emerald-500/10 text-emerald-700 dark:text-emerald-300">
+                <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-[11px] font-medium bg-gradient-to-r from-[#067EFC]/12 to-[#A78BF7]/16 text-[#0558B8] dark:text-[#BFD9FF] border border-[#067EFC]/20">
                   Sesiones activas
                 </span>
               </div>
-              <div className="w-11 h-11 rounded-2xl bg-emerald-500/10 border border-emerald-500/15 flex items-center justify-center text-emerald-600 dark:text-emerald-400 shrink-0">
+              <div className="w-11 h-11 rounded-2xl bg-gradient-to-br from-[#067EFC]/12 to-[#A78BF7]/16 border border-[#067EFC]/20 flex items-center justify-center text-[#067EFC] dark:text-[#9BCAFF] shrink-0">
                 <Calendar className="w-5 h-5" aria-hidden="true" />
               </div>
             </article>
@@ -1216,7 +1220,7 @@ export function AnalyticsView() {
                   {data.demand.topReason}
                 </p>
                 <div className="flex items-center gap-2 flex-wrap">
-                  <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-[11px] font-medium bg-emerald-500/10 text-emerald-700 dark:text-emerald-300 tabular-nums">
+                  <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-[11px] font-medium bg-gradient-to-r from-[#067EFC]/12 to-[#A78BF7]/18 text-[#4A2E9C] dark:text-[#D5C6FF] border border-[#A78BF7]/25 tabular-nums">
                     {data.demand.topReasonCount}{' '}
                     {data.demand.topReasonCount === 1 ? 'reserva' : 'reservas'}
                   </span>
@@ -1239,7 +1243,7 @@ export function AnalyticsView() {
                   )}
                 </div>
               </div>
-              <div className="w-11 h-11 rounded-2xl bg-emerald-500/10 border border-emerald-500/15 flex items-center justify-center text-emerald-600 dark:text-emerald-400 shrink-0">
+              <div className="w-11 h-11 rounded-2xl bg-gradient-to-br from-[#A78BF7]/18 to-[#067EFC]/12 border border-[#A78BF7]/25 flex items-center justify-center text-[#6842D8] dark:text-[#C5B3FF] shrink-0">
                 <Search className="w-5 h-5" aria-hidden="true" />
               </div>
 
@@ -1335,27 +1339,32 @@ export function AnalyticsView() {
             {revenueTab === 'current' && activeRevenueMonth && (
               <div className="flex flex-col md:flex-row md:items-center justify-between gap-6 py-2 animate-in fade-in duration-200">
                 <div className="space-y-3">
-                  {/* Navegador de mes inline estilo Apple Calendar / Apple Card */}
+                  {/* Navegador de mes inline con degradado oficial Azul Eléctrico (#067EFC) → Lavanda (#A78BF7) y Grafito (#131314) de alto contraste */}
                   <div className="flex items-center flex-wrap gap-2">
-                    <div className="inline-flex items-center gap-1 bg-neutral-100 dark:bg-white/[0.06] p-1 rounded-full border border-neutral-200/60 dark:border-white/10">
+                    <div
+                      className="inline-flex items-center gap-1 p-1 rounded-full border border-white/25 shadow-xs"
+                      style={{
+                        background: 'linear-gradient(135deg, #067EFC 0%, #A78BF7 100%)',
+                      }}
+                    >
                       <button
                         type="button"
                         onClick={() =>
                           setActiveMonthIndex((i) => Math.min(monthlyList.length - 1, i + 1))
                         }
                         disabled={safeMonthIndex >= monthlyList.length - 1}
-                        className={`w-6 h-6 rounded-full flex items-center justify-center transition-colors ${
+                        className={`w-6 h-6 rounded-full flex items-center justify-center transition-colors text-[#131314] ${
                           safeMonthIndex >= monthlyList.length - 1
-                            ? 'opacity-30 cursor-not-allowed text-neutral-400'
-                            : 'text-neutral-700 dark:text-neutral-200 hover:bg-white dark:hover:bg-white/15 cursor-pointer'
+                            ? 'opacity-35 cursor-not-allowed'
+                            : 'hover:bg-white/30 active:scale-95 cursor-pointer'
                         }`}
                         title="Mes anterior"
                         aria-label="Ver mes anterior"
                       >
-                        <ChevronLeft className="w-3.5 h-3.5" aria-hidden="true" />
+                        <ChevronLeft className="w-3.5 h-3.5 stroke-[2.2]" aria-hidden="true" />
                       </button>
 
-                      <span className="px-2.5 text-xs font-semibold text-black dark:text-white min-w-[132px] text-center select-none">
+                      <span className="px-2.5 text-xs font-semibold text-[#131314] min-w-[132px] text-center select-none">
                         {activeRevenueMonth.label}
                       </span>
 
@@ -1363,15 +1372,15 @@ export function AnalyticsView() {
                         type="button"
                         onClick={() => setActiveMonthIndex((i) => Math.max(0, i - 1))}
                         disabled={safeMonthIndex <= 0}
-                        className={`w-6 h-6 rounded-full flex items-center justify-center transition-colors ${
+                        className={`w-6 h-6 rounded-full flex items-center justify-center transition-colors text-[#131314] ${
                           safeMonthIndex <= 0
-                            ? 'opacity-30 cursor-not-allowed text-neutral-400'
-                            : 'text-neutral-700 dark:text-neutral-200 hover:bg-white dark:hover:bg-white/15 cursor-pointer'
+                            ? 'opacity-35 cursor-not-allowed'
+                            : 'hover:bg-white/30 active:scale-95 cursor-pointer'
                         }`}
                         title="Mes siguiente"
                         aria-label="Ver mes siguiente"
                       >
-                        <ChevronRight className="w-3.5 h-3.5" aria-hidden="true" />
+                        <ChevronRight className="w-3.5 h-3.5 stroke-[2.2]" aria-hidden="true" />
                       </button>
                     </div>
 
@@ -1379,7 +1388,10 @@ export function AnalyticsView() {
                       <button
                         type="button"
                         onClick={() => setActiveMonthIndex(0)}
-                        className="px-2.5 py-1 rounded-full text-[11px] font-semibold text-[#067EFC] bg-[#067EFC]/10 hover:bg-[#067EFC]/15 transition-colors cursor-pointer"
+                        className="px-3 py-1 rounded-full text-[11px] font-semibold text-[#131314] border border-white/25 shadow-2xs hover:opacity-90 active:scale-95 transition-all cursor-pointer"
+                        style={{
+                          background: 'linear-gradient(135deg, #067EFC 0%, #A78BF7 100%)',
+                        }}
                       >
                         Mes actual
                       </button>
@@ -1387,13 +1399,10 @@ export function AnalyticsView() {
 
                     {monthDelta && (
                       <span
-                        className={`inline-flex items-center px-2.5 py-1 rounded-full text-[11px] font-medium tabular-nums ${
-                          monthDelta.tone === 'up'
-                            ? 'bg-emerald-500/10 text-emerald-700 dark:text-emerald-300'
-                            : monthDelta.tone === 'down'
-                            ? 'bg-rose-500/10 text-rose-700 dark:text-rose-300'
-                            : 'bg-neutral-100 dark:bg-white/[0.08] text-neutral-500 dark:text-neutral-400'
-                        }`}
+                        className="inline-flex items-center px-3 py-1 rounded-full text-[11px] font-semibold text-[#131314] border border-white/25 shadow-2xs tabular-nums"
+                        style={{
+                          background: 'linear-gradient(135deg, #067EFC 0%, #A78BF7 100%)',
+                        }}
                       >
                         {monthDelta.label}
                       </span>
@@ -1413,16 +1422,21 @@ export function AnalyticsView() {
                 </div>
 
                 <div className="grid grid-cols-2 gap-3.5 w-full md:w-auto">
-                  <div className="p-4 sm:px-6 bg-[#F9F9FB] dark:bg-white/[0.04] border border-black/[0.05] dark:border-white/10 rounded-2xl text-center space-y-1">
-                    <span className="text-[11px] font-medium text-neutral-500 dark:text-neutral-400 block">
+                  <div
+                    className="p-4 sm:px-6 rounded-2xl text-center space-y-1 border border-white/25 shadow-xs"
+                    style={{
+                      background: 'linear-gradient(135deg, #067EFC 0%, #A78BF7 100%)',
+                    }}
+                  >
+                    <span className="text-[11px] font-semibold text-[#131314]/85 block">
                       Sesiones realizadas
                     </span>
-                    <span className="text-xl font-bold text-black dark:text-white font-title block tabular-nums">
+                    <span className="text-xl font-bold text-[#131314] font-title block tabular-nums">
                       {activeRevenueMonth.count}
                     </span>
                   </div>
-                  <div className="p-4 sm:px-6 bg-emerald-500/[0.06] dark:bg-emerald-500/10 border border-emerald-500/15 rounded-2xl text-center space-y-1">
-                    <span className="text-[11px] font-medium text-emerald-700 dark:text-emerald-300 block">
+                  <div className="p-4 sm:px-6 bg-gradient-to-br from-[#067EFC]/[0.08] to-[#A78BF7]/[0.15] border border-[#A78BF7]/25 rounded-2xl text-center space-y-1">
+                    <span className="text-[11px] font-semibold text-[#0558B8] dark:text-[#C5B3FF] block">
                       Valor de sesión
                     </span>
                     <span className="text-xl font-bold text-black dark:text-white font-title block tabular-nums">
