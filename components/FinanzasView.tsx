@@ -2942,19 +2942,30 @@ export function FinanzasView() {
       )}
 
       {/* ======================================================================
-          BOTÓN FLOTANTE CIRCULAR (+) — Crear Nueva Vasija
-          Modo Claro: Negro (#131314) + ícono blanco | Modo Oscuro: Blanco (#FFFFFF) + ícono negro
+          BOTÓN FLOTANTE CIRCULAR iOS 26 LIQUID GLASS (+) — Crear Nueva Vasija
+          Cristal líquido óptico con refracción viva y destello especular interactivo
           ====================================================================== */}
       <button
         type="button"
         onClick={() => openCreateVasija()}
+        onMouseMove={(e) => {
+          const rect = e.currentTarget.getBoundingClientRect();
+          const x = ((e.clientX - rect.left) / rect.width) * 100;
+          const y = ((e.clientY - rect.top) / rect.height) * 100;
+          e.currentTarget.style.setProperty('--lx', `${Math.max(12, Math.min(88, x)).toFixed(1)}%`);
+          e.currentTarget.style.setProperty('--ly', `${Math.max(12, Math.min(88, y)).toFixed(1)}%`);
+        }}
+        onMouseLeave={(e) => {
+          e.currentTarget.style.setProperty('--lx', '28%');
+          e.currentTarget.style.setProperty('--ly', '20%');
+        }}
         disabled={unallocatedPct <= 0}
         aria-label={unallocatedPct <= 0 ? '100% distribuido en Vasijas' : 'Crear nueva Vasija'}
         title={unallocatedPct <= 0 ? '100% distribuido en Vasijas' : 'Crear nueva Vasija'}
-        className="fixed bottom-20 right-5 md:bottom-8 md:right-8 z-40 flex items-center justify-center w-14 h-14 md:w-[58px] md:h-[58px] rounded-full bg-[#131314] text-white hover:bg-[#262629] dark:bg-[#FFFFFF] dark:text-[#131314] dark:hover:bg-[#EAEAEA] shadow-[0_12px_30px_rgba(19,19,20,0.28)] dark:shadow-[0_12px_32px_rgba(0,0,0,0.65)] transition-all duration-200 hover:scale-105 hover:-translate-y-0.5 active:scale-95 cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed disabled:hover:scale-100 disabled:hover:translate-y-0"
+        className="liquid-glass-fab fixed bottom-20 right-5 md:bottom-8 md:right-8 z-40 flex items-center justify-center w-14 h-14 md:w-[60px] md:h-[60px] rounded-full overflow-hidden cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed"
       >
         <Plus
-          className={`w-6 h-6 stroke-[2.3] transition-transform duration-200 ${
+          className={`relative z-10 w-6 h-6 stroke-[2.2] drop-shadow-[0_1px_2px_rgba(255,255,255,0.45)] dark:drop-shadow-[0_1px_4px_rgba(0,0,0,0.55)] transition-transform duration-300 ease-out ${
             isVasijaModalOpen ? 'rotate-45' : 'rotate-0'
           }`}
           aria-hidden="true"
