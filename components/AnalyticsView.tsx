@@ -1312,7 +1312,7 @@ export function AnalyticsView() {
                       onClick={() => setRevenueTab(tab.id)}
                       className={`px-3.5 py-1 rounded-full text-xs transition-all cursor-pointer ${
                         isActive
-                          ? 'bg-white text-black dark:bg-white/[0.18] dark:text-white shadow-xs font-semibold'
+                          ? 'bg-[#0D0E12] text-white dark:bg-[#FFFFFF] dark:text-[#0D0E12] shadow-xs font-semibold'
                           : 'text-neutral-500 hover:text-black dark:text-neutral-400 dark:hover:text-white font-medium'
                       }`}
                     >
