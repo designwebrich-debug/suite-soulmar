@@ -42,7 +42,6 @@ import {
   Search,
   Calendar as CalendarIcon,
   SlidersHorizontal,
-  ArrowUpRight,
   Tag,
 } from 'lucide-react';
 
@@ -1053,12 +1052,6 @@ export function FinanzasView() {
     showToast(`Estado contable de ${activeMonth.label} exportado`);
   };
 
-  // Presets aún no creados para sugerir 1-click en la tarjeta de agregar
-  const suggestedPresets = useMemo(() => {
-    const existingNames = new Set(financeVasijas.map((v) => v.name.toLowerCase()));
-    return VASIJA_PRESETS.filter((p) => !existingNames.has(p.name.toLowerCase())).slice(0, 3);
-  }, [financeVasijas]);
-
   // Resumen interactivo de la barra de distribución al pasar cursor
   const hoveredSummary = useMemo(() => {
     if (!hoveredAllocationId) return null;
@@ -1292,17 +1285,6 @@ export function FinanzasView() {
               <span className="hidden sm:inline">Exportar</span>
             </button>
           </div>
-
-          {/* CTA Primario: Nueva Vasija */}
-          <button
-            type="button"
-            onClick={() => openCreateVasija()}
-            disabled={unallocatedPct <= 0}
-            className="inline-flex items-center gap-1.5 px-4 py-2 rounded-full text-xs font-semibold bg-[#131314] text-white hover:bg-[#262629] dark:bg-[#FFFFFF] dark:text-[#131314] dark:hover:bg-[#EAEAEA] shadow-[0_6px_18px_rgba(19,19,20,0.16)] active:scale-95 transition-all cursor-pointer disabled:opacity-45 disabled:cursor-not-allowed"
-          >
-            <Plus className="w-3.5 h-3.5 stroke-[2.5]" aria-hidden="true" />
-            <span>Nueva Vasija</span>
-          </button>
         </div>
       </header>
 
@@ -1783,69 +1765,6 @@ export function FinanzasView() {
               </article>
             );
           })}
-
-          {/* TARJETA CREAR VASIJA — Superficie Apple Elevada Salvia/Niebla con Plantillas 1-Clic */}
-          <div className="rounded-[28px] p-6 bg-gradient-to-br from-[#F7F8F5] via-white to-[#EFF4F8] dark:from-[#181A20] dark:via-[#16161B] dark:to-[#181C24] border border-[#DFDEDE] dark:border-white/12 flex flex-col justify-between gap-5 min-h-[224px] shadow-[0_4px_20px_rgba(19,19,20,0.03)]">
-            <div className="flex items-start justify-between gap-3">
-              <div>
-                <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-[#C9CAA4]/35 dark:bg-[#C9CAA4]/15 text-[10px] font-bold text-[#131314] dark:text-[#E5E6C9]">
-                  {unallocatedPct > 0 ? `${unallocatedPct}% disponible` : '100% distribuido'}
-                </span>
-                <h3 className="text-base font-bold text-[#131314] dark:text-white font-title mt-2">
-                  {unallocatedPct > 0 ? 'Crear nueva Vasija' : 'Distribución completa'}
-                </h3>
-                <p className="text-[11px] text-neutral-500 dark:text-neutral-400 mt-0.5">
-                  {unallocatedPct > 0
-                    ? `Asigna parte de los ${formatCOP(unallocatedAmount)} libres de ${activeMonth.label}.`
-                    : 'Edita el porcentaje de una vasija si deseas abrir espacio para una nueva.'}
-                </p>
-              </div>
-              <button
-                type="button"
-                onClick={() => openCreateVasija()}
-                disabled={unallocatedPct <= 0}
-                className="w-10 h-10 rounded-full bg-[#131314] text-white dark:bg-[#FFFFFF] dark:text-[#131314] hover:scale-105 active:scale-95 flex items-center justify-center shrink-0 shadow-sm transition-all cursor-pointer disabled:opacity-35 disabled:cursor-not-allowed"
-                aria-label="Crear nueva vasija personalizada"
-              >
-                <Plus className="w-4 h-4 stroke-[2.5]" aria-hidden="true" />
-              </button>
-            </div>
-
-            {unallocatedPct > 0 && suggestedPresets.length > 0 && (
-              <div className="space-y-2">
-                <span className="text-[10px] font-bold uppercase tracking-wider text-neutral-400 block">
-                  Sugeridas en 1 clic
-                </span>
-                <div className="flex flex-wrap gap-1.5">
-                  {suggestedPresets.map((preset) => (
-                    <button
-                      key={preset.name}
-                      type="button"
-                      onClick={() => openCreateVasija(preset)}
-                      className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-[11px] font-semibold bg-[#FFFFFF] hover:bg-[#131314] hover:text-white hover:border-[#131314] dark:bg-white/[0.07] dark:hover:bg-white/[0.16] dark:hover:border-white/30 text-[#131314] dark:text-neutral-100 dark:hover:text-white border border-[#DFDEDE] dark:border-white/12 shadow-2xs transition-all active:scale-95 cursor-pointer"
-                    >
-                      <span
-                        className="w-2 h-2 rounded-full shrink-0"
-                        style={{ backgroundColor: preset.color }}
-                      />
-                      <span>{preset.name}</span>
-                      <ArrowUpRight className="w-3 h-3 opacity-50" aria-hidden="true" />
-                    </button>
-                  ))}
-                </div>
-              </div>
-            )}
-
-            <button
-              type="button"
-              onClick={() => openCreateVasija()}
-              disabled={unallocatedPct <= 0}
-              className="w-full py-2.5 px-4 rounded-full text-xs font-semibold bg-[#8DA9C3]/22 hover:bg-[#8DA9C3]/38 dark:bg-[#8DA9C3]/18 dark:hover:bg-[#8DA9C3]/30 text-[#131314] dark:text-white transition-all active:scale-[0.98] flex items-center justify-center gap-1.5 cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed"
-            >
-              <Plus className="w-3.5 h-3.5 stroke-[2.5]" aria-hidden="true" />
-              <span>Personalizar desde cero</span>
-            </button>
-          </div>
         </div>
       </section>
 
@@ -2823,6 +2742,32 @@ export function FinanzasView() {
           </div>
         </div>
       )}
+
+      {/* ======================================================================
+          BOTÓN FLOTANTE CIRCULAR LIQUID GLASS (+) — Crear Nueva Vasija
+          Réplica exacta 100% del botón flotante de soulmar.org
+          ====================================================================== */}
+      <button
+        type="button"
+        onClick={() => openCreateVasija()}
+        disabled={unallocatedPct <= 0}
+        aria-label={unallocatedPct <= 0 ? '100% distribuido en Vasijas' : 'Crear nueva Vasija'}
+        title={unallocatedPct <= 0 ? '100% distribuido en Vasijas' : 'Crear nueva Vasija'}
+        className="liquid-glass-fab fixed bottom-20 right-5 md:bottom-8 md:right-8 z-40 flex items-center justify-center w-16 h-16 rounded-full text-white overflow-hidden transition-all duration-300 hover:scale-105 hover:-translate-y-0.5 active:scale-95 cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed disabled:hover:scale-100 disabled:hover:translate-y-0"
+      >
+        {/* Apple liquid glass convex specular highlight */}
+        <div
+          className="absolute top-0 left-2 right-2 h-7 rounded-full bg-gradient-to-b from-white/25 via-white/5 to-transparent pointer-events-none"
+          aria-hidden="true"
+        />
+        <span
+          className={`relative z-10 flex items-center justify-center text-white transition-transform duration-300 ${
+            isVasijaModalOpen ? 'rotate-45' : 'rotate-0'
+          }`}
+        >
+          <Plus className="w-6 h-6 stroke-[2.6]" aria-hidden="true" />
+        </span>
+      </button>
     </div>
   );
 }

@@ -326,3 +326,62 @@ html.dark ::-webkit-scrollbar-thumb {
 html.dark ::-webkit-scrollbar-thumb:hover {
   background: rgba(255, 255, 255, 0.26);
 }
+
+/* ============================================================
+   APPLE LIQUID GLASS FLOATING ACTION BUTTON (iOS 26 Obsidian)
+   Replicado 100% del botón flotante (+) de soulmar.org
+   ============================================================ */
+.liquid-glass-fab {
+  isolation: isolate;
+  transform: translateZ(0);
+  will-change: transform;
+  background: linear-gradient(
+    180deg,
+    rgba(255, 255, 255, 0.16) 0%,
+    rgba(19, 19, 20, 0.88) 42%,
+    rgba(10, 10, 12, 0.94) 100%
+  );
+  -webkit-backdrop-filter: blur(8px) saturate(170%) brightness(0.95);
+  backdrop-filter: blur(8px) saturate(170%) brightness(0.95);
+  box-shadow:
+    0 12px 32px -8px rgba(0, 0, 0, 0.52),
+    0 3px 10px rgba(0, 0, 0, 0.28),
+    inset 0 1.5px 0 rgba(255, 255, 255, 0.45),
+    inset 0 -1px 0 rgba(255, 255, 255, 0.2),
+    inset 0 0 14px rgba(255, 255, 255, 0.08),
+    inset 0 -8px 16px -8px rgba(255, 255, 255, 0.14);
+}
+
+.liquid-glass-fab::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  padding: 1.25px;
+  background: linear-gradient(
+    135deg,
+    rgba(255, 255, 255, 0.62) 0%,
+    rgba(255, 255, 255, 0.14) 30%,
+    rgba(255, 255, 255, 0.05) 55%,
+    rgba(255, 255, 255, 0.22) 80%,
+    rgba(255, 255, 255, 0.5) 100%
+  );
+  -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+  -webkit-mask-composite: xor;
+  mask-composite: exclude;
+  pointer-events: none;
+  z-index: 1;
+}
+
+.liquid-glass-fab::after {
+  content: "";
+  position: absolute;
+  left: 8%;
+  right: 8%;
+  top: 2px;
+  height: 42%;
+  border-radius: 9999px;
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.26) 0%, rgba(255, 255, 255, 0) 100%);
+  pointer-events: none;
+  z-index: 0;
+}
