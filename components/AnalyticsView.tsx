@@ -562,27 +562,6 @@ export function AnalyticsView() {
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
-          {data && (
-            <div
-              className="inline-flex items-center gap-1.5 px-3 py-2 rounded-full text-xs font-medium bg-white dark:bg-[#16161B] text-neutral-700 dark:text-neutral-200 border border-black/[0.08] dark:border-white/10 shadow-2xs"
-              title="Estado de integración con Google Calendar en soulmar.org"
-            >
-              <span
-                className={`w-2 h-2 rounded-full ${
-                  data.connectivity.googleCalendarConfigured
-                    ? 'bg-gradient-to-r from-[#067EFC] to-[#A78BF7]'
-                    : 'bg-amber-400'
-                }`}
-                aria-hidden="true"
-              />
-              <span>
-                {data.connectivity.googleCalendarConfigured
-                  ? 'Google Calendar conectado'
-                  : 'Google Calendar pendiente'}
-              </span>
-            </div>
-          )}
-
           <button
             type="button"
             onClick={() => fetchAnalytics(true)}
