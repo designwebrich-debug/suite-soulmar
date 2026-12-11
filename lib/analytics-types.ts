@@ -18,6 +18,12 @@ export interface SoulmarAnalyticsPayload {
     confirmed?: number;
     pending?: number;
   }>;
+  timelineItems?: Array<{
+    date: string;
+    time: string;
+    status: 'pending' | 'confirmed' | 'cancelled' | 'no_show';
+    reason: string;
+  }>;
   demand: {
     topDay: string;
     topDayPct: number;

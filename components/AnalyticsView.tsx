@@ -8,45 +8,81 @@ import {
   Search,
   RefreshCw,
   ExternalLink,
+  ChevronLeft,
+  ChevronRight,
   ChevronDown,
   Check,
   AlertCircle,
-  Filter,
   Sparkles,
+  X,
 } from 'lucide-react';
+import { getWeekMonday, parseBogotaDate, getBogotaDateString } from '@/lib/date-utils';
 import type { SoulmarAnalyticsPayload } from '@/lib/analytics-types';
 
-type ChartRange = '7d' | '4w' | '12m';
-type StatusFilter = 'all' | 'confirmed' | 'pending';
+type TimePeriod = 'semana' | 'mes' | 'año';
+type StatusFilter = 'todos' | 'confirmed' | 'pending' | 'cancelled';
 type RevenueTab = 'current' | 'weekly' | 'monthly';
 
-interface ChartPointInput {
-  key: string;
+interface TimelineAppointment {
+  date: string;
+  time: string;
+  status: 'pending' | 'confirmed' | 'cancelled' | 'no_show';
+  reason: string;
+}
+
+interface PointData {
+  index: number;
   label: string;
   fullLabel: string;
-  value: number;
-  confirmed: number;
-  pending: number;
+  dateKey: string;
+  items: TimelineAppointment[];
 }
+
+const STATUS_PILLS: Array<{ id: StatusFilter; label: string; dotColor?: string }> = [
+  { id: 'todos', label: 'Todas las citas (Fusión)' },
+  { id: 'confirmed', label: 'Confirmadas', dotColor: '#10B981' },
+  { id: 'pending', label: 'Pendientes', dotColor: '#F59E0B' },
+  { id: 'cancelled', label: 'Canceladas', dotColor: '#F43F5E' },
+];
+
+const STATUS_BADGE_MAP: Record<
+  TimelineAppointment['status'],
+  { label: string; cls: string }
+> = {
+  confirmed: {
+    label: 'Confirmada',
+    cls: 'bg-emerald-500/10 text-emerald-700 dark:text-emerald-300 border border-emerald-500/20',
+  },
+  pending: {
+    label: 'Pendiente',
+    cls: 'bg-amber-500/10 text-amber-700 dark:text-amber-300 border border-amber-500/20',
+  },
+  cancelled: {
+    label: 'Cancelada',
+    cls: 'bg-rose-500/10 text-rose-700 dark:text-rose-300 border border-rose-500/20',
+  },
+  no_show: {
+    label: 'No asistió',
+    cls: 'bg-neutral-500/10 text-neutral-600 dark:text-neutral-300 border border-neutral-500/20',
+  },
+};
 
 const formatCOP = (val: number): string => {
   return `$${Math.round(val).toString().replace(/\B(?=(\d{3})+(?!\d))/g, '.')} COP`;
 };
 
-const formatShortDayDate = (ymd: string): string => {
+const formatShortDatePill = (ymd: string): string => {
   if (!ymd) return '';
   const parts = ymd.split('-');
   if (parts.length !== 3) return ymd;
   const d = new Date(
     Date.UTC(parseInt(parts[0], 10), parseInt(parts[1], 10) - 1, parseInt(parts[2], 10), 12, 0, 0)
   );
-  const formatted = new Intl.DateTimeFormat('es-CO', {
-    weekday: 'long',
+  return new Intl.DateTimeFormat('es-CO', {
     day: 'numeric',
     month: 'short',
     timeZone: 'UTC',
   }).format(d);
-  return formatted.charAt(0).toUpperCase() + formatted.slice(1);
 };
 
 const formatSyncTimeBogota = (iso?: string): string => {
@@ -66,29 +102,29 @@ const formatSyncTimeBogota = (iso?: string): string => {
 
 /**
  * Curva cúbica monótona de Fritsch–Carlson (idéntica a DailyPublicationsChart.tsx)
- * para ondas suaves estilo Apple sin sobrepasos debajo del eje base.
+ * para ondas orgánicas suaves sin sobrepasos debajo del eje base.
  */
 function buildFluidMonotonePath(pts: Array<{ x: number; y: number }>): string {
   const n = pts.length;
   if (n === 0) return '';
   if (n === 1) return `M ${pts[0].x} ${pts[0].y}`;
 
-  const slopes: number[] = [];
+  const secants: number[] = [];
   for (let i = 0; i < n - 1; i++) {
     const dx = pts[i + 1].x - pts[i].x;
     const dy = pts[i + 1].y - pts[i].y;
-    slopes.push(dx === 0 ? 0 : dy / dx);
+    secants.push(dx !== 0 ? dy / dx : 0);
   }
 
   const tangents: number[] = [];
   for (let i = 0; i < n; i++) {
     if (i === 0) {
-      tangents.push(slopes[0]);
+      tangents.push(secants[0] || 0);
     } else if (i === n - 1) {
-      tangents.push(slopes[n - 2]);
+      tangents.push(secants[n - 2] || 0);
     } else {
-      const s0 = slopes[i - 1];
-      const s1 = slopes[i];
+      const s0 = secants[i - 1];
+      const s1 = secants[i];
       if (s0 * s1 <= 0) {
         tangents.push(0);
       } else {
@@ -119,15 +155,18 @@ export function AnalyticsView() {
   const [streamConnected, setStreamConnected] = useState<boolean>(false);
   const [error, setError] = useState<string | null>(null);
 
-  // Interactive Controls
-  const [chartRange, setChartRange] = useState<ChartRange>('7d');
-  const [statusFilter, setStatusFilter] = useState<StatusFilter>('all');
+  // Chart Controls (mirroring DailyPublicationsChart.tsx in Tablero)
+  const [period, setPeriod] = useState<TimePeriod>('semana');
+  const [selectedYear, setSelectedYear] = useState<number>(2026);
+  const [selectedStatus, setSelectedStatus] = useState<StatusFilter>('todos');
+  const [hoveredIndex, setHoveredIndex] = useState<number | null>(null);
+  const [selectedIndex, setSelectedIndex] = useState<number | null>(null);
+
+  // Revenue & Popover State
   const [revenueTab, setRevenueTab] = useState<RevenueTab>('current');
   const [selectedMonthKey, setSelectedMonthKey] = useState<string | null>(null);
-  const [hoveredIdx, setHoveredIdx] = useState<number | null>(null);
+  const [openPopover, setOpenPopover] = useState<'month' | 'reasons' | null>(null);
 
-  // Apple Glassmorphic Popovers
-  const [openPopover, setOpenPopover] = useState<'status' | 'month' | 'reasons' | null>(null);
   const containerRef = useRef<HTMLDivElement>(null);
   const revisionRef = useRef<number>(0);
   const flashTimerRef = useRef<number | null>(null);
@@ -186,7 +225,7 @@ export function AnalyticsView() {
     [triggerLiveFlash]
   );
 
-  // 1. Carga inicial + SSE en tiempo real (sub-segundo) + re-sincronización al enfocar ventana
+  // Carga inicial + SSE en tiempo real (sub-segundo) + re-sincronización al enfocar ventana
   useEffect(() => {
     let active = true;
     let eventSource: EventSource | null = null;
@@ -234,7 +273,6 @@ export function AnalyticsView() {
       });
 
       es.onerror = () => {
-        // Reconexión rápida tras cierre natural de ventana serverless (24 s)
         es.close();
         if (eventSource === es) eventSource = null;
         if (active && document.visibilityState === 'visible') {
@@ -243,12 +281,10 @@ export function AnalyticsView() {
       };
     };
 
-    // Carga inicial inmediata y apertura de stream SSE
     fetchAnalytics(false).then(() => {
       if (active) connectStream();
     });
 
-    // Respaldo de consistencia cada 30 s solo si la pestaña está visible
     const fallbackPoll = window.setInterval(() => {
       if (document.visibilityState === 'visible') {
         fetchAnalytics(false);
@@ -282,125 +318,156 @@ export function AnalyticsView() {
     };
   }, [fetchAnalytics, triggerLiveFlash]);
 
-  // Datos normalizados para el gráfico según rango (7d / 4w / 12m) y estado (all / confirmed / pending)
-  const chartSeries: ChartPointInput[] = useMemo(() => {
+  // Agregación de datos idéntica a DailyPublicationsChart.tsx (Semana / Mes / Año + Estado + Año)
+  const pointsData: PointData[] = useMemo(() => {
     if (!data) return [];
 
-    const pickCount = (total: number, confirmed: number, pending: number) => {
-      if (statusFilter === 'confirmed') return confirmed;
-      if (statusFilter === 'pending') return pending;
-      return total;
+    const allItems: TimelineAppointment[] = Array.isArray(data.timelineItems)
+      ? data.timelineItems
+      : [];
+
+    const matchesStatus = (item: TimelineAppointment): boolean => {
+      if (selectedStatus === 'todos') return item.status !== 'cancelled' && item.status !== 'no_show';
+      if (selectedStatus === 'cancelled') {
+        return item.status === 'cancelled' || item.status === 'no_show';
+      }
+      return item.status === selectedStatus;
     };
 
-    if (chartRange === '7d') {
-      return data.chart7Days.map((d) => {
-        const confirmed = d.confirmed ?? d.count;
-        const pending = d.pending ?? 0;
+    const filteredItems = allItems.filter(matchesStatus);
+    const todayStr = data.todayDate || getBogotaDateString();
+    const currentMonday = getWeekMonday(todayStr);
+
+    // Modo A: SEMANA (7 días de la semana operativa lunes-domingo)
+    if (period === 'semana') {
+      const mondayDate = parseBogotaDate(currentMonday);
+      const dayNames = [
+        { short: 'LUN', full: 'Lunes' },
+        { short: 'MAR', full: 'Martes' },
+        { short: 'MIÉ', full: 'Miércoles' },
+        { short: 'JUE', full: 'Jueves' },
+        { short: 'VIE', full: 'Viernes' },
+        { short: 'SÁB', full: 'Sábado' },
+        { short: 'DOM', full: 'Domingo' },
+      ];
+
+      return dayNames.map((dName, idx) => {
+        const d = new Date(mondayDate);
+        d.setUTCDate(mondayDate.getUTCDate() + idx);
+        const dateStr = getBogotaDateString(d);
+        const items = filteredItems.filter((item) => item.date === dateStr);
+
+        const dayNum = d.getUTCDate();
+        const monthShort = new Intl.DateTimeFormat('es-CO', {
+          timeZone: 'UTC',
+          month: 'short',
+        }).format(d);
+
         return {
-          key: d.date,
-          label: d.label.toUpperCase(),
-          fullLabel: formatShortDayDate(d.date),
-          value: pickCount(d.count, confirmed, pending),
-          confirmed,
-          pending,
+          index: idx,
+          label: dName.short,
+          fullLabel: `${dName.full} (${dayNum} ${monthShort} ${d.getUTCFullYear()})`,
+          dateKey: dateStr,
+          items,
         };
       });
     }
 
-    if (chartRange === '4w') {
-      return [...data.revenue.weeklyData].reverse().map((w, idx) => {
-        const total = w.totalCount ?? w.count;
-        const pending = w.pendingCount ?? 0;
+    // Modo B: MES (4 semanas operativas del mes actual en el año seleccionado)
+    if (period === 'mes') {
+      const todayMonthNum = parseInt(todayStr.split('-')[1] || '12', 10);
+      const monthPadded = String(todayMonthNum).padStart(2, '0');
+      const daysInMonth = new Date(Date.UTC(selectedYear, todayMonthNum, 0)).getUTCDate();
+      const monthShort = new Intl.DateTimeFormat('es-CO', {
+        month: 'short',
+        timeZone: 'UTC',
+      })
+        .format(new Date(Date.UTC(selectedYear, todayMonthNum - 1, 15, 12, 0, 0)))
+        .replace(/\.$/, '');
+
+      const weeks = [
+        { label: 'Sem 1', range: `1 - 7 ${monthShort}`, start: 1, end: 7 },
+        { label: 'Sem 2', range: `8 - 14 ${monthShort}`, start: 8, end: 14 },
+        { label: 'Sem 3', range: `15 - 21 ${monthShort}`, start: 15, end: 21 },
+        { label: 'Sem 4', range: `22 - ${daysInMonth} ${monthShort}`, start: 22, end: daysInMonth },
+      ];
+
+      return weeks.map((w, idx) => {
+        const prefix = `${selectedYear}-${monthPadded}`;
+        const items = filteredItems.filter((item) => {
+          if (!item.date.startsWith(prefix)) return false;
+          const day = parseInt(item.date.split('-')[2], 10);
+          return day >= w.start && day <= w.end;
+        });
+
         return {
-          key: `week-${idx}`,
-          label: w.label === 'Esta semana' ? 'ACTUAL' : w.range.split('–')[0]?.trim().toUpperCase() || `S${idx + 1}`,
-          fullLabel: `${w.label} (${w.range})`,
-          value: pickCount(total, w.count, pending),
-          confirmed: w.count,
-          pending,
+          index: idx,
+          label: w.label,
+          fullLabel: `${w.label} (${w.range} ${selectedYear})`,
+          dateKey: `${prefix}-w${idx + 1}`,
+          items,
         };
       });
     }
 
-    return [...data.revenue.monthlyData].reverse().map((m) => {
-      const total = m.totalCount ?? m.count;
-      const pending = m.pendingCount ?? 0;
+    // Modo C: AÑO (12 meses del año seleccionado)
+    const monthNames = [
+      'ENE', 'FEB', 'MAR', 'ABR', 'MAY', 'JUN',
+      'JUL', 'AGO', 'SEP', 'OCT', 'NOV', 'DIC',
+    ];
+    const fullMonthNames = [
+      'Enero', 'Febrero', 'Marzo', 'Abril', 'Mayo', 'Junio',
+      'Julio', 'Agosto', 'Septiembre', 'Octubre', 'Noviembre', 'Diciembre',
+    ];
+
+    return monthNames.map((mShort, idx) => {
+      const monthNumberStr = String(idx + 1).padStart(2, '0');
+      const prefix = `${selectedYear}-${monthNumberStr}`;
+      const items = filteredItems.filter((item) => item.date.startsWith(prefix));
+
       return {
-        key: m.monthKey,
-        label: m.shortLabel || m.label.slice(0, 3).toUpperCase(),
-        fullLabel: m.label,
-        value: pickCount(total, m.count, pending),
-        confirmed: m.count,
-        pending,
+        index: idx,
+        label: mShort,
+        fullLabel: `${fullMonthNames[idx]} ${selectedYear}`,
+        dateKey: prefix,
+        items,
       };
     });
-  }, [data, chartRange, statusFilter]);
+  }, [data, period, selectedYear, selectedStatus]);
 
-  // Geometría SVG responsiva sin barras de desplazamiento (misma estética que DailyPublicationsChart)
-  const svgW = 720;
-  const svgH = 220;
-  const padX = 34;
-  const padTop = 30;
-  const padBottom = 32;
-  const usableH = svgH - padTop - padBottom;
+  const selectedPoint = selectedIndex !== null ? pointsData[selectedIndex] ?? null : null;
+  const hoveredPoint = hoveredIndex !== null ? pointsData[hoveredIndex] ?? null : null;
 
-  const chartPoints = useMemo(() => {
-    if (chartSeries.length === 0) return [];
-    const maxVal = Math.max(...chartSeries.map((d) => d.value), 3);
-    const usableW = svgW - padX * 2;
-    const stepX = chartSeries.length > 1 ? usableW / (chartSeries.length - 1) : 0;
+  // Geometría SVG idéntica a DailyPublicationsChart.tsx
+  const width = 800;
+  const height = 190;
+  const paddingX = 45;
+  const paddingYTop = 40;
+  const paddingYBottom = 45;
+  const chartHeight = height - paddingYTop - paddingYBottom;
 
-    return chartSeries.map((item, idx) => {
-      const x = padX + idx * stepX;
-      const y = padTop + usableH - (item.value / maxVal) * usableH;
-      return { ...item, x, y };
-    });
-  }, [chartSeries, usableH]);
+  const maxVal = Math.max(3, ...pointsData.map((d) => d.items.length));
+  const numPoints = pointsData.length;
+  const stepX = (width - 2 * paddingX) / (numPoints - 1 || 1);
 
-  const wavePath = useMemo(() => buildFluidMonotonePath(chartPoints), [chartPoints]);
-  const areaPath = useMemo(() => {
-    if (chartPoints.length === 0) return '';
-    const baseline = padTop + usableH;
-    return `${wavePath} L ${chartPoints[chartPoints.length - 1].x} ${baseline} L ${chartPoints[0].x} ${baseline} Z`;
-  }, [chartPoints, wavePath, usableH]);
+  const points = useMemo(
+    () =>
+      pointsData.map((d, i) => {
+        const x = paddingX + i * stepX;
+        const yRatio = d.items.length / maxVal;
+        const y = height - paddingYBottom - yRatio * chartHeight;
+        return { x, y, count: d.items.length, data: d };
+      }),
+    [pointsData, stepX, maxVal, chartHeight]
+  );
 
-  const activeStrokeColor =
-    statusFilter === 'confirmed'
-      ? '#10B981'
-      : statusFilter === 'pending'
-      ? '#F59E0B'
-      : '#8DA9C4';
+  const wavePath = useMemo(() => buildFluidMonotonePath(points), [points]);
+  const areaWavePath = useMemo(() => {
+    if (points.length === 0) return '';
+    return `${wavePath} L ${points[points.length - 1].x} ${height - paddingYBottom} L ${points[0].x} ${height - paddingYBottom} Z`;
+  }, [points, wavePath]);
 
-  const statusFilterOptions: Array<{
-    id: StatusFilter;
-    label: string;
-    dot: string;
-    count: number;
-  }> = [
-    {
-      id: 'all',
-      label: 'Todas las citas',
-      dot: '#8DA9C4',
-      count: data?.kpis.totalActiveCount ?? 0,
-    },
-    {
-      id: 'confirmed',
-      label: 'Confirmadas',
-      dot: '#10B981',
-      count: data?.kpis.confirmedCount ?? 0,
-    },
-    {
-      id: 'pending',
-      label: 'Pendientes',
-      dot: '#F59E0B',
-      count: data?.kpis.pendingCount ?? 0,
-    },
-  ];
-
-  const activeStatusMeta =
-    statusFilterOptions.find((o) => o.id === statusFilter) || statusFilterOptions[0];
-
-  // Mes seleccionado para el detalle de Ingresos (por defecto el mes en curso)
+  // Mes seleccionado para el detalle de Ingresos
   const activeRevenueMonth = useMemo(() => {
     if (!data) return null;
     if (selectedMonthKey) {
@@ -493,7 +560,7 @@ export function AnalyticsView() {
             aria-label="Actualizar datos de Analytics"
           >
             <RefreshCw
-              className={`w-3.5 h-3.5 ${refreshing ? 'animate-spin text-[#8DA9C4]' : ''}`}
+              className={`w-3.5 h-3.5 ${refreshing ? 'animate-spin text-[#067EFC]' : ''}`}
               aria-hidden="true"
             />
             <span>{refreshing ? 'Sincronizando' : 'Actualizar'}</span>
@@ -633,252 +700,329 @@ export function AnalyticsView() {
             </article>
           </section>
 
-          {/* 3. VOLUMEN DE CITAS — Gráfica Apple Wave (misma línea de DailyPublicationsChart.tsx) */}
-          <section className="card-perla bg-white dark:bg-[#16161B] p-6 sm:p-7 space-y-6">
+          {/* 3. VOLUMEN DE CITAS — Mismas funcionalidades que Tablero + Fusión Azul Eléctrico (#067EFC) & Lavanda (#A78BF7) */}
+          <section className="card-perla bg-white dark:bg-[#16161B] p-6 sm:p-7 rounded-3xl border border-neutral-200/60 dark:border-white/10 shadow-xs space-y-6">
+            {/* Header con Controles de Periodo (Semana / Mes / Año) y Navegador de Año */}
             <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
               <div>
                 <div className="flex items-center gap-2">
-                  <TrendingUp className="w-4 h-4 text-[#8DA9C4] shrink-0" aria-hidden="true" />
-                  <h2 className="font-bold text-sm sm:text-base text-black dark:text-white tracking-tight font-title">
+                  <TrendingUp className="w-4 h-4 text-[#067EFC] shrink-0" aria-hidden="true" />
+                  <h2 className="font-bold text-sm sm:text-base text-black dark:text-white tracking-tight uppercase font-title">
                     Volumen de Citas
                   </h2>
-                  <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[10px] font-semibold bg-[#EEF3F8] dark:bg-[#8DA9C4]/15 text-[#233B54] dark:text-[#BFD3E6]">
-                    <Sparkles className="w-3 h-3 text-[#8DA9C4]" aria-hidden="true" />
-                    Azul Soulmar
-                  </span>
                 </div>
-                <p className="text-xs text-neutral-500 dark:text-neutral-400 mt-0.5 font-body">
-                  Tendencia de reservas agendadas en soulmar.org. Pasa el cursor sobre un nodo para ver el detalle.
+                <p className="text-xs text-neutral-400 dark:text-neutral-400 mt-0.5 font-body">
+                  Tendencia orgánica de reservas agendadas en soulmar.org. Pasa el cursor sobre un nudo o pulsa para ver el detalle.
                 </p>
               </div>
 
-              {/* Controles Apple: Segmented Control + Popover Glassmorphic de Estado */}
+              {/* Controles estilo Apple: Selector de Periodo (Semana/Mes/Año) y Año (2026+) */}
               <div className="flex flex-wrap items-center gap-2.5">
-                {/* Segmented Control Rango */}
                 <div
                   role="tablist"
-                  aria-label="Rango de tiempo de citas"
-                  className="inline-flex items-center bg-neutral-100 dark:bg-white/[0.06] p-1 rounded-full border border-neutral-200/60 dark:border-white/10"
+                  aria-label="Periodo del gráfico de citas"
+                  className="inline-flex items-center bg-neutral-100 dark:bg-white/[0.06] p-1 rounded-full border border-neutral-200/50 dark:border-white/10"
                 >
-                  {(
-                    [
-                      { id: '7d', label: '7 días' },
-                      { id: '4w', label: '4 semanas' },
-                      { id: '12m', label: '12 meses' },
-                    ] as const
-                  ).map((item) => {
-                    const active = chartRange === item.id;
+                  {(['semana', 'mes', 'año'] as TimePeriod[]).map((p) => {
+                    const active = period === p;
                     return (
                       <button
-                        key={item.id}
+                        key={p}
                         type="button"
                         role="tab"
                         aria-selected={active}
                         onClick={() => {
-                          setChartRange(item.id);
-                          setHoveredIdx(null);
+                          setPeriod(p);
+                          setSelectedIndex(null);
+                          setHoveredIndex(null);
                         }}
-                        className={`px-3 py-1 rounded-full text-xs transition-all cursor-pointer ${
+                        className={`px-3 py-1 rounded-full text-xs font-medium capitalize transition-all cursor-pointer ${
                           active
                             ? 'bg-white text-black dark:bg-white/[0.18] dark:text-white shadow-xs font-semibold'
-                            : 'text-neutral-500 hover:text-black dark:text-neutral-400 dark:hover:text-white font-medium'
+                            : 'text-neutral-500 hover:text-black dark:text-neutral-400 dark:hover:text-white'
                         }`}
                       >
-                        {item.label}
+                        {p}
                       </button>
                     );
                   })}
                 </div>
 
-                {/* Apple Glassmorphic Popover: Estado de citas */}
-                <div className="relative">
+                {/* Navegador de Año (2026 en adelante) */}
+                <div className="inline-flex items-center gap-1.5 bg-neutral-100 dark:bg-white/[0.06] px-2.5 py-1 rounded-full border border-neutral-200/50 dark:border-white/10 text-xs font-semibold text-neutral-800 dark:text-white">
                   <button
                     type="button"
-                    aria-expanded={openPopover === 'status'}
-                    aria-haspopup="listbox"
-                    onClick={() => setOpenPopover(openPopover === 'status' ? null : 'status')}
-                    className={`inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full text-xs font-medium cursor-pointer transition-all select-none active:scale-95 ${
-                      statusFilter !== 'all'
-                        ? 'bg-neutral-900 text-white dark:bg-white dark:text-neutral-900 font-semibold shadow-xs'
-                        : 'bg-neutral-100/90 dark:bg-white/[0.06] hover:bg-neutral-200/80 dark:hover:bg-white/[0.1] text-neutral-800 dark:text-neutral-200 border border-neutral-200/80 dark:border-white/10'
+                    onClick={() => {
+                      setSelectedYear((y) => Math.max(2026, y - 1));
+                      setSelectedIndex(null);
+                    }}
+                    disabled={selectedYear <= 2026}
+                    className={`p-0.5 rounded-full hover:bg-white dark:hover:bg-white/10 dark:text-white transition-colors ${
+                      selectedYear <= 2026 ? 'opacity-30 cursor-not-allowed' : 'cursor-pointer'
                     }`}
+                    title="Año anterior"
+                    aria-label="Año anterior"
                   >
-                    <Filter className="w-3.5 h-3.5 opacity-70" aria-hidden="true" />
-                    <span>{activeStatusMeta.label}</span>
-                    <ChevronDown
-                      className={`w-3.5 h-3.5 opacity-60 transition-transform duration-200 ${
-                        openPopover === 'status' ? 'rotate-180' : ''
-                      }`}
-                      aria-hidden="true"
-                    />
+                    <ChevronLeft className="w-3.5 h-3.5" aria-hidden="true" />
                   </button>
-
-                  {openPopover === 'status' && (
-                    <div
-                      role="listbox"
-                      aria-label="Filtrar por estado de cita"
-                      className="absolute right-0 top-full mt-2 z-50 w-56 rounded-2xl p-1.5 bg-white/95 dark:bg-[#181822]/95 backdrop-blur-2xl border border-black/[0.08] dark:border-white/[0.12] shadow-2xl animate-in fade-in-0 zoom-in-95 duration-150"
-                    >
-                      <div className="px-3 py-1.5 text-[10px] font-semibold uppercase tracking-wider text-neutral-400 dark:text-neutral-500">
-                        Estado de reserva
-                      </div>
-                      {statusFilterOptions.map((opt) => {
-                        const isSelected = statusFilter === opt.id;
-                        return (
-                          <button
-                            key={opt.id}
-                            type="button"
-                            role="option"
-                            aria-selected={isSelected}
-                            onClick={() => {
-                              setStatusFilter(opt.id);
-                              setOpenPopover(null);
-                            }}
-                            className={`w-full flex items-center justify-between px-3 py-2 rounded-xl text-xs transition-colors cursor-pointer text-left ${
-                              isSelected
-                                ? 'bg-neutral-100/90 dark:bg-white/[0.1] text-black dark:text-white font-semibold'
-                                : 'text-neutral-700 dark:text-neutral-300 hover:bg-neutral-100/60 dark:hover:bg-white/[0.06] font-medium'
-                            }`}
-                          >
-                            <div className="flex items-center gap-2.5">
-                              <span
-                                className="w-2 h-2 rounded-full shrink-0"
-                                style={{ backgroundColor: opt.dot }}
-                                aria-hidden="true"
-                              />
-                              <span>{opt.label}</span>
-                            </div>
-                            <div className="flex items-center gap-1.5">
-                              <span className="text-[11px] text-neutral-400 dark:text-neutral-500 tabular-nums">
-                                {opt.count}
-                              </span>
-                              {isSelected && (
-                                <Check className="w-3.5 h-3.5 text-black dark:text-white" aria-hidden="true" />
-                              )}
-                            </div>
-                          </button>
-                        );
-                      })}
-                    </div>
-                  )}
+                  <span className="font-mono text-xs px-1 text-neutral-900 dark:text-white">
+                    {selectedYear}
+                  </span>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setSelectedYear((y) => y + 1);
+                      setSelectedIndex(null);
+                    }}
+                    className="p-0.5 rounded-full hover:bg-white dark:hover:bg-white/10 dark:text-white transition-colors cursor-pointer"
+                    title="Siguiente año"
+                    aria-label="Siguiente año"
+                  >
+                    <ChevronRight className="w-3.5 h-3.5" aria-hidden="true" />
+                  </button>
                 </div>
               </div>
             </div>
 
-            {/* Gráfica SVG sin barras de desplazamiento */}
-            <figure className="relative w-full overflow-visible select-none pt-1">
-              {/* Tooltip flotante Apple Glass */}
-              {hoveredIdx !== null && chartPoints[hoveredIdx] && (
-                <div className="pointer-events-none absolute -top-2 right-0 z-20 px-3.5 py-1.5 rounded-full bg-neutral-950/92 dark:bg-white/95 backdrop-blur-xl text-white dark:text-neutral-950 text-xs font-medium shadow-lg flex items-center gap-2 animate-in fade-in zoom-in-95 duration-150">
-                  <span>{chartPoints[hoveredIdx].fullLabel}</span>
-                  <span className="opacity-40">·</span>
-                  <span className="font-semibold tabular-nums">
-                    {chartPoints[hoveredIdx].value}{' '}
-                    {chartPoints[hoveredIdx].value === 1 ? 'cita' : 'citas'}
-                  </span>
-                </div>
-              )}
+            {/* Selector Horizontal de Estado (mismo patrón que Canal: en Tablero) */}
+            <div className="flex items-center gap-2 overflow-x-auto pb-1 scrollbar-none text-xs">
+              <span className="text-[11px] font-semibold text-neutral-400 dark:text-neutral-400 uppercase tracking-wider shrink-0 mr-1 font-title">
+                Estado:
+              </span>
+              {STATUS_PILLS.map((st) => {
+                const isSelected = selectedStatus === st.id;
+                return (
+                  <button
+                    key={st.id}
+                    type="button"
+                    aria-pressed={isSelected}
+                    onClick={() => {
+                      setSelectedStatus(st.id);
+                      setSelectedIndex(null);
+                    }}
+                    className={`inline-flex items-center gap-1.5 px-3 py-1 rounded-full border transition-all cursor-pointer shrink-0 ${
+                      isSelected
+                        ? 'bg-neutral-900 text-white border-neutral-900 dark:bg-white dark:text-black dark:border-white shadow-2xs font-semibold'
+                        : 'bg-neutral-50 hover:bg-neutral-100 text-neutral-600 border-neutral-200/60 dark:bg-white/[0.05] dark:border-white/10 dark:text-neutral-300 dark:hover:bg-white/[0.1] dark:hover:text-white font-medium'
+                    }`}
+                  >
+                    {st.id === 'todos' ? (
+                      <>
+                        <span className="w-2 h-2 rounded-full bg-[#067EFC]" aria-hidden="true" />
+                        <span className="w-2 h-2 rounded-full bg-[#A78BF7]" aria-hidden="true" />
+                      </>
+                    ) : (
+                      <span
+                        className="w-2 h-2 rounded-full shrink-0"
+                        style={{ backgroundColor: st.dotColor }}
+                        aria-hidden="true"
+                      />
+                    )}
+                    <span>{st.label}</span>
+                  </button>
+                );
+              })}
+            </div>
 
+            {/* Gráfica de Ondas Orgánicas: Fusión Azul Eléctrico (#067EFC) → Lavanda (#A78BF7) */}
+            <figure className="relative w-full overflow-visible select-none pt-2">
               <svg
                 role="img"
-                aria-label="Gráfico de tendencia de volumen de citas agendadas en soulmar.org"
-                viewBox={`0 0 ${svgW} ${svgH}`}
+                aria-label="Gráfico de ondas del volumen de citas agendadas en soulmar.org"
+                viewBox={`0 0 ${width} ${height}`}
                 className="w-full h-auto overflow-visible"
               >
                 <title>Volumen de citas agendadas en soulmar.org</title>
                 <defs>
-                  <linearGradient id="analyticsWaveArea" x1="0" y1="0" x2="0" y2="1">
-                    <stop offset="0%" stopColor={activeStrokeColor} stopOpacity="0.22" />
-                    <stop offset="100%" stopColor={activeStrokeColor} stopOpacity="0.0" />
+                  {/* Fusión oficial secundaria Soulmar: Azul Eléctrico (#067EFC) a Lavanda (#A78BF7) */}
+                  <linearGradient id="waveElectricLavandaStroke" x1="0%" y1="0%" x2="100%" y2="0%">
+                    <stop offset="0%" stopColor="#067EFC" />
+                    <stop offset="100%" stopColor="#A78BF7" />
                   </linearGradient>
-                  <filter id="analyticsNodeShadow" x="-30%" y="-30%" width="160%" height="160%">
-                    <feDropShadow dx="0" dy="2" stdDeviation="2.5" floodColor="#000000" floodOpacity="0.08" />
+
+                  {/* Área translúcida bajo la onda con la misma fusión */}
+                  <linearGradient id="waveElectricLavandaArea" x1="0%" y1="0%" x2="0%" y2="100%">
+                    <stop offset="0%" stopColor="#067EFC" stopOpacity="0.22" />
+                    <stop offset="60%" stopColor="#A78BF7" stopOpacity="0.10" />
+                    <stop offset="100%" stopColor="#A78BF7" stopOpacity="0" />
+                  </linearGradient>
+
+                  {/* Sombra suave estilo Apple para los nodos */}
+                  <filter id="analyticsAppleNodeShadow" x="-30%" y="-30%" width="160%" height="160%">
+                    <feDropShadow dx="0" dy="2" stdDeviation="2.5" floodColor="#067EFC" floodOpacity="0.18" />
                   </filter>
                 </defs>
 
                 {/* Cuadrícula horizontal sutil */}
-                {[0, 1, 2, 3].map((lvl) => {
-                  const y = padTop + (lvl / 3) * usableH;
+                {[0, 1, 2].map((lvl) => {
+                  const y = height - paddingYBottom - (lvl / 2) * chartHeight;
                   return (
                     <line
-                      key={lvl}
-                      x1={padX}
+                      key={`grid-${lvl}`}
+                      x1={paddingX}
                       y1={y}
-                      x2={svgW - padX}
+                      x2={width - paddingX}
                       y2={y}
-                      stroke="#F1F3F5"
+                      stroke="currentColor"
+                      className="text-neutral-200/60 dark:text-white/[0.08]"
                       strokeWidth="1"
                     />
                   );
                 })}
 
-                {/* Área bajo la onda */}
-                {areaPath && <path d={areaPath} fill="url(#analyticsWaveArea)" />}
+                {/* Relleno degradado bajo la onda */}
+                {areaWavePath && <path d={areaWavePath} fill="url(#waveElectricLavandaArea)" />}
 
-                {/* Línea suave */}
+                {/* Línea Orgánica Gruesa Tipo Ondas (Azul Eléctrico → Lavanda) */}
                 {wavePath && (
                   <path
                     d={wavePath}
                     fill="none"
-                    stroke={activeStrokeColor}
-                    strokeWidth="3.2"
+                    stroke="url(#waveElectricLavandaStroke)"
+                    strokeWidth="4.5"
                     strokeLinecap="round"
                     strokeLinejoin="round"
+                    className="transition-all duration-300"
                   />
                 )}
 
-                {/* Nodos interactivos */}
-                {chartPoints.map((p, i) => {
-                  const isHovered = hoveredIdx === i;
+                {/* Nudos interactivos con Hover y Click */}
+                {points.map((pt, idx) => {
+                  const isSelected = selectedIndex === idx;
+                  const isHovered = hoveredIndex === idx;
+                  const pointStroke = idx < numPoints / 2 ? '#067EFC' : '#A78BF7';
+
                   return (
                     <g
-                      key={p.key}
-                      className="cursor-pointer"
-                      onMouseEnter={() => setHoveredIdx(i)}
-                      onMouseLeave={() => setHoveredIdx(null)}
+                      key={`pt-${pt.data.dateKey}`}
+                      className="cursor-pointer group"
+                      onMouseEnter={() => setHoveredIndex(idx)}
+                      onMouseLeave={() => setHoveredIndex(null)}
+                      onClick={() => setSelectedIndex(isSelected ? null : idx)}
                     >
-                      <circle cx={p.x} cy={p.y} r="16" fill="transparent" />
-                      {isHovered && (
+                      {/* Área táctil/hover ampliada */}
+                      <circle cx={pt.x} cy={pt.y} r="22" fill="transparent" />
+
+                      {/* Anillo exterior del nodo */}
+                      <circle
+                        cx={pt.x}
+                        cy={pt.y}
+                        r={isSelected ? '8' : isHovered ? '7' : '5'}
+                        className="fill-white dark:fill-[#16161B] transition-all duration-150"
+                        stroke={pointStroke}
+                        strokeWidth={isSelected ? '3.5' : isHovered ? '3' : '2.5'}
+                        filter="url(#analyticsAppleNodeShadow)"
+                      />
+
+                      {/* Punto central al seleccionar o hacer hover */}
+                      {(isSelected || isHovered) && (
                         <circle
-                          cx={p.x}
-                          cy={p.y}
-                          r="11"
-                          fill={activeStrokeColor}
-                          fillOpacity="0.18"
+                          cx={pt.x}
+                          cy={pt.y}
+                          r={isSelected ? '3' : '2.5'}
+                          className="fill-black dark:fill-white"
                         />
                       )}
-                      <circle
-                        cx={p.x}
-                        cy={p.y}
-                        r={isHovered ? 5.5 : 4.2}
-                        className="fill-white dark:fill-[#16161B] transition-all duration-150"
-                        stroke={activeStrokeColor}
-                        strokeWidth="3"
-                        filter="url(#analyticsNodeShadow)"
-                      />
+
+                      {/* Conteo sobre el nodo */}
                       <text
-                        x={p.x}
-                        y={p.y - 12}
+                        x={pt.x}
+                        y={pt.y - 13}
                         textAnchor="middle"
-                        className="text-[11px] font-semibold fill-neutral-700 dark:fill-neutral-200 tabular-nums"
+                        className={`text-[12px] transition-all font-body ${
+                          isSelected || isHovered
+                            ? 'fill-black dark:fill-white font-bold'
+                            : 'fill-neutral-400 dark:fill-neutral-400 group-hover:fill-neutral-700 dark:group-hover:fill-neutral-200 font-medium'
+                        }`}
                       >
-                        {p.value}
+                        {pt.count}
                       </text>
+
+                      {/* Etiqueta del eje X */}
                       <text
-                        x={p.x}
-                        y={svgH - 6}
+                        x={pt.x}
+                        y={height - paddingYBottom + 22}
                         textAnchor="middle"
-                        className="text-[10px] font-medium fill-neutral-400 dark:fill-neutral-500 tracking-wide"
+                        className={`text-[11px] uppercase tracking-wider font-body transition-colors ${
+                          isSelected || isHovered
+                            ? 'fill-black dark:fill-white font-bold'
+                            : 'fill-neutral-400 dark:fill-neutral-400 group-hover:fill-neutral-600 dark:group-hover:fill-neutral-200 font-medium'
+                        }`}
                       >
-                        {p.label}
+                        {pt.data.label}
                       </text>
                     </g>
                   );
                 })}
               </svg>
 
+              {/* Ventana Emergente Flotante al Lado del Nudo (Hover Tooltip idéntico a Tablero) */}
+              {hoveredPoint && hoveredIndex !== null && points[hoveredIndex] && (
+                <div
+                  className="absolute z-30 pointer-events-none transition-all duration-150 ease-out animate-in fade-in zoom-in-95"
+                  style={{
+                    left: `${(points[hoveredIndex].x / width) * 100}%`,
+                    top: `${(points[hoveredIndex].y / height) * 100}%`,
+                    transform:
+                      hoveredIndex >= points.length - 2
+                        ? 'translate(calc(-100% - 14px), -50%)'
+                        : 'translate(14px, -50%)',
+                  }}
+                >
+                  <div className="bg-white/95 dark:bg-[#1C1C22]/95 backdrop-blur-md rounded-2xl shadow-xl border border-neutral-200/80 dark:border-white/15 p-3.5 min-w-[220px] max-w-[280px] text-left">
+                    <div className="flex items-center justify-between gap-2 mb-1.5 pb-1.5 border-b border-neutral-100 dark:border-white/10">
+                      <span className="font-bold text-xs text-black dark:text-white font-title">
+                        {hoveredPoint.fullLabel}
+                      </span>
+                      <span className="text-[10px] font-mono px-2 py-0.5 rounded-full bg-neutral-100 dark:bg-white/10 text-neutral-700 dark:text-neutral-200 font-bold shrink-0">
+                        {hoveredPoint.items.length}{' '}
+                        {hoveredPoint.items.length === 1 ? 'cita' : 'citas'}
+                      </span>
+                    </div>
+
+                    {hoveredPoint.items.length === 0 ? (
+                      <p className="text-[11px] text-neutral-400 dark:text-neutral-400 py-1 font-body">
+                        Sin citas registradas.
+                      </p>
+                    ) : (
+                      <div className="space-y-1.5 py-0.5">
+                        {hoveredPoint.items.slice(0, 3).map((item, idx) => {
+                          const badge = STATUS_BADGE_MAP[item.status] || STATUS_BADGE_MAP.pending;
+                          return (
+                            <div
+                              key={`${item.date}-${item.time}-${idx}`}
+                              className="flex items-center justify-between gap-2 text-[11px]"
+                            >
+                              <span className="text-neutral-800 dark:text-neutral-200 truncate font-medium font-body">
+                                {item.reason}
+                                {item.time ? ` · ${item.time}` : ''}
+                              </span>
+                              <span
+                                className={`text-[9px] font-semibold px-1.5 py-0.5 rounded shrink-0 ${badge.cls}`}
+                              >
+                                {badge.label}
+                              </span>
+                            </div>
+                          );
+                        })}
+                        {hoveredPoint.items.length > 3 && (
+                          <span className="text-[10px] text-neutral-400 dark:text-neutral-400 italic">
+                            + {hoveredPoint.items.length - 3} más
+                          </span>
+                        )}
+                      </div>
+                    )}
+
+                    <div className="mt-2 pt-1 border-t border-neutral-100 dark:border-white/10 flex items-center gap-1 text-[10px] text-neutral-400 dark:text-neutral-400 font-medium">
+                      <Sparkles className="w-2.5 h-2.5 text-[#067EFC]" aria-hidden="true" />
+                      <span>Haz clic para fijar en el panel inferior</span>
+                    </div>
+                  </div>
+                </div>
+              )}
+
               <figcaption className="sr-only">
-                Tendencia del volumen de citas en soulmar.org filtrada por periodo y estado.
+                Tendencia orgánica del volumen de citas en soulmar.org por semana, mes o año.
               </figcaption>
               <table className="sr-only">
                 <caption>Volumen de citas</caption>
@@ -889,15 +1033,94 @@ export function AnalyticsView() {
                   </tr>
                 </thead>
                 <tbody>
-                  {chartSeries.map((pt) => (
-                    <tr key={pt.key}>
+                  {pointsData.map((pt) => (
+                    <tr key={pt.dateKey}>
                       <td>{pt.fullLabel}</td>
-                      <td>{pt.value}</td>
+                      <td>{pt.items.length}</td>
                     </tr>
                   ))}
                 </tbody>
               </table>
             </figure>
+
+            {/* Ventana Desplegable Inferior al dar Clic en un Nudo (idéntica a Tablero) */}
+            {selectedPoint && (
+              <div className="pt-4 border-t border-neutral-100 dark:border-white/10 animate-in fade-in duration-200">
+                <div className="flex items-center justify-between pb-2.5">
+                  <div className="flex items-center gap-2">
+                    <span className="text-xs font-semibold uppercase tracking-wider text-neutral-400 dark:text-neutral-400 font-title">
+                      {selectedPoint.fullLabel}
+                    </span>
+                    <span className="text-xs text-neutral-300 dark:text-neutral-600">·</span>
+                    <span className="text-xs text-neutral-500 dark:text-neutral-400 font-body">
+                      {selectedPoint.items.length === 0
+                        ? 'Sin citas'
+                        : `${selectedPoint.items.length} ${selectedPoint.items.length === 1 ? 'cita' : 'citas'}`}
+                    </span>
+                  </div>
+
+                  <button
+                    type="button"
+                    onClick={() => setSelectedIndex(null)}
+                    className="text-neutral-400 hover:text-black dark:text-neutral-400 dark:hover:text-white p-1 rounded-full hover:bg-neutral-100 dark:hover:bg-white/10 transition-colors cursor-pointer"
+                    aria-label="Cerrar detalle"
+                  >
+                    <X className="w-3.5 h-3.5" aria-hidden="true" />
+                  </button>
+                </div>
+
+                {selectedPoint.items.length === 0 ? (
+                  <p className="py-4 text-xs text-neutral-400 dark:text-neutral-400 font-body">
+                    No hay citas registradas para esta selección.
+                  </p>
+                ) : (
+                  <div className="divide-y divide-neutral-100/80 dark:divide-white/[0.08]">
+                    {selectedPoint.items.map((item, idx) => {
+                      const badge = STATUS_BADGE_MAP[item.status] || STATUS_BADGE_MAP.pending;
+                      return (
+                        <div
+                          key={`${item.date}-${item.time}-${idx}`}
+                          className="py-3 flex items-center justify-between gap-4 hover:bg-neutral-50/70 dark:hover:bg-white/[0.04] px-2.5 -mx-2.5 rounded-xl transition-colors"
+                        >
+                          <div className="min-w-0 flex items-center gap-3">
+                            <span
+                              className="w-2 h-2 rounded-full shrink-0"
+                              style={{
+                                background:
+                                  'linear-gradient(135deg, #067EFC 0%, #A78BF7 100%)',
+                              }}
+                              aria-hidden="true"
+                            />
+                            <div className="min-w-0">
+                              <span className="text-xs sm:text-sm font-medium text-neutral-900 dark:text-neutral-100 truncate block font-body">
+                                {item.reason}
+                              </span>
+                              <span className="text-[11px] text-neutral-400 dark:text-neutral-500 font-body">
+                                {formatShortDatePill(item.date)}
+                                {item.time ? ` · ${item.time}` : ''}
+                              </span>
+                            </div>
+                          </div>
+
+                          <div className="flex items-center gap-2.5 shrink-0">
+                            {item.status === 'confirmed' && (
+                              <span className="hidden sm:inline text-xs font-semibold text-neutral-600 dark:text-neutral-300 tabular-nums">
+                                {formatCOP(data.revenue.sessionPrice)}
+                              </span>
+                            )}
+                            <span
+                              className={`text-[11px] font-medium px-2.5 py-1 rounded-full font-body ${badge.cls}`}
+                            >
+                              {badge.label}
+                            </span>
+                          </div>
+                        </div>
+                      );
+                    })}
+                  </div>
+                )}
+              </div>
+            )}
           </section>
 
           {/* 4. MÉTRICAS DE DEMANDA (3 TARJETAS .card-perla + POPOVER DE MOTIVOS) */}
@@ -1005,8 +1228,11 @@ export function AnalyticsView() {
                         </div>
                         <div className="h-1.5 w-full rounded-full bg-neutral-100 dark:bg-white/10 overflow-hidden">
                           <div
-                            className="h-full rounded-full bg-[#8DA9C4]"
-                            style={{ width: `${Math.max(8, item.pct)}%` }}
+                            className="h-full rounded-full"
+                            style={{
+                              width: `${Math.max(8, item.pct)}%`,
+                              background: 'linear-gradient(90deg, #067EFC 0%, #A78BF7 100%)',
+                            }}
                           />
                         </div>
                       </div>
@@ -1070,7 +1296,6 @@ export function AnalyticsView() {
             {revenueTab === 'current' && activeRevenueMonth && (
               <div className="flex flex-col md:flex-row md:items-center justify-between gap-6 py-2 animate-in fade-in duration-200">
                 <div className="space-y-2">
-                  {/* Popover selector de mes estilo Apple Glassmorphic */}
                   <div className="relative inline-block">
                     <button
                       type="button"
@@ -1173,7 +1398,7 @@ export function AnalyticsView() {
                   {data.revenue.weeklyData.map((week, idx) => (
                     <div
                       key={idx}
-                      className="p-5 rounded-2xl border border-black/[0.06] dark:border-white/10 bg-[#F9F9FB] dark:bg-white/[0.04] flex flex-col justify-between hover:border-[#8DA9C4]/50 transition-all"
+                      className="p-5 rounded-2xl border border-black/[0.06] dark:border-white/10 bg-[#F9F9FB] dark:bg-white/[0.04] flex flex-col justify-between hover:border-[#067EFC]/40 transition-all"
                     >
                       <div className="space-y-0.5">
                         <span className="text-xs font-semibold text-[#233B54] dark:text-[#BFD3E6] block">
@@ -1220,8 +1445,11 @@ export function AnalyticsView() {
                           </span>
                           <div className="h-1.5 w-full max-w-[240px] rounded-full bg-neutral-100 dark:bg-white/10 overflow-hidden">
                             <div
-                              className="h-full rounded-full bg-[#8DA9C4] transition-all duration-500"
-                              style={{ width: `${widthPct}%` }}
+                              className="h-full rounded-full transition-all duration-500"
+                              style={{
+                                width: `${widthPct}%`,
+                                background: 'linear-gradient(90deg, #067EFC 0%, #A78BF7 100%)',
+                              }}
                             />
                           </div>
                         </div>
