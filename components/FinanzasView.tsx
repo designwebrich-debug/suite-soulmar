@@ -1452,141 +1452,261 @@ export function FinanzasView() {
       </section>
 
       {/* ======================================================================
-          3. MAPA VISUAL DE DISTRIBUCIÓN 100% (Estilo Apple iCloud Storage Bar)
+          3. DISTRIBUCIÓN COMPARATIVA EN ANILLO — ESTILO APPLE RINGS (TABLERO)
           ====================================================================== */}
-      <section className="card-perla bg-white dark:bg-[#16161B] p-6 space-y-4">
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
-          <div>
-            <h2 className="text-sm sm:text-base font-bold text-[#131314] dark:text-white font-title">
-              Distribución de Ganancia Neta
-            </h2>
-            <p className="text-xs text-neutral-500 dark:text-neutral-400 mt-0.5">
-              {hoveredSummary ? (
-                <span className="inline-flex items-center gap-1.5 font-semibold text-[#131314] dark:text-white animate-in fade-in duration-150">
-                  <span
-                    className="w-2 h-2 rounded-full inline-block"
-                    style={{ backgroundColor: hoveredSummary.color }}
-                  />
-                  {hoveredSummary.name}: {hoveredSummary.pct}% · {formatCOP(hoveredSummary.amount)}
-                </span>
-              ) : (
-                <>
-                  {totalAllocatedPct}% distribuido entre Diezmo (10%) y {financeVasijas.length}{' '}
-                  {financeVasijas.length === 1 ? 'vasija' : 'vasijas'} ·{' '}
-                  <strong className="text-[#131314] dark:text-white font-semibold">
-                    {unallocatedPct}% libre ({formatCOP(unallocatedAmount)})
-                  </strong>
-                </>
-              )}
-            </p>
-          </div>
-          <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#131314] dark:text-white bg-[#F5F5F7] dark:bg-white/[0.07] border border-[#DFDEDE]/80 dark:border-white/10 px-3.5 py-1.5 rounded-full tabular-nums w-fit">
-            <span className="text-neutral-400 font-medium">Base neta</span>
-            <span>{formatCOP(netIncome)}</span>
-          </span>
-        </div>
+      <section className="card-perla bg-white dark:bg-[#16161B] p-6 sm:p-7">
+        {(() => {
+          const ringSize = 224;
+          const center = ringSize / 2;
+          const radius = 86;
+          const baseStroke = 20;
+          const circumference = 2 * Math.PI * radius;
 
-        {/* Barra apilada interactiva sin tooltips nativos */}
-        <div
-          className="h-3.5 w-full rounded-full bg-[#F2F2F4] dark:bg-white/[0.08] overflow-hidden flex gap-1 p-0.5"
-          role="img"
-          aria-label={`Distribución del 100% de la ganancia neta: 10% Diezmo, ${customVasijasTotalPct}% en vasijas y ${unallocatedPct}% libre`}
-          onMouseLeave={() => setHoveredAllocationId(null)}
-        >
-          <div
-            onMouseEnter={() => setHoveredAllocationId('tithe')}
-            className={`h-full rounded-full transition-all duration-300 cursor-pointer ${
-              hoveredAllocationId && hoveredAllocationId !== 'tithe' ? 'opacity-40' : 'opacity-100'
-            }`}
-            style={{ width: `${TITHE_PERCENT}%`, backgroundColor: SOULMAR_PALETTE.lavanda }}
-          />
-          {vasijasComputed.map((v) => (
-            <div
-              key={v.id}
-              onMouseEnter={() => setHoveredAllocationId(v.id)}
-              onClick={() => openEditVasija(v)}
-              className={`h-full rounded-full transition-all duration-300 cursor-pointer ${
-                hoveredAllocationId && hoveredAllocationId !== v.id ? 'opacity-40' : 'opacity-100'
-              }`}
-              style={{
-                width: `${v.percentage}%`,
-                backgroundColor: v.color,
-              }}
-            />
-          ))}
-          {unallocatedPct > 0 && (
-            <div
-              onMouseEnter={() => setHoveredAllocationId('free')}
-              onClick={() => openCreateVasija()}
-              className="h-full flex-1 rounded-full bg-transparent cursor-pointer"
-            />
-          )}
-        </div>
+          type RingSlice = {
+            id: string;
+            name: string;
+            pct: number;
+            amount: number;
+            color: string;
+            editable?: (typeof vasijasComputed)[number];
+          };
 
-        {/* Leyenda interactiva en píldoras táctiles */}
-        <div className="flex flex-wrap items-center gap-2 pt-0.5">
-          <div
-            onMouseEnter={() => setHoveredAllocationId('tithe')}
-            onMouseLeave={() => setHoveredAllocationId(null)}
-            className={`inline-flex items-center gap-2 px-3 py-1.5 rounded-full text-xs border transition-all ${
-              hoveredAllocationId === 'tithe'
-                ? 'bg-[#131314] text-white border-[#131314] dark:bg-[#FFFFFF] dark:text-[#131314]'
-                : 'bg-[#F5F5F7] dark:bg-white/[0.06] border-[#DFDEDE]/70 dark:border-white/10 text-[#131314] dark:text-neutral-200'
-            }`}
-          >
-            <span
-              className="w-2.5 h-2.5 rounded-full shrink-0"
-              style={{ backgroundColor: SOULMAR_PALETTE.lavanda }}
-              aria-hidden="true"
-            />
-            <span className="font-semibold">Diezmo</span>
-            <span className="opacity-70 tabular-nums">10% · {formatCOP(titheAmount)}</span>
-          </div>
+          const allocatedSlices: RingSlice[] = [
+            {
+              id: 'tithe',
+              name: 'Diezmo',
+              pct: TITHE_PERCENT,
+              amount: titheAmount,
+              color: SOULMAR_PALETTE.lavanda,
+            },
+            ...vasijasComputed.map((v) => ({
+              id: v.id,
+              name: v.name,
+              pct: v.percentage,
+              amount: v.monthAmount,
+              color: v.color,
+              editable: v,
+            })),
+          ];
 
-          {vasijasComputed.map((v) => {
-            const isHovered = hoveredAllocationId === v.id;
-            return (
-              <button
-                key={v.id}
-                type="button"
-                onMouseEnter={() => setHoveredAllocationId(v.id)}
-                onMouseLeave={() => setHoveredAllocationId(null)}
-                onClick={() => openEditVasija(v)}
-                className={`inline-flex items-center gap-2 px-3 py-1.5 rounded-full text-xs border transition-all cursor-pointer active:scale-95 ${
-                  isHovered
-                    ? 'bg-[#131314] text-white border-[#131314] dark:bg-[#FFFFFF] dark:text-[#131314]'
-                    : 'bg-[#F5F5F7] hover:bg-[#ECECEF] dark:bg-white/[0.06] dark:hover:bg-white/[0.12] border-[#DFDEDE]/70 dark:border-white/10 text-[#131314] dark:text-neutral-200'
-                }`}
-              >
-                <span
-                  className="w-2.5 h-2.5 rounded-full shrink-0 ring-1 ring-black/10"
-                  style={{ backgroundColor: v.color }}
-                  aria-hidden="true"
-                />
-                <span className="font-semibold">{v.name}</span>
-                <span className="opacity-70 tabular-nums">
-                  {v.percentage}% · {formatCOP(v.monthAmount)}
-                </span>
-              </button>
-            );
-          })}
+          const gapPx = allocatedSlices.length > 1 || unallocatedPct > 0 ? 4 : 0;
+          let cumulativeLen = 0;
+          const ringArcs = allocatedSlices.map((slice) => {
+            const rawLen = (slice.pct / 100) * circumference;
+            const drawLen = Math.max(2, rawLen - gapPx);
+            const dashOffset = -cumulativeLen;
+            cumulativeLen += rawLen;
+            return { ...slice, drawLen, dashOffset };
+          });
 
-          {unallocatedPct > 0 && (
-            <button
-              type="button"
-              onMouseEnter={() => setHoveredAllocationId('free')}
-              onMouseLeave={() => setHoveredAllocationId(null)}
-              onClick={() => openCreateVasija()}
-              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs bg-[#C9CAA4]/22 hover:bg-[#C9CAA4]/40 dark:bg-[#C9CAA4]/12 dark:hover:bg-[#C9CAA4]/22 border border-[#C9CAA4]/50 text-[#131314] dark:text-[#E5E6C9] font-medium transition-all cursor-pointer active:scale-95"
-            >
-              <Plus className="w-3 h-3" aria-hidden="true" />
-              <span>Saldo libre</span>
-              <span className="tabular-nums font-semibold">
-                {unallocatedPct}% · {formatCOP(unallocatedAmount)}
-              </span>
-            </button>
-          )}
-        </div>
+          const freeRawLen = (unallocatedPct / 100) * circumference;
+          const freeDrawLen = Math.max(0, freeRawLen - gapPx);
+          const freeDashOffset = -cumulativeLen;
+
+          return (
+            <div className="flex flex-col lg:flex-row items-center lg:items-stretch gap-7 lg:gap-10">
+              {/* IZQUIERDA: Un solo Anillo Comparativo estilo Apple Rings */}
+              <div className="flex flex-col items-center justify-center shrink-0 lg:px-4">
+                <div
+                  className="relative flex items-center justify-center select-none"
+                  style={{ width: ringSize, height: ringSize }}
+                  onMouseLeave={() => setHoveredAllocationId(null)}
+                >
+                  <svg
+                    className="w-full h-full -rotate-90 overflow-visible"
+                    viewBox={`0 0 ${ringSize} ${ringSize}`}
+                    role="img"
+                    aria-label={`Distribución circular de la ganancia neta: ${totalAllocatedPct}% distribuido y ${unallocatedPct}% libre`}
+                  >
+                    {/* Pista base 100% */}
+                    <circle
+                      cx={center}
+                      cy={center}
+                      r={radius}
+                      fill="none"
+                      strokeWidth={baseStroke}
+                      className="stroke-[#ECECEF] dark:stroke-white/[0.08]"
+                    />
+
+                    {/* Arco interactivo de Saldo libre */}
+                    {unallocatedPct > 0 && freeDrawLen > 2 && (
+                      <circle
+                        cx={center}
+                        cy={center}
+                        r={radius}
+                        fill="none"
+                        stroke={SOULMAR_PALETTE.salvia}
+                        strokeWidth={hoveredAllocationId === 'free' ? baseStroke + 3 : baseStroke}
+                        strokeDasharray={`${freeDrawLen} ${circumference - freeDrawLen}`}
+                        strokeDashoffset={freeDashOffset}
+                        strokeLinecap="butt"
+                        opacity={hoveredAllocationId === 'free' ? 0.55 : 0.16}
+                        onMouseEnter={() => setHoveredAllocationId('free')}
+                        onClick={() => openCreateVasija()}
+                        className="transition-all duration-300 ease-out cursor-pointer"
+                      />
+                    )}
+
+                    {/* Arcos de colores (Diezmo + cada Vasija) */}
+                    {ringArcs.map((arc) => {
+                      const isHovered = hoveredAllocationId === arc.id;
+                      const isDimmed = hoveredAllocationId !== null && !isHovered;
+                      return (
+                        <circle
+                          key={arc.id}
+                          cx={center}
+                          cy={center}
+                          r={radius}
+                          fill="none"
+                          stroke={arc.color}
+                          strokeWidth={isHovered ? baseStroke + 3.5 : baseStroke}
+                          strokeDasharray={`${arc.drawLen} ${circumference - arc.drawLen}`}
+                          strokeDashoffset={arc.dashOffset}
+                          strokeLinecap="butt"
+                          opacity={isDimmed ? 0.3 : 1}
+                          onMouseEnter={() => setHoveredAllocationId(arc.id)}
+                          onClick={() => {
+                            if (arc.editable) openEditVasija(arc.editable);
+                          }}
+                          className={`transition-all duration-300 ease-out ${
+                            arc.editable ? 'cursor-pointer' : 'cursor-default'
+                          }`}
+                        />
+                      );
+                    })}
+                  </svg>
+
+                  {/* Centro dinámico del anillo */}
+                  <div className="absolute inset-0 flex flex-col items-center justify-center pointer-events-none text-center px-6">
+                    <span className="text-[10px] uppercase font-bold tracking-[0.14em] text-neutral-400 dark:text-neutral-500 truncate max-w-[128px]">
+                      {hoveredSummary ? hoveredSummary.name : 'Distribuido'}
+                    </span>
+                    <span className="text-3xl sm:text-[34px] font-bold text-[#131314] dark:text-white font-title tabular-nums tracking-tight leading-none mt-1.5">
+                      {hoveredSummary ? `${hoveredSummary.pct}%` : `${totalAllocatedPct}%`}
+                    </span>
+                    <span className="text-[11px] font-medium text-neutral-400 dark:text-neutral-500 tabular-nums mt-1.5">
+                      {hoveredSummary ? formatCOP(hoveredSummary.amount) : formatCOP(netIncome)}
+                    </span>
+                  </div>
+                </div>
+              </div>
+
+              {/* DERECHA: Desglose editorial limpio y aireado */}
+              <div className="flex-1 w-full flex flex-col justify-between gap-4 min-w-0">
+                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 pb-3 border-b border-[#DFDEDE]/60 dark:border-white/10">
+                  <div>
+                    <h2 className="text-base font-bold text-[#131314] dark:text-white font-title">
+                      Distribución de Ganancia Neta
+                    </h2>
+                    <p className="text-xs text-neutral-500 dark:text-neutral-400 mt-0.5">
+                      Comparativa de {activeMonth.label} · pasa el cursor para enfocar cada vasija
+                    </p>
+                  </div>
+                  <div className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-[#F5F5F7] dark:bg-white/[0.06] text-xs tabular-nums w-fit shrink-0">
+                    <span className="text-neutral-400 font-medium">Base neta</span>
+                    <span className="font-bold text-[#131314] dark:text-white">
+                      {formatCOP(netIncome)}
+                    </span>
+                  </div>
+                </div>
+
+                {/* Filas limpias sincronizadas con el círculo */}
+                <div
+                  className="space-y-1"
+                  onMouseLeave={() => setHoveredAllocationId(null)}
+                >
+                  {allocatedSlices.map((slice) => {
+                    const isHovered = hoveredAllocationId === slice.id;
+                    const isEditable = Boolean(slice.editable);
+                    return (
+                      <div
+                        key={slice.id}
+                        role={isEditable ? 'button' : undefined}
+                        tabIndex={isEditable ? 0 : undefined}
+                        onMouseEnter={() => setHoveredAllocationId(slice.id)}
+                        onClick={() => {
+                          if (slice.editable) openEditVasija(slice.editable);
+                        }}
+                        onKeyDown={(e) => {
+                          if (isEditable && (e.key === 'Enter' || e.key === ' ')) {
+                            e.preventDefault();
+                            if (slice.editable) openEditVasija(slice.editable);
+                          }
+                        }}
+                        className={`flex items-center justify-between gap-3 px-3.5 py-2.5 rounded-2xl transition-all ${
+                          isEditable ? 'cursor-pointer' : 'cursor-default'
+                        } ${
+                          isHovered
+                            ? 'bg-[#F5F5F7] dark:bg-white/[0.08]'
+                            : 'hover:bg-[#F5F5F7]/70 dark:hover:bg-white/[0.04]'
+                        }`}
+                      >
+                        <div className="flex items-center gap-3 min-w-0">
+                          <span
+                            className="w-3 h-3 rounded-full shrink-0 ring-1 ring-black/10 dark:ring-white/15"
+                            style={{ backgroundColor: slice.color }}
+                            aria-hidden="true"
+                          />
+                          <span className="text-xs sm:text-sm font-semibold text-[#131314] dark:text-white truncate">
+                            {slice.name}
+                          </span>
+                          {slice.id === 'tithe' && (
+                            <span className="px-2 py-0.5 rounded-full text-[10px] font-semibold bg-[#A78BF7]/16 text-[#131314] dark:text-[#D5C6FF] shrink-0">
+                              Automático
+                            </span>
+                          )}
+                        </div>
+
+                        <div className="flex items-center gap-4 shrink-0 tabular-nums">
+                          <span className="text-xs sm:text-sm font-bold text-[#131314] dark:text-white">
+                            {slice.pct}%
+                          </span>
+                          <span className="text-xs font-medium text-neutral-500 dark:text-neutral-400 min-w-[92px] text-right">
+                            {formatCOP(slice.amount)}
+                          </span>
+                        </div>
+                      </div>
+                    );
+                  })}
+
+                  {/* Fila de Saldo Libre */}
+                  {unallocatedPct > 0 && (
+                    <button
+                      type="button"
+                      onMouseEnter={() => setHoveredAllocationId('free')}
+                      onClick={() => openCreateVasija()}
+                      className={`w-full flex items-center justify-between gap-3 px-3.5 py-2.5 mt-1 rounded-2xl border-t border-[#DFDEDE]/50 dark:border-white/10 transition-all cursor-pointer text-left ${
+                        hoveredAllocationId === 'free'
+                          ? 'bg-[#C9CAA4]/22 dark:bg-[#C9CAA4]/12'
+                          : 'hover:bg-[#C9CAA4]/14 dark:hover:bg-[#C9CAA4]/8'
+                      }`}
+                    >
+                      <div className="flex items-center gap-3 min-w-0">
+                        <span
+                          className="w-3 h-3 rounded-full shrink-0"
+                          style={{ backgroundColor: SOULMAR_PALETTE.salvia }}
+                          aria-hidden="true"
+                        />
+                        <span className="text-xs sm:text-sm font-semibold text-neutral-600 dark:text-neutral-300 truncate">
+                          Saldo libre sin asignar
+                        </span>
+                      </div>
+
+                      <div className="flex items-center gap-4 shrink-0 tabular-nums">
+                        <span className="text-xs sm:text-sm font-bold text-[#131314] dark:text-white">
+                          {unallocatedPct}%
+                        </span>
+                        <span className="text-xs font-medium text-neutral-500 dark:text-neutral-400 min-w-[92px] text-right">
+                          {formatCOP(unallocatedAmount)}
+                        </span>
+                      </div>
+                    </button>
+                  )}
+                </div>
+              </div>
+            </div>
+          );
+        })()}
       </section>
 
       {/* ======================================================================
