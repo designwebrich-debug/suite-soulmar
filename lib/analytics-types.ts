@@ -23,6 +23,7 @@ export interface SoulmarAnalyticsPayload {
     time: string;
     status: 'pending' | 'confirmed' | 'cancelled' | 'no_show';
     reason: string;
+    patientName?: string;
   }>;
   demand: {
     topDay: string;

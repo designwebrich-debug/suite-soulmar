@@ -11,7 +11,6 @@ import {
   ChevronLeft,
   ChevronRight,
   ChevronDown,
-  Check,
   AlertCircle,
   Sparkles,
   X,
@@ -28,7 +27,16 @@ interface TimelineAppointment {
   time: string;
   status: 'pending' | 'confirmed' | 'cancelled' | 'no_show';
   reason: string;
+  patientName?: string;
 }
+
+const getPatientInitials = (name?: string): string => {
+  const clean = (name || '').trim();
+  if (!clean) return 'PS';
+  const parts = clean.split(/\s+/);
+  if (parts.length === 1) return parts[0].slice(0, 2).toUpperCase();
+  return `${parts[0][0] || ''}${parts[parts.length - 1][0] || ''}`.toUpperCase();
+};
 
 interface PointData {
   index: number;
@@ -164,8 +172,8 @@ export function AnalyticsView() {
 
   // Revenue & Popover State
   const [revenueTab, setRevenueTab] = useState<RevenueTab>('current');
-  const [selectedMonthKey, setSelectedMonthKey] = useState<string | null>(null);
-  const [openPopover, setOpenPopover] = useState<'month' | 'reasons' | null>(null);
+  const [activeMonthIndex, setActiveMonthIndex] = useState<number>(0);
+  const [openPopover, setOpenPopover] = useState<'reasons' | null>(null);
 
   const containerRef = useRef<HTMLDivElement>(null);
   const revisionRef = useRef<number>(0);
@@ -467,20 +475,39 @@ export function AnalyticsView() {
     return `${wavePath} L ${points[points.length - 1].x} ${height - paddingYBottom} L ${points[0].x} ${height - paddingYBottom} Z`;
   }, [points, wavePath]);
 
-  // Mes seleccionado para el detalle de Ingresos
-  const activeRevenueMonth = useMemo(() => {
-    if (!data) return null;
-    if (selectedMonthKey) {
-      const match = data.revenue.monthlyData.find((m) => m.monthKey === selectedMonthKey);
-      if (match) return match;
+  // Mes seleccionado para el detalle de Ingresos (inline Apple stepper, 0 = mes en curso)
+  const monthlyList = data?.revenue?.monthlyData || [];
+  const safeMonthIndex = Math.min(activeMonthIndex, Math.max(0, monthlyList.length - 1));
+  const activeRevenueMonth = monthlyList[safeMonthIndex] || null;
+  const prevRevenueMonth = monthlyList[safeMonthIndex + 1] || null;
+
+  const monthDelta = useMemo(() => {
+    if (!activeRevenueMonth || !prevRevenueMonth) return null;
+    const curr = activeRevenueMonth.revenue;
+    const prev = prevRevenueMonth.revenue;
+    const prevShort = (prevRevenueMonth.shortLabel || prevRevenueMonth.label.slice(0, 3)).toLowerCase();
+    if (curr === 0 && prev === 0) return null;
+    if (prev === 0 && curr > 0) {
+      return { label: `Nuevo vs ${prevShort}`, tone: 'up' as const };
     }
-    return data.revenue.monthlyData[0] || null;
-  }, [data, selectedMonthKey]);
+    const diffPct = Math.round(((curr - prev) / prev) * 100);
+    if (diffPct === 0) {
+      return { label: `Igual vs ${prevShort}`, tone: 'flat' as const };
+    }
+    return {
+      label: `${diffPct > 0 ? '+' : ''}${diffPct}% vs ${prevShort}`,
+      tone: diffPct > 0 ? ('up' as const) : ('down' as const),
+    };
+  }, [activeRevenueMonth, prevRevenueMonth]);
+
+  const maxWeeklyRevenue = useMemo(() => {
+    const weeks = data?.revenue?.weeklyData || [];
+    return Math.max(...weeks.map((w) => w.revenue), 120000);
+  }, [data?.revenue?.weeklyData]);
 
   const maxMonthlyRevenue = useMemo(() => {
-    const months = data?.revenue?.monthlyData || [];
-    return Math.max(...months.map((m) => m.revenue), 120000);
-  }, [data?.revenue?.monthlyData]);
+    return Math.max(...monthlyList.map((m) => m.revenue), 120000);
+  }, [monthlyList]);
 
   return (
     <div ref={containerRef} className="space-y-6 animate-in fade-in duration-200">
@@ -832,7 +859,6 @@ export function AnalyticsView() {
                 viewBox={`0 0 ${width} ${height}`}
                 className="w-full h-auto overflow-visible"
               >
-                <title>Volumen de citas agendadas en soulmar.org</title>
                 <defs>
                   {/* Fusión oficial secundaria Soulmar: Azul Eléctrico (#067EFC) a Lavanda (#A78BF7) */}
                   <linearGradient id="waveElectricLavandaStroke" x1="0%" y1="0%" x2="100%" y2="0%">
@@ -985,20 +1011,25 @@ export function AnalyticsView() {
                         Sin citas registradas.
                       </p>
                     ) : (
-                      <div className="space-y-1.5 py-0.5">
+                      <div className="space-y-2 py-0.5">
                         {hoveredPoint.items.slice(0, 3).map((item, idx) => {
                           const badge = STATUS_BADGE_MAP[item.status] || STATUS_BADGE_MAP.pending;
                           return (
                             <div
                               key={`${item.date}-${item.time}-${idx}`}
-                              className="flex items-center justify-between gap-2 text-[11px]"
+                              className="flex items-start justify-between gap-2.5 text-[11px]"
                             >
-                              <span className="text-neutral-800 dark:text-neutral-200 truncate font-medium font-body">
-                                {item.reason}
-                                {item.time ? ` · ${item.time}` : ''}
-                              </span>
+                              <div className="min-w-0">
+                                <span className="text-neutral-900 dark:text-white truncate font-semibold block font-body leading-tight">
+                                  {item.patientName || 'Paciente Soulmar'}
+                                </span>
+                                <span className="text-[10px] text-neutral-500 dark:text-neutral-400 truncate block font-body">
+                                  {item.reason}
+                                  {item.time ? ` · ${item.time}` : ''}
+                                </span>
+                              </div>
                               <span
-                                className={`text-[9px] font-semibold px-1.5 py-0.5 rounded shrink-0 ${badge.cls}`}
+                                className={`text-[9px] font-semibold px-1.5 py-0.5 rounded shrink-0 mt-0.5 ${badge.cls}`}
                               >
                                 {badge.label}
                               </span>
@@ -1006,7 +1037,7 @@ export function AnalyticsView() {
                           );
                         })}
                         {hoveredPoint.items.length > 3 && (
-                          <span className="text-[10px] text-neutral-400 dark:text-neutral-400 italic">
+                          <span className="text-[10px] text-neutral-400 dark:text-neutral-400 italic block">
                             + {hoveredPoint.items.length - 3} más
                           </span>
                         )}
@@ -1077,6 +1108,7 @@ export function AnalyticsView() {
                   <div className="divide-y divide-neutral-100/80 dark:divide-white/[0.08]">
                     {selectedPoint.items.map((item, idx) => {
                       const badge = STATUS_BADGE_MAP[item.status] || STATUS_BADGE_MAP.pending;
+                      const patientLabel = item.patientName || 'Paciente Soulmar';
                       return (
                         <div
                           key={`${item.date}-${item.time}-${idx}`}
@@ -1084,18 +1116,25 @@ export function AnalyticsView() {
                         >
                           <div className="min-w-0 flex items-center gap-3">
                             <span
-                              className="w-2 h-2 rounded-full shrink-0"
+                              className="w-8 h-8 rounded-full shrink-0 flex items-center justify-center text-[11px] font-bold text-white shadow-2xs"
                               style={{
                                 background:
                                   'linear-gradient(135deg, #067EFC 0%, #A78BF7 100%)',
                               }}
                               aria-hidden="true"
-                            />
+                            >
+                              {getPatientInitials(patientLabel)}
+                            </span>
                             <div className="min-w-0">
-                              <span className="text-xs sm:text-sm font-medium text-neutral-900 dark:text-neutral-100 truncate block font-body">
-                                {item.reason}
-                              </span>
-                              <span className="text-[11px] text-neutral-400 dark:text-neutral-500 font-body">
+                              <div className="flex items-center gap-2 flex-wrap">
+                                <span className="text-xs sm:text-sm font-semibold text-neutral-900 dark:text-white truncate font-body">
+                                  {patientLabel}
+                                </span>
+                                <span className="text-[10px] font-medium px-2 py-0.5 rounded-full bg-neutral-100 dark:bg-white/[0.08] text-neutral-600 dark:text-neutral-300 truncate max-w-[200px]">
+                                  {item.reason}
+                                </span>
+                              </div>
+                              <span className="text-[11px] text-neutral-400 dark:text-neutral-500 font-body block mt-0.5">
                                 {formatShortDatePill(item.date)}
                                 {item.time ? ` · ${item.time}` : ''}
                               </span>
@@ -1292,73 +1331,79 @@ export function AnalyticsView() {
               </div>
             </div>
 
-            {/* Tab 1: Mes Actual (con selector glassmorphic de cualquier mes) */}
+            {/* Tab 1: Mes Actual — Apple Inline Stepper (cero menús desplegables que tapen o se corten) */}
             {revenueTab === 'current' && activeRevenueMonth && (
               <div className="flex flex-col md:flex-row md:items-center justify-between gap-6 py-2 animate-in fade-in duration-200">
-                <div className="space-y-2">
-                  <div className="relative inline-block">
-                    <button
-                      type="button"
-                      aria-expanded={openPopover === 'month'}
-                      aria-haspopup="listbox"
-                      onClick={() => setOpenPopover(openPopover === 'month' ? null : 'month')}
-                      className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-semibold bg-[#EEF3F8] dark:bg-[#8DA9C4]/15 text-[#233B54] dark:text-[#BFD3E6] border border-[#8DA9C4]/25 hover:bg-[#E2ECF5] dark:hover:bg-[#8DA9C4]/25 transition-colors cursor-pointer"
-                    >
-                      <span>{activeRevenueMonth.label}</span>
-                      <ChevronDown
-                        className={`w-3.5 h-3.5 transition-transform duration-200 ${
-                          openPopover === 'month' ? 'rotate-180' : ''
+                <div className="space-y-3">
+                  {/* Navegador de mes inline estilo Apple Calendar / Apple Card */}
+                  <div className="flex items-center flex-wrap gap-2">
+                    <div className="inline-flex items-center gap-1 bg-neutral-100 dark:bg-white/[0.06] p-1 rounded-full border border-neutral-200/60 dark:border-white/10">
+                      <button
+                        type="button"
+                        onClick={() =>
+                          setActiveMonthIndex((i) => Math.min(monthlyList.length - 1, i + 1))
+                        }
+                        disabled={safeMonthIndex >= monthlyList.length - 1}
+                        className={`w-6 h-6 rounded-full flex items-center justify-center transition-colors ${
+                          safeMonthIndex >= monthlyList.length - 1
+                            ? 'opacity-30 cursor-not-allowed text-neutral-400'
+                            : 'text-neutral-700 dark:text-neutral-200 hover:bg-white dark:hover:bg-white/15 cursor-pointer'
                         }`}
-                        aria-hidden="true"
-                      />
-                    </button>
-
-                    {openPopover === 'month' && (
-                      <div
-                        role="listbox"
-                        aria-label="Seleccionar mes de ingresos"
-                        className="absolute left-0 top-full mt-2 z-50 w-64 max-h-72 overflow-y-auto rounded-2xl p-1.5 bg-white/95 dark:bg-[#181822]/95 backdrop-blur-2xl border border-black/[0.08] dark:border-white/[0.12] shadow-2xl animate-in fade-in-0 zoom-in-95 duration-150"
+                        title="Mes anterior"
+                        aria-label="Ver mes anterior"
                       >
-                        <div className="px-3 py-1.5 text-[10px] font-semibold uppercase tracking-wider text-neutral-400 dark:text-neutral-500">
-                          Últimos 12 meses
-                        </div>
-                        {data.revenue.monthlyData.map((m) => {
-                          const isSelected = m.monthKey === activeRevenueMonth.monthKey;
-                          return (
-                            <button
-                              key={m.monthKey}
-                              type="button"
-                              role="option"
-                              aria-selected={isSelected}
-                              onClick={() => {
-                                setSelectedMonthKey(m.monthKey);
-                                setOpenPopover(null);
-                              }}
-                              className={`w-full flex items-center justify-between px-3 py-2 rounded-xl text-xs transition-colors cursor-pointer text-left ${
-                                isSelected
-                                  ? 'bg-neutral-100/90 dark:bg-white/[0.1] text-black dark:text-white font-semibold'
-                                  : 'text-neutral-700 dark:text-neutral-300 hover:bg-neutral-100/60 dark:hover:bg-white/[0.06] font-medium'
-                              }`}
-                            >
-                              <span>{m.label}</span>
-                              <div className="flex items-center gap-1.5">
-                                <span className="text-[11px] text-neutral-400 dark:text-neutral-500 tabular-nums">
-                                  {formatCOP(m.revenue)}
-                                </span>
-                                {isSelected && (
-                                  <Check className="w-3.5 h-3.5 text-black dark:text-white" aria-hidden="true" />
-                                )}
-                              </div>
-                            </button>
-                          );
-                        })}
-                      </div>
+                        <ChevronLeft className="w-3.5 h-3.5" aria-hidden="true" />
+                      </button>
+
+                      <span className="px-2.5 text-xs font-semibold text-black dark:text-white min-w-[132px] text-center select-none">
+                        {activeRevenueMonth.label}
+                      </span>
+
+                      <button
+                        type="button"
+                        onClick={() => setActiveMonthIndex((i) => Math.max(0, i - 1))}
+                        disabled={safeMonthIndex <= 0}
+                        className={`w-6 h-6 rounded-full flex items-center justify-center transition-colors ${
+                          safeMonthIndex <= 0
+                            ? 'opacity-30 cursor-not-allowed text-neutral-400'
+                            : 'text-neutral-700 dark:text-neutral-200 hover:bg-white dark:hover:bg-white/15 cursor-pointer'
+                        }`}
+                        title="Mes siguiente"
+                        aria-label="Ver mes siguiente"
+                      >
+                        <ChevronRight className="w-3.5 h-3.5" aria-hidden="true" />
+                      </button>
+                    </div>
+
+                    {safeMonthIndex > 0 && (
+                      <button
+                        type="button"
+                        onClick={() => setActiveMonthIndex(0)}
+                        className="px-2.5 py-1 rounded-full text-[11px] font-semibold text-[#067EFC] bg-[#067EFC]/10 hover:bg-[#067EFC]/15 transition-colors cursor-pointer"
+                      >
+                        Mes actual
+                      </button>
+                    )}
+
+                    {monthDelta && (
+                      <span
+                        className={`inline-flex items-center px-2.5 py-1 rounded-full text-[11px] font-medium tabular-nums ${
+                          monthDelta.tone === 'up'
+                            ? 'bg-emerald-500/10 text-emerald-700 dark:text-emerald-300'
+                            : monthDelta.tone === 'down'
+                            ? 'bg-rose-500/10 text-rose-700 dark:text-rose-300'
+                            : 'bg-neutral-100 dark:bg-white/[0.08] text-neutral-500 dark:text-neutral-400'
+                        }`}
+                      >
+                        {monthDelta.label}
+                      </span>
                     )}
                   </div>
 
-                  <p className="text-4xl sm:text-5xl font-bold text-black dark:text-white font-title tabular-nums tracking-tight">
+                  <p className="text-4xl sm:text-5xl font-bold text-black dark:text-white font-title tabular-nums tracking-tight leading-none">
                     {formatCOP(activeRevenueMonth.revenue)}
                   </p>
+
                   <p className="text-xs text-neutral-500 dark:text-neutral-400">
                     Histórico total confirmado:{' '}
                     <span className="font-semibold text-neutral-700 dark:text-neutral-200 tabular-nums">
@@ -1395,49 +1440,77 @@ export function AnalyticsView() {
                   Desglose semanal de sesiones confirmadas (últimos 30 días)
                 </p>
                 <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-                  {data.revenue.weeklyData.map((week, idx) => (
-                    <div
-                      key={idx}
-                      className="p-5 rounded-2xl border border-black/[0.06] dark:border-white/10 bg-[#F9F9FB] dark:bg-white/[0.04] flex flex-col justify-between hover:border-[#067EFC]/40 transition-all"
-                    >
-                      <div className="space-y-0.5">
-                        <span className="text-xs font-semibold text-[#233B54] dark:text-[#BFD3E6] block">
-                          {week.label}
-                        </span>
-                        <span className="text-[11px] text-neutral-400 dark:text-neutral-500 block">
-                          {week.range}
-                        </span>
+                  {data.revenue.weeklyData.map((week, idx) => {
+                    const barPct =
+                      week.revenue > 0
+                        ? Math.max(10, Math.round((week.revenue / maxWeeklyRevenue) * 100))
+                        : 0;
+                    return (
+                      <div
+                        key={idx}
+                        className="p-5 rounded-2xl border border-black/[0.06] dark:border-white/10 bg-[#F9F9FB] dark:bg-white/[0.04] flex flex-col justify-between gap-4 hover:border-[#067EFC]/40 transition-all"
+                      >
+                        <div className="space-y-0.5">
+                          <span className="text-xs font-semibold text-[#233B54] dark:text-[#BFD3E6] block">
+                            {week.label}
+                          </span>
+                          <span className="text-[11px] text-neutral-400 dark:text-neutral-500 block">
+                            {week.range}
+                          </span>
+                        </div>
+                        <div className="space-y-2">
+                          <div className="space-y-0.5">
+                            <span className="text-lg font-bold text-black dark:text-white font-title block tabular-nums">
+                              {formatCOP(week.revenue)}
+                            </span>
+                            <span className="text-[11px] text-neutral-500 dark:text-neutral-400 block tabular-nums">
+                              {week.count}{' '}
+                              {week.count === 1 ? 'sesión confirmada' : 'sesiones confirmadas'}
+                            </span>
+                          </div>
+                          <div className="h-1.5 w-full rounded-full bg-neutral-200/70 dark:bg-white/10 overflow-hidden">
+                            <div
+                              className="h-full rounded-full transition-all duration-500"
+                              style={{
+                                width: `${barPct}%`,
+                                background: 'linear-gradient(90deg, #067EFC 0%, #A78BF7 100%)',
+                              }}
+                            />
+                          </div>
+                        </div>
                       </div>
-                      <div className="mt-4 space-y-0.5">
-                        <span className="text-lg font-bold text-black dark:text-white font-title block tabular-nums">
-                          {formatCOP(week.revenue)}
-                        </span>
-                        <span className="text-[11px] text-neutral-500 dark:text-neutral-400 block tabular-nums">
-                          {week.count} {week.count === 1 ? 'sesión confirmada' : 'sesiones confirmadas'}
-                        </span>
-                      </div>
-                    </div>
-                  ))}
+                    );
+                  })}
                 </div>
               </div>
             )}
 
-            {/* Tab 3: Mensual (12M) */}
+            {/* Tab 3: Mensual (12M) — Clic en cualquier mes abre su vista detallada */}
             {revenueTab === 'monthly' && (
               <div className="space-y-3 animate-in fade-in duration-200">
                 <p className="text-xs font-medium text-neutral-500 dark:text-neutral-400">
-                  Evolución mensual de ingresos (últimos 12 meses)
+                  Evolución mensual de ingresos (últimos 12 meses) · Haz clic en un mes para inspeccionarlo
                 </p>
                 <div className="max-h-[320px] overflow-y-auto rounded-2xl border border-black/[0.06] dark:border-white/10 divide-y divide-black/[0.05] dark:divide-white/10">
-                  {data.revenue.monthlyData.map((month) => {
+                  {data.revenue.monthlyData.map((month, idx) => {
                     const widthPct =
                       month.revenue > 0
                         ? Math.max(6, Math.round((month.revenue / maxMonthlyRevenue) * 100))
                         : 0;
+                    const isSelected = idx === safeMonthIndex;
                     return (
-                      <div
+                      <button
                         key={month.monthKey}
-                        className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 p-4 bg-white dark:bg-[#16161B] hover:bg-[#F9F9FB] dark:hover:bg-white/[0.04] transition-colors"
+                        type="button"
+                        onClick={() => {
+                          setActiveMonthIndex(idx);
+                          setRevenueTab('current');
+                        }}
+                        className={`w-full text-left flex flex-col sm:flex-row sm:items-center justify-between gap-2 p-4 transition-colors cursor-pointer group ${
+                          isSelected
+                            ? 'bg-[#EEF3F8]/60 dark:bg-[#067EFC]/[0.08]'
+                            : 'bg-white dark:bg-[#16161B] hover:bg-[#F9F9FB] dark:hover:bg-white/[0.04]'
+                        }`}
                       >
                         <div className="space-y-1.5 flex-1 min-w-0">
                           <span className="text-xs font-semibold text-black dark:text-white block">
@@ -1453,15 +1526,19 @@ export function AnalyticsView() {
                             />
                           </div>
                         </div>
-                        <div className="flex items-center justify-between sm:justify-end gap-6">
+                        <div className="flex items-center justify-between sm:justify-end gap-4">
                           <span className="text-xs text-neutral-400 dark:text-neutral-500 tabular-nums">
                             {month.count} {month.count === 1 ? 'sesión' : 'sesiones'}
                           </span>
                           <span className="text-sm font-bold text-black dark:text-white font-title tabular-nums min-w-[116px] text-right">
                             {formatCOP(month.revenue)}
                           </span>
+                          <ChevronRight
+                            className="w-4 h-4 text-neutral-300 dark:text-neutral-600 group-hover:text-black dark:group-hover:text-white group-hover:translate-x-0.5 transition-all shrink-0 hidden sm:block"
+                            aria-hidden="true"
+                          />
                         </div>
-                      </div>
+                      </button>
                     );
                   })}
                 </div>
