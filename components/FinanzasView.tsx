@@ -273,6 +273,54 @@ function VasijaProgressRing({
   );
 }
 
+/** Construye un sector circular de anillo (donut) con las 4 esquinas suavemente redondeadas (estilo Apple Charts) */
+function buildRoundedDonutArcPath(
+  cx: number,
+  cy: number,
+  innerR: number,
+  outerR: number,
+  startDeg: number,
+  endDeg: number,
+  cornerRadius = 6
+): string {
+  const spanDeg = endDeg - startDeg;
+  if (spanDeg <= 0.1) return '';
+
+  const degToRad = (d: number) => ((d - 90) * Math.PI) / 180;
+  const pt = (r: number, rad: number) => `${(cx + r * Math.cos(rad)).toFixed(2)} ${(cy + r * Math.sin(rad)).toFixed(2)}`;
+
+  const startRad = degToRad(startDeg);
+  const endRad = degToRad(endDeg);
+  const spanRad = endRad - startRad;
+  const thickness = outerR - innerR;
+
+  // Limita el radio de esquina de forma segura para segmentos pequeños
+  const cr = Math.max(0, Math.min(cornerRadius, thickness / 2.2, (spanRad * innerR) / 2.4));
+  const dOut = cr / outerR;
+  const dIn = cr / innerR;
+
+  const outStart = startRad + dOut;
+  const outEnd = endRad - dOut;
+  const inStart = startRad + dIn;
+  const inEnd = endRad - dIn;
+
+  const largeArcOut = outEnd - outStart > Math.PI ? 1 : 0;
+  const largeArcIn = inEnd - inStart > Math.PI ? 1 : 0;
+
+  return [
+    `M ${pt(outerR, outStart)}`,
+    `A ${outerR} ${outerR} 0 ${largeArcOut} 1 ${pt(outerR, outEnd)}`,
+    `Q ${pt(outerR, endRad)} ${pt(outerR - cr, endRad)}`,
+    `L ${pt(innerR + cr, endRad)}`,
+    `Q ${pt(innerR, endRad)} ${pt(innerR, inEnd)}`,
+    `A ${innerR} ${innerR} 0 ${largeArcIn} 0 ${pt(innerR, inStart)}`,
+    `Q ${pt(innerR, startRad)} ${pt(innerR + cr, startRad)}`,
+    `L ${pt(outerR - cr, startRad)}`,
+    `Q ${pt(outerR, startRad)} ${pt(outerR, outStart)}`,
+    'Z',
+  ].join(' ');
+}
+
 /** Calendario Apple Glassmorphic en español (reemplaza 100% al <input type="date"> nativo) */
 function AppleDatePopover({
   value,
@@ -1452,15 +1500,15 @@ export function FinanzasView() {
       </section>
 
       {/* ======================================================================
-          3. DISTRIBUCIÓN COMPARATIVA EN ANILLO — ESTILO APPLE RINGS (TABLERO)
+          3. DISTRIBUCIÓN COMPARATIVA 50/50 — ANILLO CON ESQUINAS SUAVEMENTE REDONDEADAS
           ====================================================================== */}
       <section className="card-perla bg-white dark:bg-[#16161B] p-6 sm:p-8">
         {(() => {
-          const ringSize = 276;
+          const ringSize = 320;
           const center = ringSize / 2;
-          const radius = 112;
-          const baseStroke = 22;
-          const circumference = 2 * Math.PI * radius;
+          const outerR = 142;
+          const innerR = 110;
+          const cornerRadius = 6;
 
           type RingSlice = {
             id: string;
@@ -1492,94 +1540,83 @@ export function FinanzasView() {
             })),
           ];
 
-          // Geometría líquida 100% redondeada (strokeLinecap="round"):
-          // Cada extremo redondeado sobresale baseStroke/2; restamos baseStroke + gap para separación perfecta
-          const segmentCount = allocatedSlices.length + (unallocatedPct > 0 ? 1 : 0);
-          const liquidGap = segmentCount > 1 ? 6 : 0;
-          const totalInset = segmentCount > 1 ? baseStroke + liquidGap : 0;
-          const startInset = totalInset / 2;
+          const allSegmentsCount = allocatedSlices.length + (unallocatedPct > 0 ? 1 : 0);
+          const gapDeg = allSegmentsCount > 1 ? 1.8 : 0;
 
-          let cumulativeLen = 0;
+          let currentDeg = 0;
           const ringArcs = allocatedSlices.map((slice) => {
-            const rawLen = (slice.pct / 100) * circumference;
-            const isTiny = rawLen <= totalInset + 1;
-            const drawLen = isTiny ? 0.1 : rawLen - totalInset;
-            const startPos = isTiny ? cumulativeLen + rawLen / 2 : cumulativeLen + startInset;
-            cumulativeLen += rawLen;
-            return { ...slice, drawLen, dashOffset: -startPos };
+            const sweepDeg = (slice.pct / 100) * 360;
+            const startDeg = currentDeg + gapDeg / 2;
+            const endDeg = currentDeg + sweepDeg - gapDeg / 2;
+            currentDeg += sweepDeg;
+            return {
+              ...slice,
+              startDeg,
+              endDeg: Math.max(startDeg + 0.6, endDeg),
+            };
           });
 
-          const freeRawLen = (unallocatedPct / 100) * circumference;
-          const freeIsTiny = freeRawLen <= totalInset + 1;
-          const freeDrawLen = freeRawLen > 0 ? (freeIsTiny ? 0.1 : freeRawLen - totalInset) : 0;
-          const freeStartPos = freeIsTiny ? cumulativeLen + freeRawLen / 2 : cumulativeLen + startInset;
+          const freeSweepDeg = (unallocatedPct / 100) * 360;
+          const freeStartDeg = currentDeg + gapDeg / 2;
+          const freeEndDeg = Math.max(freeStartDeg + 0.6, currentDeg + freeSweepDeg - gapDeg / 2);
 
           return (
-            <div className="grid grid-cols-1 lg:grid-cols-[296px_minmax(0,1fr)] items-center gap-8 lg:gap-10">
-              {/* IZQUIERDA: Gran Anillo Comparativo Líquido ocupando todo el espacio */}
-              <div className="flex items-center justify-center w-full">
+            <div className="grid grid-cols-1 lg:grid-cols-2 items-center gap-8 lg:gap-0">
+              {/* MITAD IZQUIERDA (50% EXACTO): Gráfica circular ocupando todo su espacio */}
+              <div className="flex items-center justify-center w-full lg:pr-10 lg:border-r lg:border-[#DFDEDE]/60 dark:lg:border-white/10">
                 <div
-                  className="relative flex items-center justify-center select-none w-full max-w-[276px] aspect-square"
+                  className="relative flex items-center justify-center select-none w-full max-w-[320px] aspect-square"
                   onMouseLeave={() => setHoveredAllocationId(null)}
                 >
                   <svg
-                    className="w-full h-full -rotate-90 overflow-visible"
+                    className="w-full h-full overflow-visible"
                     viewBox={`0 0 ${ringSize} ${ringSize}`}
                     role="img"
                     aria-label={`Distribución circular de la ganancia neta: ${totalAllocatedPct}% distribuido y ${unallocatedPct}% libre`}
                   >
-                    {/* Pista circular continua de fondo */}
-                    <circle
-                      cx={center}
-                      cy={center}
-                      r={radius}
-                      fill="none"
-                      strokeWidth={baseStroke}
-                      className="stroke-[#F0F0F3] dark:stroke-white/[0.07]"
-                    />
-
-                    {/* Arco redondeado líquido de Saldo libre */}
-                    {unallocatedPct > 0 && freeRawLen > 0 && (
-                      <circle
-                        cx={center}
-                        cy={center}
-                        r={radius}
-                        fill="none"
-                        stroke={SOULMAR_PALETTE.salvia}
-                        strokeWidth={hoveredAllocationId === 'free' ? baseStroke + 3 : baseStroke}
-                        strokeDasharray={`${freeDrawLen} ${circumference}`}
-                        strokeDashoffset={-freeStartPos}
-                        strokeLinecap="round"
+                    {/* Segmento de Saldo libre con esquinas suavemente redondeadas */}
+                    {unallocatedPct > 0 && freeSweepDeg > 0.5 && (
+                      <path
+                        d={buildRoundedDonutArcPath(
+                          center,
+                          center,
+                          innerR,
+                          hoveredAllocationId === 'free' ? outerR + 4 : outerR,
+                          freeStartDeg,
+                          freeEndDeg,
+                          cornerRadius
+                        )}
+                        className="fill-[#E9E9ED] dark:fill-white/[0.1] transition-all duration-300 ease-out cursor-pointer"
                         opacity={
                           hoveredAllocationId === 'free'
-                            ? 0.72
+                            ? 1
                             : hoveredAllocationId !== null
-                            ? 0.14
-                            : 0.28
+                            ? 0.45
+                            : 0.9
                         }
                         onMouseEnter={() => setHoveredAllocationId('free')}
                         onClick={() => openCreateVasija()}
-                        className="transition-all duration-300 ease-out cursor-pointer"
                       />
                     )}
 
-                    {/* Arcos líquidos redondeados (Diezmo + cada Vasija en su color) */}
+                    {/* Segmentos de colores (Diezmo + Vasijas) con esquinas suavemente redondeadas */}
                     {ringArcs.map((arc) => {
                       const isHovered = hoveredAllocationId === arc.id;
                       const isDimmed = hoveredAllocationId !== null && !isHovered;
                       return (
-                        <circle
+                        <path
                           key={arc.id}
-                          cx={center}
-                          cy={center}
-                          r={radius}
-                          fill="none"
-                          stroke={arc.color}
-                          strokeWidth={isHovered ? baseStroke + 3.5 : baseStroke}
-                          strokeDasharray={`${arc.drawLen} ${circumference}`}
-                          strokeDashoffset={arc.dashOffset}
-                          strokeLinecap="round"
-                          opacity={isDimmed ? 0.28 : 1}
+                          d={buildRoundedDonutArcPath(
+                            center,
+                            center,
+                            innerR,
+                            isHovered ? outerR + 4.5 : outerR,
+                            arc.startDeg,
+                            arc.endDeg,
+                            cornerRadius
+                          )}
+                          fill={arc.color}
+                          opacity={isDimmed ? 0.3 : 1}
                           onMouseEnter={() => setHoveredAllocationId(arc.id)}
                           onClick={() => {
                             if (arc.editable) openEditVasija(arc.editable);
@@ -1593,11 +1630,11 @@ export function FinanzasView() {
                   </svg>
 
                   {/* Centro dinámico del anillo */}
-                  <div className="absolute inset-0 flex flex-col items-center justify-center pointer-events-none text-center px-8">
-                    <span className="text-[11px] uppercase font-bold tracking-[0.15em] text-neutral-400 dark:text-neutral-500 truncate max-w-[164px]">
+                  <div className="absolute inset-0 flex flex-col items-center justify-center pointer-events-none text-center px-10">
+                    <span className="text-[11px] uppercase font-bold tracking-[0.15em] text-neutral-400 dark:text-neutral-500 truncate max-w-[176px]">
                       {hoveredSummary ? hoveredSummary.name : 'Distribuido'}
                     </span>
-                    <span className="text-4xl sm:text-[42px] font-bold text-[#131314] dark:text-white font-title tabular-nums tracking-tight leading-none mt-2">
+                    <span className="text-4xl sm:text-[44px] font-bold text-[#131314] dark:text-white font-title tabular-nums tracking-tight leading-none mt-2">
                       {hoveredSummary ? `${hoveredSummary.pct}%` : `${totalAllocatedPct}%`}
                     </span>
                     <span className="text-xs font-medium text-neutral-400 dark:text-neutral-500 tabular-nums mt-2">
@@ -1607,19 +1644,19 @@ export function FinanzasView() {
                 </div>
               </div>
 
-              {/* DERECHA: Información perfectamente diagramada y alineada al píxel */}
-              <div className="w-full flex flex-col justify-center min-w-0">
-                {/* Encabezado alineado exactamente con los bordes izquierdo y derecho de la tabla */}
-                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-4 border-b border-[#DFDEDE]/70 dark:border-white/10">
+              {/* MITAD DERECHA (50% EXACTO): Información compacta y alineada al píxel */}
+              <div className="w-full flex flex-col justify-center lg:pl-10 min-w-0">
+                {/* Encabezado alineado con los extremos izquierdo y derecho */}
+                <div className="flex flex-wrap items-center justify-between gap-3 pb-4 border-b border-[#DFDEDE]/70 dark:border-white/10">
                   <div className="min-w-0">
                     <h2 className="text-base sm:text-lg font-bold text-[#131314] dark:text-white font-title tracking-tight">
                       Distribución de Ganancia Neta
                     </h2>
                     <p className="text-xs text-neutral-500 dark:text-neutral-400 mt-0.5">
-                      Comparativa de {activeMonth.label} · pasa el cursor para enfocar cada vasija
+                      Comparativa de {activeMonth.label}
                     </p>
                   </div>
-                  <div className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-[#F5F5F7] dark:bg-white/[0.06] border border-[#DFDEDE]/60 dark:border-white/10 text-xs tabular-nums w-fit shrink-0">
+                  <div className="inline-flex items-center gap-2 px-3 py-1.5 rounded-full bg-[#F5F5F7] dark:bg-white/[0.06] border border-[#DFDEDE]/60 dark:border-white/10 text-xs tabular-nums shrink-0">
                     <span className="text-neutral-400 font-medium">Base neta</span>
                     <span className="font-bold text-[#131314] dark:text-white">
                       {formatCOP(netIncome)}
@@ -1627,7 +1664,7 @@ export function FinanzasView() {
                   </div>
                 </div>
 
-                {/* Filas con rejilla estricta: ícono+nombre | porcentaje | monto COP */}
+                {/* Filas en rejilla compacta 100% alineadas */}
                 <div
                   className="pt-3 space-y-1"
                   onMouseLeave={() => setHoveredAllocationId(null)}
@@ -1651,7 +1688,7 @@ export function FinanzasView() {
                             if (slice.editable) openEditVasija(slice.editable);
                           }
                         }}
-                        className={`grid grid-cols-[minmax(0,1fr)_56px_112px] items-center gap-3 px-3 -mx-3 py-2.5 rounded-2xl transition-all ${
+                        className={`grid grid-cols-[minmax(0,1fr)_52px_104px] items-center gap-2 px-3 -mx-3 py-2.5 rounded-2xl transition-all ${
                           isEditable ? 'cursor-pointer' : 'cursor-default'
                         } ${
                           isHovered
@@ -1695,7 +1732,6 @@ export function FinanzasView() {
                     );
                   })}
 
-                  {/* Separador limpio + Fila de Saldo Libre alineada en las mismas 3 columnas */}
                   {unallocatedPct > 0 && (
                     <>
                       <div className="my-2 border-t border-[#DFDEDE]/60 dark:border-white/10" />
@@ -1703,7 +1739,7 @@ export function FinanzasView() {
                         type="button"
                         onMouseEnter={() => setHoveredAllocationId('free')}
                         onClick={() => openCreateVasija()}
-                        className={`w-[calc(100%+1.5rem)] grid grid-cols-[minmax(0,1fr)_56px_112px] items-center gap-3 px-3 -mx-3 py-2.5 rounded-2xl transition-all cursor-pointer text-left ${
+                        className={`w-[calc(100%+1.5rem)] grid grid-cols-[minmax(0,1fr)_52px_104px] items-center gap-2 px-3 -mx-3 py-2.5 rounded-2xl transition-all cursor-pointer text-left ${
                           hoveredAllocationId === 'free'
                             ? 'bg-[#C9CAA4]/22 dark:bg-[#C9CAA4]/12'
                             : 'hover:bg-[#C9CAA4]/14 dark:hover:bg-[#C9CAA4]/8'
