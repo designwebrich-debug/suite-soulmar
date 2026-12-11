@@ -211,8 +211,8 @@ interface SoulmarContextType {
   updateProfile: (profileId: string, updates: { name?: string; roleTitle?: string; avatarUrl?: string }) => void;
 
   // Navigation
-  activeTab: 'tablero' | 'calendario' | 'fichas' | 'biblioteca' | 'publicaciones';
-  setActiveTab: (tab: 'tablero' | 'calendario' | 'fichas' | 'biblioteca' | 'publicaciones') => void;
+  activeTab: 'tablero' | 'calendario' | 'fichas' | 'biblioteca' | 'publicaciones' | 'analytics';
+  setActiveTab: (tab: 'tablero' | 'calendario' | 'fichas' | 'biblioteca' | 'publicaciones' | 'analytics') => void;
   selectedFichaId: string | null;
   openFicha: (id: string) => void;
   closeFicha: () => void;
@@ -339,7 +339,7 @@ export function SoulmarProvider({ children }: { children: React.ReactNode }) {
   const [currentUser, setCurrentUser] = useState<UserProfile | null>(OFFICIAL_PROFILES[0]); // default to Rich Moshe
 
   // Navigation
-  const [activeTab, setActiveTab] = useState<'tablero' | 'calendario' | 'fichas' | 'biblioteca' | 'publicaciones'>('tablero');
+  const [activeTab, setActiveTab] = useState<'tablero' | 'calendario' | 'fichas' | 'biblioteca' | 'publicaciones' | 'analytics'>('tablero');
   const [selectedFichaId, setSelectedFichaId] = useState<string | null>(null);
   const [calendarFocusedDate, setCalendarFocusedDate] = useState<string | null>(null);
 

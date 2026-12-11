@@ -8,6 +8,7 @@ import {
   Layers,
   Image as ImageIcon,
   Send,
+  BarChart3,
   Plus,
   User,
   Sun,
@@ -46,6 +47,24 @@ export function MobileNav() {
         </div>
 
         <div className="flex items-center gap-2">
+          {/* Quick Analytics button on mobile */}
+          <button
+            type="button"
+            onClick={() => {
+              closeFicha();
+              setActiveTab('analytics');
+            }}
+            className={`w-8 h-8 rounded-full flex items-center justify-center transition-colors cursor-pointer ${
+              activeTab === 'analytics'
+                ? 'bg-[#8DA9C4]/20 text-[#233B54] dark:text-[#BFD3E6] border border-[#8DA9C4]/40'
+                : 'bg-neutral-100 dark:bg-white/10 text-neutral-600 dark:text-neutral-200'
+            }`}
+            title="Analytics"
+            aria-label="Abrir Analytics"
+          >
+            <BarChart3 className="w-4 h-4" />
+          </button>
+
           {/* Pill button for Theme in mobile */}
           <button
             onClick={toggleTheme}

@@ -43,6 +43,10 @@ Documento de continuidad para retomar el desarrollo exactamente donde quedó des
    - Barra de búsqueda y filtros completamente rediseñada con popovers Apple Glassmorphic (`Todos los canales` con íconos a color, `Todos los responsables` con avatares, control segmentado `Semana | Mes | Todo` y selector de fecha).
    - Selector flexible para descargar el informe PDF de **cualquier semana pasada o actual**, con vista previa Mini Bento en vivo.
    - PDF rediseñado en formato presentación **A4 horizontal estilo Apple Keynote Bento Grid** en Blanco, Negro Obsidiana y Azul Soulmar `#8DA9C4`, con 2+ páginas verificadas visualmente (portada Bento + detalle operativo paginado).
+5. **Analytics de Soulmar Web (`AnalyticsView.tsx`, `app/api/analytics/route.ts`, `lib/analytics-types.ts`):**
+   - Nueva pestaña **Analytics** en el menú principal izquierdo (`Sidebar.tsx`) y acceso rápido móvil (`MobileNav.tsx`).
+   - Conexión nativa y 100% segura servidor-a-servidor con `https://www.soulmar.org/api/suite-analytics` (en `Soulmar-Landing-Page`) autenticada con `SOULMAR_SUITE_ANALYTICS_SECRET` (Bearer 256-bit con `timingSafeEqual`, fail-closed, nunca expuesto al navegador y cero PII de pacientes).
+   - Muestra en tiempo real los KPIs del dashboard de `soulmar.org/admin`: Citas para hoy, Conversión de Agenda, Citas Totales, gráfico SVG de Volumen de Citas (7 días), Día de Mayor Demanda, Hora Pico, Motivo más Solicitado, Ingresos por Citas (`Mes Actual`, `Semanal`, `Mensual 12M`) y Consola de Conectividad.
 
 ## 5. Flujo de Trabajo y Despliegue
 - Verificar TypeScript antes de desplegar: `npx tsc --noEmit`

@@ -8,6 +8,7 @@ import {
   Layers,
   Image as ImageIcon,
   Send,
+  BarChart3,
   Plus,
   User,
   LogOut,
@@ -40,6 +41,7 @@ export function Sidebar() {
     { id: 'fichas', label: 'Fichas', icon: Layers },
     { id: 'biblioteca', label: 'Biblioteca', icon: ImageIcon },
     { id: 'publicaciones', label: 'Publicaciones', icon: Send },
+    { id: 'analytics', label: 'Analytics', icon: BarChart3 },
   ] as const;
 
   const handleNavClick = (tabId: typeof navItems[number]['id']) => {
