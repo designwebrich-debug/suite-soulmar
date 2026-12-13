@@ -1,3313 +1,2170 @@
 'use client';
 
-import React, { useState, useEffect, useCallback, useMemo, useRef } from 'react';
+import React, { useState, useEffect, useMemo, useCallback, useRef } from 'react';
+import {
+  ChevronLeft,
+  ChevronRight,
+  RefreshCw,
+  Download,
+  FileText,
+  FileSpreadsheet,
+  Plus,
+  Search,
+  Edit3,
+  Trash2,
+  ArrowDownLeft,
+  ArrowUpRight,
+  HandCoins,
+  Layers,
+  Repeat,
+  Sparkles,
+  Wallet,
+  Globe,
+  AlertCircle,
+  CheckCircle2,
+  Power,
+  X,
+  Lock,
+  Calculator,
+} from 'lucide-react';
 import { useSoulmar } from '@/context/soulmar-context';
 import { getBogotaDateString } from '@/lib/date-utils';
 import type { SoulmarAnalyticsPayload } from '@/lib/analytics-types';
 import type {
-  FinanceExpense,
-  FinanceExpenseCategory,
-  FinanceVasija,
-  FinanceVasijaIcon,
-} from '@/types/soulmar';
+  FinancialIncomeRecord,
+  BusinessExpenseRecord,
+  DistributionVessel,
+  MaaserDeliveryRecord,
+  MaaserRecipientType,
+  MaaserExcessDecision,
+  PeriodStatus,
+} from '@/types/finance';
 import {
-  Wallet,
-  Plus,
-  Minus,
-  ChevronLeft,
-  ChevronRight,
-  ChevronDown,
-  Check,
-  CheckCircle2,
-  Pencil,
-  Trash2,
-  Receipt,
-  Download,
-  RefreshCw,
-  TrendingUp,
-  PiggyBank,
-  Shield,
-  Sparkles,
-  Briefcase,
-  Heart,
-  GraduationCap,
-  Plane,
-  Home,
-  Landmark,
-  X,
-  Repeat,
-  AlertCircle,
-  Lock,
-  Palette,
-  Search,
-  Calendar as CalendarIcon,
-  SlidersHorizontal,
-  Tag,
-} from 'lucide-react';
+  calculatePeriodFinances,
+  calculateAnnualReconciliation,
+  buildAnalyticsSyncedIncomes,
+  generateRecurringExpensesIdempotent,
+  createImmutablePeriodSnapshot,
+  OPTIONAL_VESSEL_TEMPLATES,
+  FINANCE_POLICY_VERSION,
+} from '@/lib/finance-engine';
+import {
+  exportFinanceCSV,
+  exportMaaserCSV,
+  generateFinanceReportPDF,
+  generateMaaserReportPDF,
+} from '@/lib/finance-export';
+import { MaaserKesafimHero } from './finance/MaaserKesafimHero';
+import { FinanceDistributionSection } from './finance/FinanceDonutCharts';
+import { FinanceAnalyticsSection, MonthlyTrendPoint } from './finance/FinanceAnalyticsSection';
+import {
+  MaaserDeliveryModal,
+  MaaserHistoryModal,
+  MaaserCalculationModal,
+  PeriodCloseModal,
+} from './finance/MaaserModals';
+import {
+  IncomeRecordModal,
+  ExpenseRecordModal,
+  VesselModal,
+  VesselUseModal,
+} from './finance/LedgerModals';
+import {
+  formatCOP,
+  formatUSDFromCents,
+  formatPercent,
+  formatMonthLabel,
+  formatShortDate,
+  renderVesselIcon,
+  AGENDA_STATUS_LABELS,
+  PAYMENT_STATUS_LABELS,
+  PERIOD_STATUS_LABELS,
+  EXPENSE_CLASSIFICATION_SHORT,
+} from './finance/formatters';
 
-const TITHE_PERCENT = 10;
+type LedgerTab =
+  | 'todos'
+  | 'ingresos'
+  | 'gastos'
+  | 'comisiones'
+  | 'devoluciones'
+  | 'diezmos'
+  | 'vasijas'
+  | 'distribuciones';
 
-// ============================================================================
-// PALETA 100% OFICIAL SOULMAR (Manual de Marca)
-// ============================================================================
-const SOULMAR_PALETTE = {
-  // Primarios
-  azulNiebla: '#8DA9C3',
-  salvia: '#C9CAA4',
-  ambar: '#FFC876',
-  grafito: '#131314',
-  perla: '#DFDEDE',
-  // Secundarios
-  azulElectrico: '#067EFC',
-  lavanda: '#A78BF7',
-  lima: '#C1FF38',
-} as const;
-
-const VASIJA_PRIMARY_COLORS: Array<{ hex: string; label: string; role: string }> = [
-  { hex: '#8DA9C3', label: 'Azul Niebla', role: 'Confianza y acción' },
-  { hex: '#C9CAA4', label: 'Salvia', role: 'Equilibrio' },
-  { hex: '#FFC876', label: 'Ámbar', role: 'Calidez' },
-  { hex: '#131314', label: 'Grafito', role: 'Profundidad' },
-  { hex: '#DFDEDE', label: 'Perla', role: 'Base neutra' },
+const LEDGER_TABS: Array<{ id: LedgerTab; label: string }> = [
+  { id: 'todos', label: 'Todos' },
+  { id: 'ingresos', label: 'Ingresos' },
+  { id: 'gastos', label: 'Gastos' },
+  { id: 'comisiones', label: 'Comisiones' },
+  { id: 'devoluciones', label: 'Devoluciones' },
+  { id: 'diezmos', label: 'Diezmos' },
+  { id: 'vasijas', label: 'Vasijas' },
+  { id: 'distribuciones', label: 'Distribuciones' },
 ];
 
-const VASIJA_SECONDARY_COLORS: Array<{ hex: string; label: string; role: string }> = [
-  { hex: '#067EFC', label: 'Azul Eléctrico', role: 'Acción' },
-  { hex: '#A78BF7', label: 'Lavanda', role: 'Energía digital' },
-  { hex: '#C1FF38', label: 'Lima', role: 'Vitalidad' },
-];
-
-const ALL_SOULMAR_SWATCHES = [...VASIJA_PRIMARY_COLORS, ...VASIJA_SECONDARY_COLORS];
-
-const VASIJA_ICON_LIST: Array<{
-  id: FinanceVasijaIcon;
-  label: string;
-  Icon: React.ComponentType<{ className?: string }>;
-}> = [
-  { id: 'piggy', label: 'Ahorro', Icon: PiggyBank },
-  { id: 'shield', label: 'Reserva', Icon: Shield },
-  { id: 'sparkles', label: 'Propósito', Icon: Sparkles },
-  { id: 'briefcase', label: 'Negocio', Icon: Briefcase },
-  { id: 'heart', label: 'Bienestar', Icon: Heart },
-  { id: 'graduation', label: 'Formación', Icon: GraduationCap },
-  { id: 'plane', label: 'Viajes', Icon: Plane },
-  { id: 'home', label: 'Hogar', Icon: Home },
-  { id: 'trending', label: 'Inversión', Icon: TrendingUp },
-  { id: 'landmark', label: 'Impuestos', Icon: Landmark },
-];
-
-const VASIJA_PRESETS: Array<{
-  name: string;
-  percentage: number;
-  color: string;
-  icon: FinanceVasijaIcon;
-  description: string;
-}> = [
-  {
-    name: 'Ahorro & Reserva',
-    percentage: 20,
-    color: SOULMAR_PALETTE.azulNiebla,
-    icon: 'piggy',
-    description: 'Fondo de tranquilidad y liquidez',
-  },
-  {
-    name: 'Inversión Soulmar',
-    percentage: 15,
-    color: SOULMAR_PALETTE.lavanda,
-    icon: 'trending',
-    description: 'Crecimiento, equipo y tecnología',
-  },
-  {
-    name: 'Impuestos & Legal',
-    percentage: 15,
-    color: SOULMAR_PALETTE.ambar,
-    icon: 'landmark',
-    description: 'Provisión fiscal y contable',
-  },
-  {
-    name: 'Bienestar Personal',
-    percentage: 25,
-    color: SOULMAR_PALETTE.salvia,
-    icon: 'heart',
-    description: 'Estilo de vida y calma financiera',
-  },
-  {
-    name: 'Formación Clínica',
-    percentage: 10,
-    color: SOULMAR_PALETTE.azulElectrico,
-    icon: 'graduation',
-    description: 'Cursos, libros y especialización',
-  },
-];
-
-const EXPENSE_CATEGORIES: Array<{
-  id: FinanceExpenseCategory;
-  label: string;
-  dot: string;
-}> = [
-  { id: 'operacion', label: 'Operación & Software', dot: SOULMAR_PALETTE.azulElectrico },
-  { id: 'marketing', label: 'Marketing & Contenido', dot: SOULMAR_PALETTE.lavanda },
-  { id: 'consultorio', label: 'Consultorio & Clínica', dot: SOULMAR_PALETTE.salvia },
-  { id: 'impuestos', label: 'Impuestos & Legal', dot: SOULMAR_PALETTE.ambar },
-  { id: 'formacion', label: 'Formación', dot: SOULMAR_PALETTE.azulNiebla },
-  { id: 'otros', label: 'Otros', dot: SOULMAR_PALETTE.grafito },
-];
-
-const MONTH_NAMES_ES = [
-  'Enero',
-  'Febrero',
-  'Marzo',
-  'Abril',
-  'Mayo',
-  'Junio',
-  'Julio',
-  'Agosto',
-  'Septiembre',
-  'Octubre',
-  'Noviembre',
-  'Diciembre',
-];
-
-const WEEKDAYS_SHORT_ES = ['Lu', 'Ma', 'Mi', 'Ju', 'Vi', 'Sá', 'Do'];
-
-const formatCOP = (val: number): string => {
-  const rounded = Math.round(val);
-  const abs = Math.abs(rounded)
-    .toString()
-    .replace(/\B(?=(\d{3})+(?!\d))/g, '.');
-  return rounded < 0 ? `-$${abs} COP` : `$${abs} COP`;
-};
-
-const formatThousands = (digits: string): string => {
-  const clean = digits.replace(/\D/g, '');
-  if (!clean) return '';
-  return clean.replace(/\B(?=(\d{3})+(?!\d))/g, '.');
-};
-
-const formatShortDate = (ymd: string): string => {
-  if (!ymd) return '';
-  const parts = ymd.split('-');
-  if (parts.length !== 3) return ymd;
-  const d = new Date(
-    Date.UTC(parseInt(parts[0], 10), parseInt(parts[1], 10) - 1, parseInt(parts[2], 10), 12, 0, 0)
-  );
-  return new Intl.DateTimeFormat('es-CO', {
-    day: 'numeric',
-    month: 'short',
-    year: 'numeric',
-    timeZone: 'UTC',
-  }).format(d);
-};
-
-function renderVasijaIcon(iconId: FinanceVasijaIcon, className = 'w-5 h-5') {
-  const found = VASIJA_ICON_LIST.find((i) => i.id === iconId);
-  const Comp = found?.Icon || PiggyBank;
-  return <Comp className={className} />;
-}
-
-/** Determina si un hex es claro (Salvia, Ámbar, Lima, Perla, Azul Niebla) para usar Grafito #131314 encima.
- * Lavanda (#A78BF7) usa siempre blanco (#FFFFFF) para máximo contraste visual del ícono. */
-function isLightHex(hex: string): boolean {
-  const clean = hex.replace('#', '').toLowerCase();
-  if (clean === 'a78bf7') return false;
-  if (clean.length !== 6) return false;
-  const r = parseInt(clean.slice(0, 2), 16);
-  const g = parseInt(clean.slice(2, 4), 16);
-  const b = parseInt(clean.slice(4, 6), 16);
-  const luminance = (0.299 * r + 0.587 * g + 0.114 * b) / 255;
-  return luminance > 0.58;
-}
-
-/** Anillo SVG minimalista estilo Apple Activity / Wallet */
-function VasijaProgressRing({
-  percentage,
-  color,
-  trackClass = 'stroke-black/[0.07] dark:stroke-white/[0.12]',
-  textClass = 'text-[#131314] dark:text-white',
-  size = 52,
-}: {
-  percentage: number;
-  color: string;
-  trackClass?: string;
-  textClass?: string;
-  size?: number;
-}) {
-  const strokeWidth = 4.5;
-  const radius = (size - strokeWidth) / 2;
-  const circumference = 2 * Math.PI * radius;
-  const clamped = Math.max(0, Math.min(100, percentage));
-  const offset = circumference - (clamped / 100) * circumference;
-
-  return (
-    <div
-      className="relative inline-flex items-center justify-center shrink-0 select-none"
-      style={{ width: size, height: size }}
-      aria-label={`${percentage}% asignado`}
-    >
-      <svg width={size} height={size} className="-rotate-90" aria-hidden="true">
-        <circle
-          cx={size / 2}
-          cy={size / 2}
-          r={radius}
-          fill="none"
-          strokeWidth={strokeWidth}
-          className={trackClass}
-        />
-        <circle
-          cx={size / 2}
-          cy={size / 2}
-          r={radius}
-          fill="none"
-          stroke={color}
-          strokeWidth={strokeWidth}
-          strokeDasharray={circumference}
-          strokeDashoffset={offset}
-          strokeLinecap="round"
-          className="transition-all duration-500 ease-out"
-        />
-      </svg>
-      <span className={`absolute text-[11px] font-bold font-title tabular-nums ${textClass}`}>
-        {percentage}%
-      </span>
-    </div>
-  );
-}
-
-/** Construye un sector circular de anillo (donut) con las 4 esquinas suavemente redondeadas (estilo Apple Charts) */
-function buildRoundedDonutArcPath(
-  cx: number,
-  cy: number,
-  innerR: number,
-  outerR: number,
-  startDeg: number,
-  endDeg: number,
-  cornerRadius = 6
-): string {
-  const spanDeg = endDeg - startDeg;
-  if (spanDeg <= 0.1) return '';
-
-  const degToRad = (d: number) => ((d - 90) * Math.PI) / 180;
-  const pt = (r: number, rad: number) => `${(cx + r * Math.cos(rad)).toFixed(2)} ${(cy + r * Math.sin(rad)).toFixed(2)}`;
-
-  const startRad = degToRad(startDeg);
-  const endRad = degToRad(endDeg);
-  const spanRad = endRad - startRad;
-  const thickness = outerR - innerR;
-
-  // Limita el radio de esquina de forma segura para segmentos pequeños
-  const cr = Math.max(0, Math.min(cornerRadius, thickness / 2.2, (spanRad * innerR) / 2.4));
-  const dOut = cr / outerR;
-  const dIn = cr / innerR;
-
-  const outStart = startRad + dOut;
-  const outEnd = endRad - dOut;
-  const inStart = startRad + dIn;
-  const inEnd = endRad - dIn;
-
-  const largeArcOut = outEnd - outStart > Math.PI ? 1 : 0;
-  const largeArcIn = inEnd - inStart > Math.PI ? 1 : 0;
-
-  return [
-    `M ${pt(outerR, outStart)}`,
-    `A ${outerR} ${outerR} 0 ${largeArcOut} 1 ${pt(outerR, outEnd)}`,
-    `Q ${pt(outerR, endRad)} ${pt(outerR - cr, endRad)}`,
-    `L ${pt(innerR + cr, endRad)}`,
-    `Q ${pt(innerR, endRad)} ${pt(innerR, inEnd)}`,
-    `A ${innerR} ${innerR} 0 ${largeArcIn} 0 ${pt(innerR, inStart)}`,
-    `Q ${pt(innerR, startRad)} ${pt(innerR + cr, startRad)}`,
-    `L ${pt(outerR - cr, startRad)}`,
-    `Q ${pt(outerR, startRad)} ${pt(outerR, outStart)}`,
-    'Z',
-  ].join(' ');
-}
-
-/** Calendario Apple Glassmorphic en español (reemplaza 100% al <input type="date"> nativo) */
-function AppleDatePopover({
-  value,
-  onChange,
-}: {
-  value: string;
-  onChange: (ymd: string) => void;
-}) {
-  const [isOpen, setIsOpen] = useState(false);
-  const containerRef = useRef<HTMLDivElement>(null);
-
-  const parsedParts = useMemo(() => {
-    const parts = (value || getBogotaDateString()).split('-').map(Number);
-    return {
-      year: parts[0] || 2026,
-      month: (parts[1] || 1) - 1,
-      day: parts[2] || 1,
-    };
-  }, [value]);
-
-  const [viewYear, setViewYear] = useState(parsedParts.year);
-  const [viewMonth, setViewMonth] = useState(parsedParts.month);
-
-  useEffect(() => {
-    setViewYear(parsedParts.year);
-    setViewMonth(parsedParts.month);
-  }, [parsedParts.year, parsedParts.month]);
-
-  useEffect(() => {
-    if (!isOpen) return;
-    const handleOutside = (e: MouseEvent) => {
-      if (containerRef.current && !containerRef.current.contains(e.target as Node)) {
-        setIsOpen(false);
-      }
-    };
-    document.addEventListener('mousedown', handleOutside);
-    return () => document.removeEventListener('mousedown', handleOutside);
-  }, [isOpen]);
-
-  const calendarDays = useMemo(() => {
-    const firstDay = new Date(Date.UTC(viewYear, viewMonth, 1));
-    const startWeekday = (firstDay.getUTCDay() + 6) % 7; // Lunes = 0
-    const daysInMonth = new Date(Date.UTC(viewYear, viewMonth + 1, 0)).getUTCDate();
-    const cells: Array<{ ymd: string; day: number } | null> = [];
-    for (let i = 0; i < startWeekday; i++) cells.push(null);
-    for (let d = 1; d <= daysInMonth; d++) {
-      const ymd = `${viewYear}-${String(viewMonth + 1).padStart(2, '0')}-${String(d).padStart(2, '0')}`;
-      cells.push({ ymd, day: d });
-    }
-    return cells;
-  }, [viewYear, viewMonth]);
-
-  const todayYmd = getBogotaDateString();
-  const yesterdayYmd = useMemo(() => {
-    const [y, m, d] = todayYmd.split('-').map(Number);
-    const prev = new Date(Date.UTC(y, (m || 1) - 1, (d || 1) - 1, 12, 0, 0));
-    return `${prev.getUTCFullYear()}-${String(prev.getUTCMonth() + 1).padStart(2, '0')}-${String(prev.getUTCDate()).padStart(2, '0')}`;
-  }, [todayYmd]);
-
-  const shiftMonth = (delta: number) => {
-    const next = new Date(Date.UTC(viewYear, viewMonth + delta, 1));
-    setViewYear(next.getUTCFullYear());
-    setViewMonth(next.getUTCMonth());
-  };
-
-  return (
-    <div ref={containerRef} className="relative">
-      <button
-        type="button"
-        onClick={() => setIsOpen((o) => !o)}
-        className="w-full flex items-center justify-between gap-2 px-4 py-2.5 rounded-2xl bg-[#F5F5F7] dark:bg-[#14141A] hover:bg-[#ECECEF] dark:hover:bg-white/[0.08] border border-[#DFDEDE] dark:border-white/12 text-xs font-semibold text-[#131314] dark:text-white transition-all cursor-pointer"
-      >
-        <span className="inline-flex items-center gap-2 truncate">
-          <CalendarIcon className="w-3.5 h-3.5 text-[#8DA9C3] shrink-0" aria-hidden="true" />
-          <span>{formatShortDate(value)}</span>
-        </span>
-        <ChevronDown
-          className={`w-3.5 h-3.5 text-neutral-400 transition-transform duration-200 ${
-            isOpen ? 'rotate-180' : ''
-          }`}
-          aria-hidden="true"
-        />
-      </button>
-
-      {isOpen && (
-        <div className="absolute right-0 bottom-full mb-2 z-[70] w-[276px] rounded-[24px] p-3.5 bg-white/95 dark:bg-[#1C1C22]/95 backdrop-blur-2xl border border-[#DFDEDE] dark:border-white/15 shadow-[0_24px_60px_rgba(19,19,20,0.22)] dark:shadow-[0_24px_60px_rgba(0,0,0,0.75)] animate-in fade-in-0 zoom-in-95 duration-150 space-y-3">
-          {/* Atajos rápidos */}
-          <div className="flex items-center gap-1.5">
-            <button
-              type="button"
-              onClick={() => {
-                onChange(todayYmd);
-                setIsOpen(false);
-              }}
-              className={`flex-1 py-1.5 rounded-full text-[11px] font-semibold transition-all cursor-pointer ${
-                value === todayYmd
-                  ? 'bg-[#131314] text-white dark:bg-[#FFFFFF] dark:text-[#131314]'
-                  : 'bg-[#F5F5F7] dark:bg-white/[0.06] text-[#131314] dark:text-neutral-200 hover:bg-[#DFDEDE]/60 dark:hover:bg-white/12'
-              }`}
-            >
-              Hoy
-            </button>
-            <button
-              type="button"
-              onClick={() => {
-                onChange(yesterdayYmd);
-                setIsOpen(false);
-              }}
-              className={`flex-1 py-1.5 rounded-full text-[11px] font-semibold transition-all cursor-pointer ${
-                value === yesterdayYmd
-                  ? 'bg-[#131314] text-white dark:bg-[#FFFFFF] dark:text-[#131314]'
-                  : 'bg-[#F5F5F7] dark:bg-white/[0.06] text-[#131314] dark:text-neutral-200 hover:bg-[#DFDEDE]/60 dark:hover:bg-white/12'
-              }`}
-            >
-              Ayer
-            </button>
-          </div>
-
-          {/* Mes / Año */}
-          <div className="flex items-center justify-between px-1">
-            <button
-              type="button"
-              onClick={() => shiftMonth(-1)}
-              className="w-7 h-7 rounded-full flex items-center justify-center hover:bg-[#F5F5F7] dark:hover:bg-white/10 text-[#131314] dark:text-white cursor-pointer"
-              aria-label="Mes anterior"
-            >
-              <ChevronLeft className="w-4 h-4" />
-            </button>
-            <span className="text-xs font-bold text-[#131314] dark:text-white font-title">
-              {MONTH_NAMES_ES[viewMonth]} {viewYear}
-            </span>
-            <button
-              type="button"
-              onClick={() => shiftMonth(1)}
-              className="w-7 h-7 rounded-full flex items-center justify-center hover:bg-[#F5F5F7] dark:hover:bg-white/10 text-[#131314] dark:text-white cursor-pointer"
-              aria-label="Mes siguiente"
-            >
-              <ChevronRight className="w-4 h-4" />
-            </button>
-          </div>
-
-          {/* Días de la semana */}
-          <div className="grid grid-cols-7 gap-1 text-center">
-            {WEEKDAYS_SHORT_ES.map((w) => (
-              <span key={w} className="text-[10px] font-semibold text-neutral-400 py-0.5">
-                {w}
-              </span>
-            ))}
-            {calendarDays.map((cell, idx) => {
-              if (!cell) return <span key={`empty-${idx}`} />;
-              const isSelected = cell.ymd === value;
-              const isToday = cell.ymd === todayYmd;
-              return (
-                <button
-                  key={cell.ymd}
-                  type="button"
-                  onClick={() => {
-                    onChange(cell.ymd);
-                    setIsOpen(false);
-                  }}
-                  className={`h-8 rounded-xl text-[11px] font-semibold tabular-nums transition-all cursor-pointer ${
-                    isSelected
-                      ? 'bg-[#131314] text-white dark:bg-[#FFFFFF] dark:text-[#131314] shadow-xs'
-                      : isToday
-                      ? 'bg-[#8DA9C3]/22 text-[#131314] dark:text-white ring-1 ring-[#8DA9C3]/60'
-                      : 'text-[#131314] dark:text-neutral-200 hover:bg-[#F5F5F7] dark:hover:bg-white/10'
-                  }`}
-                >
-                  {cell.day}
-                </button>
-              );
-            })}
-          </div>
-        </div>
-      )}
-    </div>
-  );
+function shiftMonthKey(monthKey: string, delta: number): string {
+  const [y, m] = monthKey.split('-').map(Number);
+  const d = new Date(y, (m || 1) - 1 + delta, 1);
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`;
 }
 
 export function FinanzasView() {
   const {
-    financeVasijas,
-    financeExpenses,
-    financeTitheStatus,
-    addFinanceVasija,
-    updateFinanceVasija,
-    deleteFinanceVasija,
-    addFinanceExpense,
-    updateFinanceExpense,
-    deleteFinanceExpense,
-    toggleFinanceTithePaid,
-    requestConfirm,
-    showToast,
-    profiles,
     currentUser,
+    profiles,
+    financeState,
+    mutateFinanceState,
+    showToast,
+    requestConfirm,
   } = useSoulmar();
 
-  // Live Analytics Feed (misma fuente SSE en milisegundos que la pestaña Analytics)
-  const [analytics, setAnalytics] = useState<SoulmarAnalyticsPayload | null>(null);
-  const [loading, setLoading] = useState<boolean>(true);
-  const [refreshing, setRefreshing] = useState<boolean>(false);
-  const [streamConnected, setStreamConnected] = useState<boolean>(false);
-  const [liveFlash, setLiveFlash] = useState<boolean>(false);
-  const [error, setError] = useState<string | null>(null);
+  const bogotaToday = useMemo(() => getBogotaDateString(), []);
+  const [selectedMonth, setSelectedMonth] = useState<string>(() => bogotaToday.slice(0, 7));
 
-  const [activeMonthIndex, setActiveMonthIndex] = useState<number>(0);
+  const [isSyncingAnalytics, setIsSyncingAnalytics] = useState(false);
+  const [analyticsSyncedAt, setAnalyticsSyncedAt] = useState<string | null>(null);
+  const hasAutoSyncedRef = useRef(false);
 
-  // Apple Glassmorphic Popovers (cero <select> nativos)
-  const [openPopover, setOpenPopover] = useState<
-    null | 'month' | 'expenseCategory' | 'modalCategory'
-  >(null);
-  const [hoveredAllocationId, setHoveredAllocationId] = useState<string | null>(null);
-  const [hoveredExpenseCategoryId, setHoveredExpenseCategoryId] = useState<string | null>(null);
+  const [exportMenuOpen, setExportMenuOpen] = useState(false);
+  const [fabMenuOpen, setFabMenuOpen] = useState(false);
+  const [showTemplatesDrawer, setShowTemplatesDrawer] = useState(false);
 
-  // Filtros del Libro de Gastos
-  const [expenseCategoryFilter, setExpenseCategoryFilter] = useState<
-    FinanceExpenseCategory | 'all'
-  >('all');
-  const [expenseTypeFilter, setExpenseTypeFilter] = useState<'all' | 'recurring' | 'oneoff'>('all');
-  const [expenseSearch, setExpenseSearch] = useState('');
+  const [ledgerTab, setLedgerTab] = useState<LedgerTab>('todos');
+  const [ledgerSearch, setLedgerSearch] = useState('');
 
-  // Vasija Modal State
-  const [isVasijaModalOpen, setIsVasijaModalOpen] = useState(false);
-  const [editingVasija, setEditingVasija] = useState<FinanceVasija | null>(null);
-  const [vName, setVName] = useState('');
-  const [vPercentage, setVPercentage] = useState<number>(15);
-  const [vColor, setVColor] = useState<string>(SOULMAR_PALETTE.azulNiebla);
-  const [vIcon, setVIcon] = useState<FinanceVasijaIcon>('piggy');
-  const [vDescription, setVDescription] = useState('');
-  const [vError, setVError] = useState<string | null>(null);
+  const [isMaaserDeliverOpen, setIsMaaserDeliverOpen] = useState(false);
+  const [isMaaserHistoryOpen, setIsMaaserHistoryOpen] = useState(false);
+  const [isMaaserCalcOpen, setIsMaaserCalcOpen] = useState(false);
+  const [isPeriodCloseOpen, setIsPeriodCloseOpen] = useState(false);
 
-  // Expense Modal State
-  const [isExpenseModalOpen, setIsExpenseModalOpen] = useState(false);
-  const [editingExpense, setEditingExpense] = useState<FinanceExpense | null>(null);
-  const [eTitle, setETitle] = useState('');
-  const [eAmount, setEAmount] = useState('');
-  const [eCategory, setECategory] = useState<FinanceExpenseCategory>('operacion');
-  const [eDate, setEDate] = useState(getBogotaDateString());
-  const [eNotes, setENotes] = useState('');
-  const [eRecurring, setERecurring] = useState(false);
-  const [ePaidBy, setEPaidBy] = useState<string>(currentUser?.id || 'rich-moshe');
-  const [eError, setEError] = useState<string | null>(null);
+  const [incomeModalOpen, setIncomeModalOpen] = useState(false);
+  const [editingIncome, setEditingIncome] = useState<FinancialIncomeRecord | null>(null);
 
-  const revisionRef = useRef<number>(0);
-  const flashTimerRef = useRef<number | null>(null);
-  const monthPopoverRef = useRef<HTMLDivElement>(null);
-  const expenseFilterRef = useRef<HTMLDivElement>(null);
-  const modalCatRef = useRef<HTMLDivElement>(null);
+  const [expenseModalOpen, setExpenseModalOpen] = useState(false);
+  const [editingExpense, setEditingExpense] = useState<BusinessExpenseRecord | null>(null);
 
-  const triggerLiveFlash = useCallback(() => {
-    setLiveFlash(true);
-    if (flashTimerRef.current) window.clearTimeout(flashTimerRef.current);
-    flashTimerRef.current = window.setTimeout(() => setLiveFlash(false), 1800);
+  const [vesselModalOpen, setVesselModalOpen] = useState(false);
+  const [editingVessel, setEditingVessel] = useState<DistributionVessel | null>(null);
+
+  const [activeVesselForUse, setActiveVesselForUse] = useState<DistributionVessel | null>(null);
+
+  const exportMenuRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    const onDocClick = (e: MouseEvent) => {
+      if (exportMenuRef.current && !exportMenuRef.current.contains(e.target as Node)) {
+        setExportMenuOpen(false);
+      }
+    };
+    document.addEventListener('mousedown', onDocClick);
+    return () => document.removeEventListener('mousedown', onDocClick);
   }, []);
 
-  const fetchAnalytics = useCallback(
-    async (isManual = false) => {
-      if (isManual) setRefreshing(true);
+  const syncWithAnalytics = useCallback(
+    async (silent = false) => {
+      setIsSyncingAnalytics(true);
       try {
-        const res = await fetch('/api/analytics', { method: 'GET', cache: 'no-store' });
-        const json = await res.json();
-        if (!res.ok || !json?.ok) {
-          setError(json?.error || 'No fue posible sincronizar ingresos con Analytics.');
-        } else {
-          const payload = json as SoulmarAnalyticsPayload;
-          setAnalytics(payload);
-          if (typeof payload.revision === 'number' && payload.revision > revisionRef.current) {
-            revisionRef.current = payload.revision;
+        const res = await fetch('/api/analytics', { cache: 'no-store' });
+        if (!res.ok) throw new Error('No fue posible consultar Analytics');
+        const json = (await res.json()) as SoulmarAnalyticsPayload;
+        if (!json?.ok) return;
+
+        mutateFinanceState(
+          (prev) => {
+            const mergedIncomes = buildAnalyticsSyncedIncomes(json, prev.incomes, prev.policy);
+            if (mergedIncomes.length === prev.incomes.length) return prev;
+            return {
+              ...prev,
+              incomes: mergedIncomes,
+            };
+          },
+          {
+            action: 'sync_analytics_incomes',
+            entityType: 'income',
+            entityId: selectedMonth,
+            reason: 'Sincronización idempotente con agenda soulmar.org',
           }
-          setError(null);
-          if (isManual) triggerLiveFlash();
-        }
+        );
+        setAnalyticsSyncedAt(
+          new Date().toLocaleTimeString('es-CO', {
+            timeZone: 'America/Bogota',
+            hour: '2-digit',
+            minute: '2-digit',
+          })
+        );
+        if (!silent) showToast('Ingresos sincronizados con Analytics (sin duplicados)');
       } catch {
-        setError('Error de red al sincronizar con Analytics.');
+        if (!silent) showToast('No se pudo actualizar desde Analytics en este momento');
       } finally {
-        setLoading(false);
-        setRefreshing(false);
+        setIsSyncingAnalytics(false);
       }
     },
-    [triggerLiveFlash]
+    [mutateFinanceState, selectedMonth, showToast]
   );
 
-  // Conexión en tiempo real (SSE) con Analytics
   useEffect(() => {
-    let active = true;
-    let eventSource: EventSource | null = null;
-    let reconnectTimer: number | null = null;
-
-    const closeStream = () => {
-      if (reconnectTimer) {
-        window.clearTimeout(reconnectTimer);
-        reconnectTimer = null;
-      }
-      if (eventSource) {
-        eventSource.close();
-        eventSource = null;
-      }
-      setStreamConnected(false);
-    };
-
-    const connectStream = () => {
-      if (!active || document.visibilityState !== 'visible') return;
-      closeStream();
-
-      const es = new EventSource(`/api/analytics/stream?since=${revisionRef.current}`);
-      eventSource = es;
-
-      es.onopen = () => {
-        if (active) setStreamConnected(true);
-      };
-
-      es.addEventListener('analytics', (evt) => {
-        if (!active) return;
-        try {
-          const payload = JSON.parse((evt as MessageEvent).data) as SoulmarAnalyticsPayload;
-          if (payload && payload.ok) {
-            if (typeof payload.revision === 'number') {
-              revisionRef.current = Math.max(revisionRef.current, payload.revision);
-            }
-            setAnalytics(payload);
-            setError(null);
-            setLoading(false);
-            triggerLiveFlash();
-          }
-        } catch {
-          // Ignore malformed event
-        }
-      });
-
-      es.onerror = () => {
-        es.close();
-        if (eventSource === es) eventSource = null;
-        if (active && document.visibilityState === 'visible') {
-          reconnectTimer = window.setTimeout(connectStream, 350);
-        }
-      };
-    };
-
-    fetchAnalytics(false).then(() => {
-      if (active) connectStream();
-    });
-
-    const fallbackPoll = window.setInterval(() => {
-      if (document.visibilityState === 'visible') fetchAnalytics(false);
-    }, 30_000);
-
-    const handleVisibility = () => {
-      if (document.visibilityState === 'visible') {
-        fetchAnalytics(false).then(() => {
-          if (active) connectStream();
-        });
-      } else {
-        closeStream();
-      }
-    };
-
-    const handleFocus = () => fetchAnalytics(false);
-
-    document.addEventListener('visibilitychange', handleVisibility);
-    window.addEventListener('focus', handleFocus);
-
-    return () => {
-      active = false;
-      closeStream();
-      window.clearInterval(fallbackPoll);
-      if (flashTimerRef.current) window.clearTimeout(flashTimerRef.current);
-      document.removeEventListener('visibilitychange', handleVisibility);
-      window.removeEventListener('focus', handleFocus);
-    };
-  }, [fetchAnalytics, triggerLiveFlash]);
-
-  // Cerrar popovers al hacer clic fuera y modales con Escape
-  useEffect(() => {
-    const onOutside = (e: MouseEvent) => {
-      const target = e.target as Node;
-      if (
-        openPopover === 'month' &&
-        monthPopoverRef.current &&
-        !monthPopoverRef.current.contains(target)
-      ) {
-        setOpenPopover(null);
-      }
-      if (
-        openPopover === 'expenseCategory' &&
-        expenseFilterRef.current &&
-        !expenseFilterRef.current.contains(target)
-      ) {
-        setOpenPopover(null);
-      }
-      if (
-        openPopover === 'modalCategory' &&
-        modalCatRef.current &&
-        !modalCatRef.current.contains(target)
-      ) {
-        setOpenPopover(null);
-      }
-    };
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') {
-        setOpenPopover(null);
-        setIsVasijaModalOpen(false);
-        setIsExpenseModalOpen(false);
-      }
-    };
-    document.addEventListener('mousedown', onOutside);
-    window.addEventListener('keydown', onKey);
-    return () => {
-      document.removeEventListener('mousedown', onOutside);
-      window.removeEventListener('keydown', onKey);
-    };
-  }, [openPopover]);
-
-  // Lista de 12 meses desde Analytics (con fallback seguro)
-  const monthlyList = useMemo(() => {
-    if (analytics?.revenue?.monthlyData && analytics.revenue.monthlyData.length > 0) {
-      return analytics.revenue.monthlyData;
+    if (!hasAutoSyncedRef.current) {
+      hasAutoSyncedRef.current = true;
+      void syncWithAnalytics(true);
     }
-    const today = getBogotaDateString();
-    const [y, m] = today.split('-').map(Number);
-    const d = new Date(Date.UTC(y, (m || 1) - 1, 1, 12, 0, 0));
-    const rawLabel = new Intl.DateTimeFormat('es-ES', {
-      month: 'long',
-      year: 'numeric',
-      timeZone: 'UTC',
-    }).format(d);
-    return [
-      {
-        label: rawLabel.charAt(0).toUpperCase() + rawLabel.slice(1),
-        shortLabel: rawLabel.slice(0, 3).toUpperCase(),
-        monthKey: `${y}-${String(m || 1).padStart(2, '0')}`,
-        revenue: 0,
-        count: 0,
-      },
-    ];
-  }, [analytics]);
-
-  const safeMonthIndex = Math.min(activeMonthIndex, Math.max(0, monthlyList.length - 1));
-  const activeMonth = monthlyList[safeMonthIndex];
-  const activeMonthKey = activeMonth.monthKey;
+  }, [syncWithAnalytics]);
 
   // ============================================================================
-  // MOTOR CONTABLE INTELIGENTE (Balanceado al peso exacto COP)
+  // CÁLCULO CENTRALIZADO (ÚNICA FUENTE DE VERDAD: lib/finance-engine.ts)
   // ============================================================================
-  const monthExpenses = useMemo(() => {
-    return financeExpenses
-      .filter((e) => e.date.startsWith(activeMonthKey))
-      .sort((a, b) => b.date.localeCompare(a.date));
-  }, [financeExpenses, activeMonthKey]);
 
-  const filteredMonthExpenses = useMemo(() => {
-    const q = expenseSearch.trim().toLowerCase();
-    return monthExpenses.filter((e) => {
-      if (expenseCategoryFilter !== 'all' && e.category !== expenseCategoryFilter) return false;
-      if (expenseTypeFilter === 'recurring' && !e.isRecurring) return false;
-      if (expenseTypeFilter === 'oneoff' && e.isRecurring) return false;
-      if (q) {
-        const payerName =
-          profiles.find((p) => p.id === (e.paidBy || e.createdBy))?.name || '';
-        const hay = `${e.title} ${e.notes || ''} ${payerName}`.toLowerCase();
-        if (!hay.includes(q)) return false;
-      }
-      return true;
-    });
-  }, [monthExpenses, expenseCategoryFilter, expenseTypeFilter, expenseSearch, profiles]);
-
-  const grossIncome = activeMonth.revenue;
-  const sessionsCount = activeMonth.count;
-  const sessionPrice = analytics?.revenue?.sessionPrice || 120000;
-  const totalExpenses = useMemo(
-    () => monthExpenses.reduce((sum, e) => sum + (Number(e.amount) || 0), 0),
-    [monthExpenses]
-  );
-
-  const rawNetIncome = grossIncome - totalExpenses;
-  const netIncome = Math.max(0, rawNetIncome);
-  const netMarginPct = grossIncome > 0 ? Math.round((rawNetIncome / grossIncome) * 100) : 0;
-  const expenseRatioPct = grossIncome > 0 ? Math.round((totalExpenses / grossIncome) * 100) : 0;
-
-  // Diezmo automático 10% sobre ganancia neta mensual
-  const titheAmount = Math.round(netIncome * (TITHE_PERCENT / 100));
-  const isTithePaid = Boolean(financeTitheStatus[activeMonthKey]?.paid);
-
-  const customVasijasTotalPct = useMemo(
-    () => Math.round(financeVasijas.reduce((sum, v) => sum + v.percentage, 0) * 10) / 10,
-    [financeVasijas]
-  );
-  const totalAllocatedPct = Math.round((TITHE_PERCENT + customVasijasTotalPct) * 10) / 10;
-  const unallocatedPct = Math.max(0, Math.round((100 - totalAllocatedPct) * 10) / 10);
-
-  const monthlyNetByKey = useMemo(() => {
-    const map: Record<string, number> = {};
-    monthlyList.forEach((m) => {
-      const mExp = financeExpenses
-        .filter((e) => e.date.startsWith(m.monthKey))
-        .reduce((sum, e) => sum + (Number(e.amount) || 0), 0);
-      map[m.monthKey] = Math.max(0, m.revenue - mExp);
-    });
-    return map;
-  }, [monthlyList, financeExpenses]);
-
-  const tithe12MTotal = useMemo(() => {
-    return Object.values(monthlyNetByKey).reduce(
-      (sum, net) => sum + Math.round(net * (TITHE_PERCENT / 100)),
-      0
-    );
-  }, [monthlyNetByKey]);
-
-  const vasijasComputed = useMemo(() => {
-    return financeVasijas.map((v) => {
-      const monthAmount = Math.round(netIncome * (v.percentage / 100));
-      const total12M = Object.values(monthlyNetByKey).reduce(
-        (sum, net) => sum + Math.round(net * (v.percentage / 100)),
-        0
-      );
-      return {
-        ...v,
-        monthAmount,
-        total12M,
-      };
-    });
-  }, [financeVasijas, netIncome, monthlyNetByKey]);
-
-  const customVasijasTotalCOP = useMemo(
-    () => vasijasComputed.reduce((sum, v) => sum + v.monthAmount, 0),
-    [vasijasComputed]
-  );
-
-  // Flujo contable 100% unificado al peso exacto COP:
-  // Ingresos − Gastos = Base operativa (rawNetIncome)
-  // Base operativa − (Diezmo + Vasijas) = Valor neto real disponible (finalNetAvailable)
-  const totalVasijasAllocatedCOP = titheAmount + customVasijasTotalCOP;
-  const totalOutflowsAndVasijas = totalExpenses + totalVasijasAllocatedCOP;
-  const finalNetAvailable = rawNetIncome - totalVasijasAllocatedCOP;
-  const finalNetMarginPct =
-    grossIncome > 0 ? Math.round((finalNetAvailable / grossIncome) * 100) : 0;
-  const totalOutflowsRatioPct =
-    grossIncome > 0 ? Math.round((totalOutflowsAndVasijas / grossIncome) * 100) : 0;
-  const unallocatedAmount = Math.max(0, finalNetAvailable);
-
-  const pendingRecurringTemplates = useMemo(() => {
-    const existingKeys = new Set(
-      monthExpenses.map((e) => `${e.title.toLowerCase()}|${e.category}`)
-    );
-    const seen = new Set<string>();
-    const list: FinanceExpense[] = [];
-    for (const exp of financeExpenses) {
-      if (!exp.isRecurring || exp.date.startsWith(activeMonthKey)) continue;
-      const key = `${exp.title.toLowerCase()}|${exp.category}`;
-      if (!existingKeys.has(key) && !seen.has(key)) {
-        seen.add(key);
-        list.push(exp);
-      }
-    }
-    return list;
-  }, [financeExpenses, monthExpenses, activeMonthKey]);
-
-  const expenseCategoryBreakdown = useMemo(() => {
-    if (totalExpenses <= 0) return [];
-    const totals: Record<string, number> = {};
-    monthExpenses.forEach((e) => {
-      totals[e.category] = (totals[e.category] || 0) + e.amount;
-    });
-    return EXPENSE_CATEGORIES.filter((c) => (totals[c.id] || 0) > 0)
-      .map((c) => ({
-        ...c,
-        amount: totals[c.id] || 0,
-        pct: Math.round(((totals[c.id] || 0) / totalExpenses) * 100),
-      }))
-      .sort((a, b) => b.amount - a.amount);
-  }, [monthExpenses, totalExpenses]);
-
-  const maxAvailableForModal = useMemo(() => {
-    const usedByOthers = financeVasijas
-      .filter((v) => v.id !== editingVasija?.id)
-      .reduce((sum, v) => sum + v.percentage, 0);
-    return Math.max(0, Math.round((90 - usedByOthers) * 10) / 10);
-  }, [financeVasijas, editingVasija]);
-
-  const activeCategoryMeta =
-    expenseCategoryFilter !== 'all'
-      ? EXPENSE_CATEGORIES.find((c) => c.id === expenseCategoryFilter) || null
-      : null;
-
-  const modalCategoryMeta =
-    EXPENSE_CATEGORIES.find((c) => c.id === eCategory) || EXPENSE_CATEGORIES[0];
-
-  // Handlers de Modales
-  const openCreateVasija = (preset?: (typeof VASIJA_PRESETS)[number]) => {
-    setEditingVasija(null);
-    const used = financeVasijas.reduce((sum, v) => sum + v.percentage, 0);
-    const avail = Math.max(0, Math.round((90 - used) * 10) / 10);
-    if (preset) {
-      setVName(preset.name);
-      setVPercentage(Math.max(1, Math.min(preset.percentage, avail || 5)));
-      setVColor(preset.color);
-      setVIcon(preset.icon);
-      setVDescription(preset.description);
-    } else {
-      setVName('');
-      setVPercentage(Math.min(15, avail > 0 ? avail : 10));
-      setVColor(ALL_SOULMAR_SWATCHES[financeVasijas.length % ALL_SOULMAR_SWATCHES.length].hex);
-      setVIcon(VASIJA_ICON_LIST[financeVasijas.length % VASIJA_ICON_LIST.length].id);
-      setVDescription('');
-    }
-    setVError(null);
-    setIsVasijaModalOpen(true);
-  };
-
-  const openEditVasija = (v: FinanceVasija) => {
-    setEditingVasija(v);
-    setVName(v.name);
-    setVPercentage(v.percentage);
-    setVColor(v.color);
-    setVIcon(v.icon);
-    setVDescription(v.description || '');
-    setVError(null);
-    setIsVasijaModalOpen(true);
-  };
-
-  const adjustModalPercent = (next: number) => {
-    const clamped = Math.max(0.5, Math.min(Math.max(0.5, maxAvailableForModal), Math.round(next * 2) / 2));
-    setVPercentage(clamped);
-  };
-
-  const handleSaveVasija = (e: React.FormEvent) => {
-    e.preventDefault();
-    setVError(null);
-    const result = editingVasija
-      ? updateFinanceVasija(editingVasija.id, {
-          name: vName,
-          percentage: vPercentage,
-          color: vColor,
-          icon: vIcon,
-          description: vDescription,
-        })
-      : addFinanceVasija({
-          name: vName,
-          percentage: vPercentage,
-          color: vColor,
-          icon: vIcon,
-          description: vDescription,
-        });
-
-    if (!result.success) {
-      setVError(result.error || 'Verifica los datos de la vasija.');
-      return;
-    }
-    setIsVasijaModalOpen(false);
-  };
-
-  const handleDeleteVasija = (v: FinanceVasija) => {
-    requestConfirm({
-      title: 'Eliminar vasija',
-      itemName: v.name,
-      description: `Se liberará el ${v.percentage}% asignado para redistribuirlo en otras vasijas o dejarlo en saldo libre.`,
-      confirmLabel: 'Eliminar vasija',
-      cancelLabel: 'Cancelar',
-      tone: 'danger',
-      onConfirm: () => deleteFinanceVasija(v.id),
-    });
-  };
-
-  const openCreateExpense = () => {
-    setEditingExpense(null);
-    setETitle('');
-    setEAmount('');
-    setECategory('operacion');
-    const today = getBogotaDateString();
-    setEDate(today.startsWith(activeMonthKey) ? today : `${activeMonthKey}-01`);
-    setENotes('');
-    setERecurring(false);
-    setEPaidBy(currentUser?.id || profiles[0]?.id || 'rich-moshe');
-    setEError(null);
-    setOpenPopover(null);
-    setIsExpenseModalOpen(true);
-  };
-
-  const openEditExpense = (exp: FinanceExpense) => {
-    setEditingExpense(exp);
-    setETitle(exp.title);
-    setEAmount(String(exp.amount));
-    setECategory(exp.category);
-    setEDate(exp.date);
-    setENotes(exp.notes || '');
-    setERecurring(Boolean(exp.isRecurring));
-    setEPaidBy(exp.paidBy || exp.createdBy || currentUser?.id || 'rich-moshe');
-    setEError(null);
-    setOpenPopover(null);
-    setIsExpenseModalOpen(true);
-  };
-
-  const handleSaveExpense = (e: React.FormEvent) => {
-    e.preventDefault();
-    setEError(null);
-    const cleanTitle = eTitle.trim();
-    const numericAmount = parseInt(eAmount.replace(/\D/g, ''), 10);
-    if (!cleanTitle) {
-      setEError('Escribe el concepto del gasto.');
-      return;
-    }
-    if (!Number.isFinite(numericAmount) || numericAmount <= 0) {
-      setEError('Ingresa un valor mayor a $0 COP.');
-      return;
-    }
-    if (editingExpense) {
-      updateFinanceExpense(editingExpense.id, {
-        title: cleanTitle,
-        amount: numericAmount,
-        category: eCategory,
-        date: eDate,
-        notes: eNotes,
-        isRecurring: eRecurring,
-        paidBy: ePaidBy,
-      });
-    } else {
-      addFinanceExpense({
-        title: cleanTitle,
-        amount: numericAmount,
-        category: eCategory,
-        date: eDate,
-        notes: eNotes,
-        isRecurring: eRecurring,
-        paidBy: ePaidBy,
-      });
-    }
-    setIsExpenseModalOpen(false);
-  };
-
-  const handleDeleteExpense = (exp: FinanceExpense) => {
-    requestConfirm({
-      title: 'Eliminar gasto',
-      itemName: exp.title,
-      description: `Se retirarán ${formatCOP(exp.amount)} de ${activeMonth.label} y se recalcularán automáticamente el Diezmo y tus Vasijas.`,
-      confirmLabel: 'Eliminar gasto',
-      cancelLabel: 'Cancelar',
-      tone: 'danger',
-      onConfirm: () => deleteFinanceExpense(exp.id),
-    });
-  };
-
-  const handleApplyRecurringExpenses = () => {
-    const today = getBogotaDateString();
-    const defaultDate = today.startsWith(activeMonthKey) ? today : `${activeMonthKey}-01`;
-    pendingRecurringTemplates.forEach((tpl) => {
-      addFinanceExpense({
-        title: tpl.title,
-        amount: tpl.amount,
-        category: tpl.category,
-        date: defaultDate,
-        notes: tpl.notes,
-        isRecurring: true,
-        paidBy: tpl.paidBy || tpl.createdBy,
-      });
-    });
-    showToast(
-      `${pendingRecurringTemplates.length} ${
-        pendingRecurringTemplates.length === 1 ? 'gasto fijo aplicado' : 'gastos fijos aplicados'
-      }`
-    );
-  };
-
-  const handleExportCSV = () => {
-    const esc = (v: string | number) => `"${String(v).replace(/"/g, '""')}"`;
-    const rows: string[] = [
-      ['ESTADO FINANCIERO SOULMAR', activeMonth.label].map(esc).join(','),
-      '',
-      ['RESUMEN GENERAL', 'VALOR (COP)', 'DETALLE'].map(esc).join(','),
-      ['Ingresos brutos confirmados', grossIncome, `${sessionsCount} sesiones x ${formatCOP(sessionPrice)}`].map(esc).join(','),
-      ['Gastos operativos del mes', totalExpenses, `${monthExpenses.length} movimientos (${expenseRatioPct}% de ingresos)`].map(esc).join(','),
-      ['Utilidad operativa (Ingresos - Gastos)', rawNetIncome, `Base de cálculo para Diezmo y Vasijas (${netMarginPct}%)`].map(esc).join(','),
-      ['Total apartado en Diezmo y Vasijas', totalVasijasAllocatedCOP, `${totalAllocatedPct}% de la utilidad operativa`].map(esc).join(','),
-      ['Valor neto real disponible (Ingresos - Gastos - Vasijas)', finalNetAvailable, `${finalNetMarginPct}% neto libre final`].map(esc).join(','),
-      '',
-      ['DISTRIBUCIÓN EN VASIJAS', 'PORCENTAJE', 'ASIGNACIÓN MENSUAL (COP)', 'ACUMULADO 12M (COP)', 'ESTADO'].map(esc).join(','),
-      ['Diezmo (Automático)', '10%', titheAmount, tithe12MTotal, isTithePaid ? 'Entregado' : 'Pendiente'].map(esc).join(','),
-      ...vasijasComputed.map((v) =>
-        [v.name, `${v.percentage}%`, v.monthAmount, v.total12M, v.description || 'Activa']
-          .map(esc)
-          .join(',')
-      ),
-      ['Saldo libre sin asignar', `${unallocatedPct}%`, unallocatedAmount, '', 'Disponible'].map(esc).join(','),
-      '',
-      ['LIBRO DE GASTOS DEL MES', 'FECHA', 'CATEGORÍA', 'RESPONSABLE DE PAGO', 'VALOR (COP)', 'NOTAS'].map(esc).join(','),
-      ...monthExpenses.map((exp) => {
-        const cat = EXPENSE_CATEGORIES.find((c) => c.id === exp.category)?.label || exp.category;
-        const payer = profiles.find((p) => p.id === (exp.paidBy || exp.createdBy))?.name || '';
-        return [exp.title, exp.date, cat, payer, exp.amount, exp.notes || ''].map(esc).join(',');
+  const computePeriod = useCallback(
+    (periodKey: string) =>
+      calculatePeriodFinances({
+        periodKey,
+        policy: financeState.policy,
+        incomes: financeState.incomes,
+        expenses: financeState.expenses,
+        maaserDeliveries: financeState.maaserDeliveries,
+        maaserSeparation: financeState.maaserSeparations[periodKey],
+        vessels: financeState.vessels,
+        vesselMovements: financeState.vesselMovements,
+        periodRecord: financeState.periods[periodKey],
       }),
-    ];
+    [financeState]
+  );
 
-    const blob = new Blob(['\uFEFF' + rows.join('\n')], { type: 'text/csv;charset=utf-8;' });
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement('a');
-    a.href = url;
-    a.download = `soulmar-finanzas-${activeMonthKey}.csv`;
-    document.body.appendChild(a);
-    a.click();
-    document.body.removeChild(a);
-    URL.revokeObjectURL(url);
-    showToast(`Estado contable de ${activeMonth.label} exportado`);
+  const calc = useMemo(() => computePeriod(selectedMonth), [computePeriod, selectedMonth]);
+  const prevMonthKey = useMemo(() => shiftMonthKey(selectedMonth, -1), [selectedMonth]);
+  const previousCalc = useMemo(() => computePeriod(prevMonthKey), [computePeriod, prevMonthKey]);
+
+  const last12MonthsCalcs = useMemo(() => {
+    const arr = [];
+    for (let i = 11; i >= 0; i--) {
+      arr.push(computePeriod(shiftMonthKey(selectedMonth, -i)));
+    }
+    return arr;
+  }, [computePeriod, selectedMonth]);
+
+  const monthlySeries: MonthlyTrendPoint[] = useMemo(
+    () =>
+      last12MonthsCalcs.map((c) => ({
+        periodKey: c.periodKey,
+        incomeCOP: c.I_collectedIncomeCOP,
+        expensesCOP: c.G_eligibleExpensesCOP,
+        baseResultCOP: c.U_baseResultCOP,
+        maaserCOP: c.D_maaserCalculatedCOP,
+      })),
+    [last12MonthsCalcs]
+  );
+
+  const rolling12MonthsMaaserCOP = useMemo(
+    () => last12MonthsCalcs.reduce((acc, c) => acc + c.D_maaserCalculatedCOP, 0),
+    [last12MonthsCalcs]
+  );
+
+  const rolling12MonthsDeliveredCOP = useMemo(
+    () => last12MonthsCalcs.reduce((acc, c) => acc + c.maaser.deliveredCOP, 0),
+    [last12MonthsCalcs]
+  );
+
+  const selectedYearNum = Number(selectedMonth.slice(0, 4)) || 2026;
+  const annualReconciliation = useMemo(() => {
+    const yearCalcs = [];
+    for (let m = 1; m <= 12; m++) {
+      yearCalcs.push(computePeriod(`${selectedYearNum}-${String(m).padStart(2, '0')}`));
+    }
+    return calculateAnnualReconciliation(selectedYearNum, yearCalcs);
+  }, [computePeriod, selectedYearNum]);
+
+  const periodIncomes = useMemo(
+    () =>
+      financeState.incomes
+        .filter(
+          (i) =>
+            i.periodKey === selectedMonth ||
+            (i.paymentDate || i.serviceDate).startsWith(selectedMonth)
+        )
+        .sort((a, b) =>
+          (b.paymentDate || b.serviceDate).localeCompare(a.paymentDate || a.serviceDate)
+        ),
+    [financeState.incomes, selectedMonth]
+  );
+
+  const periodExpenses = useMemo(
+    () =>
+      financeState.expenses
+        .filter((e) => e.periodKey === selectedMonth || e.date.startsWith(selectedMonth))
+        .sort((a, b) => b.date.localeCompare(a.date)),
+    [financeState.expenses, selectedMonth]
+  );
+
+  const periodDeliveries = useMemo(
+    () =>
+      financeState.maaserDeliveries
+        .filter((d) => d.periodKey === selectedMonth)
+        .sort((a, b) => b.deliveryDate.localeCompare(a.deliveryDate)),
+    [financeState.maaserDeliveries, selectedMonth]
+  );
+
+  const periodVesselMovements = useMemo(
+    () =>
+      financeState.vesselMovements
+        .filter((m) => m.periodKey === selectedMonth || m.date.startsWith(selectedMonth))
+        .sort((a, b) => b.date.localeCompare(a.date)),
+    [financeState.vesselMovements, selectedMonth]
+  );
+
+  const vesselAccumulatedMap = useMemo(() => {
+    const map = new Map<string, number>();
+    for (const c of last12MonthsCalcs) {
+      for (const va of c.vessels) {
+        map.set(va.vesselId, (map.get(va.vesselId) || 0) + va.allocatedCOP);
+      }
+    }
+    for (const m of financeState.vesselMovements) {
+      const cur = map.get(m.vesselId) || 0;
+      if (m.type === 'consumo_vinculado') map.set(m.vesselId, Math.max(0, cur - m.amountCOP));
+      else map.set(m.vesselId, cur + m.amountCOP);
+    }
+    return map;
+  }, [last12MonthsCalcs, financeState.vesselMovements]);
+
+  const activeVesselsPctUsed = useMemo(
+    () => financeState.vessels.filter((v) => v.isActive).reduce((sum, v) => sum + v.percentage, 0),
+    [financeState.vessels]
+  );
+  const remainingVesselPct = Math.max(0, Math.round((100 - activeVesselsPctUsed) * 100) / 100);
+  const isPeriodClosed = calc.periodStatus === 'cerrado';
+
+  // ============================================================================
+  // ACCIONES Y MUTACIONES AUDITADAS
+  // ============================================================================
+
+  const handleSaveIncome = useCallback(
+    (
+      data: Omit<FinancialIncomeRecord, 'id' | 'createdBy' | 'createdAt' | 'updatedAt'>,
+      editingId?: string
+    ) => {
+      const now = new Date().toISOString();
+      if (editingId) {
+        mutateFinanceState(
+          (prev) => ({
+            ...prev,
+            incomes: prev.incomes.map((inc) =>
+              inc.id === editingId ? { ...inc, ...data, updatedAt: now } : inc
+            ),
+          }),
+          {
+            action: 'update_income',
+            entityType: 'income',
+            entityId: editingId,
+            newValue: data,
+          }
+        );
+        showToast('Ingreso actualizado');
+      } else {
+        const newId = `inc-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`;
+        const record: FinancialIncomeRecord = {
+          ...data,
+          id: newId,
+          createdBy: currentUser?.id || 'mariana-caicedo',
+          createdAt: now,
+          updatedAt: now,
+        };
+        mutateFinanceState(
+          (prev) => ({
+            ...prev,
+            incomes: [record, ...prev.incomes],
+          }),
+          {
+            action: 'create_income',
+            entityType: 'income',
+            entityId: newId,
+            newValue: record,
+          }
+        );
+        showToast('Ingreso registrado en el motor financiero');
+      }
+    },
+    [currentUser, mutateFinanceState, showToast]
+  );
+
+  const handleDeleteIncome = useCallback(
+    (inc: FinancialIncomeRecord) => {
+      if (isPeriodClosed) {
+        showToast('Periodo cerrado: reabre el periodo con motivo para modificar movimientos');
+        return;
+      }
+      requestConfirm({
+        title: '¿Eliminar este ingreso?',
+        description: `Se eliminará "${inc.concept}" (${inc.internalRef}) y el motor recalculará utilidad y Maaser.`,
+        confirmLabel: 'Eliminar ingreso',
+        tone: 'danger',
+        onConfirm: () => {
+          mutateFinanceState(
+            (prev) => ({
+              ...prev,
+              incomes: prev.incomes.filter((i) => i.id !== inc.id),
+            }),
+            {
+              action: 'delete_income',
+              entityType: 'income',
+              entityId: inc.id,
+              previousValue: inc,
+            }
+          );
+          showToast('Ingreso eliminado');
+        },
+      });
+    },
+    [isPeriodClosed, mutateFinanceState, requestConfirm, showToast]
+  );
+
+  const handleSaveExpense = useCallback(
+    (
+      data: Omit<BusinessExpenseRecord, 'id' | 'createdBy' | 'createdAt' | 'updatedAt'>,
+      editingId?: string
+    ) => {
+      const now = new Date().toISOString();
+      if (editingId) {
+        mutateFinanceState(
+          (prev) => ({
+            ...prev,
+            expenses: prev.expenses.map((exp) =>
+              exp.id === editingId ? { ...exp, ...data, updatedAt: now } : exp
+            ),
+          }),
+          {
+            action: 'update_expense',
+            entityType: 'expense',
+            entityId: editingId,
+            newValue: data,
+          }
+        );
+        showToast('Gasto actualizado');
+      } else {
+        const newId = `exp-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`;
+        const record: BusinessExpenseRecord = {
+          ...data,
+          id: newId,
+          createdBy: currentUser?.id || 'mariana-caicedo',
+          createdAt: now,
+          updatedAt: now,
+        };
+        mutateFinanceState(
+          (prev) => ({
+            ...prev,
+            expenses: [record, ...prev.expenses],
+          }),
+          {
+            action: 'create_expense',
+            entityType: 'expense',
+            entityId: newId,
+            newValue: record,
+          }
+        );
+        showToast(`Gasto "${record.title}" registrado`);
+      }
+    },
+    [currentUser, mutateFinanceState, showToast]
+  );
+
+  const handleDeleteExpense = useCallback(
+    (exp: BusinessExpenseRecord) => {
+      if (isPeriodClosed) {
+        showToast('Periodo cerrado: reabre el periodo con motivo para modificar gastos');
+        return;
+      }
+      requestConfirm({
+        title: '¿Eliminar este gasto?',
+        description: `Se eliminará "${exp.title}" del libro financiero de ${formatMonthLabel(selectedMonth)}.`,
+        confirmLabel: 'Eliminar gasto',
+        tone: 'danger',
+        onConfirm: () => {
+          mutateFinanceState(
+            (prev) => ({
+              ...prev,
+              expenses: prev.expenses.filter((e) => e.id !== exp.id),
+            }),
+            {
+              action: 'delete_expense',
+              entityType: 'expense',
+              entityId: exp.id,
+              previousValue: exp,
+            }
+          );
+          showToast('Gasto eliminado');
+        },
+      });
+    },
+    [isPeriodClosed, mutateFinanceState, requestConfirm, selectedMonth, showToast]
+  );
+
+  const handleReplicateRecurring = useCallback(() => {
+    if (isPeriodClosed) {
+      showToast('No se pueden replicar gastos en un periodo cerrado');
+      return;
+    }
+    const { created, combined } = generateRecurringExpensesIdempotent(
+      financeState.expenses,
+      selectedMonth,
+      currentUser?.id || 'mariana-caicedo'
+    );
+    if (created.length === 0) {
+      showToast('Todos los gastos fijos ya están generados para este mes (sin duplicados)');
+      return;
+    }
+    mutateFinanceState(
+      (prev) => ({ ...prev, expenses: combined }),
+      {
+        action: 'generate_recurring_expenses',
+        entityType: 'expense',
+        entityId: selectedMonth,
+        reason: `Replicación idempotente de ${created.length} gasto(s) fijo(s)`,
+      }
+    );
+    showToast(`${created.length} gasto(s) fijo(s) replicado(s) para ${formatMonthLabel(selectedMonth)}`);
+  }, [currentUser, financeState.expenses, isPeriodClosed, mutateFinanceState, selectedMonth, showToast]);
+
+  const handleRegisterMaaserDelivery = useCallback(
+    (data: {
+      periodKey: string;
+      deliveryDate: string;
+      amountCOP: number;
+      currency: 'COP' | 'USD';
+      recipientName?: string;
+      recipientType: MaaserRecipientType;
+      deliveryMethod: string;
+      reference?: string;
+      receiptRef?: string;
+      notes?: string;
+      isAdditionalOffering: boolean;
+    }) => {
+      const now = new Date().toISOString();
+      const id = `mdel-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`;
+      const rec: MaaserDeliveryRecord = {
+        id,
+        periodKey: data.periodKey,
+        deliveryDate: data.deliveryDate,
+        amountCOP: data.amountCOP,
+        currency: data.currency,
+        recipientName: data.recipientName,
+        recipientType: data.recipientType,
+        deliveryMethod: data.deliveryMethod,
+        reference: data.reference,
+        receiptRef: data.receiptRef,
+        notes: data.notes,
+        isAdditionalOffering: data.isAdditionalOffering,
+        isReversal: false,
+        createdBy: currentUser?.id || 'mariana-caicedo',
+        createdAt: now,
+      };
+      mutateFinanceState(
+        (prev) => ({
+          ...prev,
+          maaserDeliveries: [rec, ...prev.maaserDeliveries],
+        }),
+        {
+          action: data.isAdditionalOffering ? 'create_additional_offering' : 'create_maaser_delivery',
+          entityType: 'maaser_delivery',
+          entityId: id,
+          newValue: rec,
+        }
+      );
+      showToast(
+        data.isAdditionalOffering
+          ? `Ofrenda adicional de ${formatCOP(data.amountCOP)} registrada`
+          : `Entrega de Maaser por ${formatCOP(data.amountCOP)} registrada`
+      );
+    },
+    [currentUser, mutateFinanceState, showToast]
+  );
+
+  const handleReverseMaaserDelivery = useCallback(
+    (deliveryId: string, reason: string) => {
+      const original = financeState.maaserDeliveries.find((d) => d.id === deliveryId);
+      if (!original) return;
+      const now = new Date().toISOString();
+      const revId = `mrev-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`;
+      const reversal: MaaserDeliveryRecord = {
+        id: revId,
+        periodKey: original.periodKey,
+        deliveryDate: bogotaToday,
+        amountCOP: Math.abs(original.amountCOP),
+        currency: original.currency,
+        recipientName: original.recipientName,
+        recipientType: original.recipientType,
+        deliveryMethod: original.deliveryMethod,
+        reference: original.reference,
+        notes: `Reversión trazable: ${reason}`,
+        isAdditionalOffering: original.isAdditionalOffering,
+        isReversal: true,
+        reversesDeliveryId: original.id,
+        createdBy: currentUser?.id || 'mariana-caicedo',
+        createdAt: now,
+      };
+      mutateFinanceState(
+        (prev) => ({
+          ...prev,
+          maaserDeliveries: [reversal, ...prev.maaserDeliveries],
+        }),
+        {
+          action: 'reverse_maaser_delivery',
+          entityType: 'maaser_delivery',
+          entityId: revId,
+          reason,
+          previousValue: original,
+          newValue: reversal,
+        }
+      );
+      showToast('Reversión trazable registrada (historial preservado)');
+    },
+    [bogotaToday, currentUser, financeState.maaserDeliveries, mutateFinanceState, showToast]
+  );
+
+  const handleUpdateAccountSeparation = useCallback(
+    (amountCOP: number, accountLabel: string) => {
+      const now = new Date().toISOString();
+      mutateFinanceState(
+        (prev) => ({
+          ...prev,
+          maaserSeparations: {
+            ...prev.maaserSeparations,
+            [selectedMonth]: {
+              periodKey: selectedMonth,
+              separatedAmountCOP: amountCOP,
+              accountLabel,
+              separatedAt: now,
+              confirmedBy: currentUser?.id || 'mariana-caicedo',
+            },
+          },
+        }),
+        {
+          action: 'confirm_maaser_account_separation',
+          entityType: 'maaser_separation',
+          entityId: selectedMonth,
+          newValue: { amountCOP, accountLabel },
+        }
+      );
+      showToast(`Separación en cuenta confirmada: ${formatCOP(amountCOP)}`);
+    },
+    [currentUser, mutateFinanceState, selectedMonth, showToast]
+  );
+
+  const handleSetPeriodStatus = useCallback(
+    (status: PeriodStatus) => {
+      mutateFinanceState(
+        (prev) => ({
+          ...prev,
+          periods: {
+            ...prev.periods,
+            [selectedMonth]: {
+              ...(prev.periods[selectedMonth] || { periodKey: selectedMonth }),
+              status,
+            },
+          },
+        }),
+        {
+          action: 'change_period_status',
+          entityType: 'period',
+          entityId: selectedMonth,
+          newValue: { status },
+        }
+      );
+      showToast(`Periodo actualizado a ${PERIOD_STATUS_LABELS[status]}`);
+    },
+    [mutateFinanceState, selectedMonth, showToast]
+  );
+
+  const handleClosePeriodImmutable = useCallback(
+    (notes: string) => {
+      const snapshot = createImmutablePeriodSnapshot(calc, currentUser?.id || 'mariana-caicedo', {
+        incomes: periodIncomes.length,
+        expenses: periodExpenses.length,
+        deliveries: periodDeliveries.length,
+        vessels: financeState.vessels.length,
+      });
+      mutateFinanceState(
+        (prev) => ({
+          ...prev,
+          periods: {
+            ...prev.periods,
+            [selectedMonth]: {
+              ...(prev.periods[selectedMonth] || { periodKey: selectedMonth }),
+              status: 'cerrado',
+              closedAt: snapshot.closedAt,
+              closedBy: snapshot.closedBy,
+              snapshot,
+            },
+          },
+        }),
+        {
+          action: 'close_period_immutable',
+          entityType: 'period',
+          entityId: selectedMonth,
+          reason: notes || 'Cierre de periodo con instantánea inmutable',
+          newValue: { closedAt: snapshot.closedAt, maaser: calc.D_maaserCalculatedCOP },
+        }
+      );
+      showToast(`Periodo ${formatMonthLabel(selectedMonth)} cerrado con instantánea inmutable`);
+    },
+    [
+      calc,
+      currentUser,
+      financeState.vessels.length,
+      mutateFinanceState,
+      periodDeliveries.length,
+      periodExpenses.length,
+      periodIncomes.length,
+      selectedMonth,
+      showToast,
+    ]
+  );
+
+  const handleReopenPeriod = useCallback(
+    (reason: string) => {
+      const now = new Date().toISOString();
+      mutateFinanceState(
+        (prev) => ({
+          ...prev,
+          periods: {
+            ...prev.periods,
+            [selectedMonth]: {
+              ...(prev.periods[selectedMonth] || { periodKey: selectedMonth }),
+              status: 'en_revision',
+              reopenedAt: now,
+              reopenedBy: currentUser?.id || 'mariana-caicedo',
+              reopenReason: reason,
+              snapshot: undefined,
+            },
+          },
+        }),
+        {
+          action: 'reopen_period',
+          entityType: 'period',
+          entityId: selectedMonth,
+          reason,
+        }
+      );
+      showToast('Periodo reabierto en revisión (motivo guardado en auditoría)');
+    },
+    [currentUser, mutateFinanceState, selectedMonth, showToast]
+  );
+
+  const handleDecideExcess = useCallback(
+    (decision: MaaserExcessDecision) => {
+      mutateFinanceState(
+        (prev) => ({
+          ...prev,
+          periods: {
+            ...prev.periods,
+            [selectedMonth]: {
+              ...(prev.periods[selectedMonth] || { periodKey: selectedMonth, status: 'abierto' }),
+              excessDecision: decision,
+            },
+          },
+        }),
+        {
+          action: 'maaser_excess_decision',
+          entityType: 'maaser_delivery',
+          entityId: selectedMonth,
+          reason:
+            decision === 'reconocer_ofrenda_adicional'
+              ? 'Usuario conserva excedente como ofrenda voluntaria del periodo'
+              : 'Usuario mantiene excedente en revisión',
+          newValue: { excessDecision: decision },
+        }
+      );
+      showToast(
+        decision === 'reconocer_ofrenda_adicional'
+          ? 'Decisión documentada: excedente conservado como ofrenda'
+          : 'Excedente mantenido en revisión'
+      );
+    },
+    [mutateFinanceState, selectedMonth, showToast]
+  );
+
+  const handleSaveVessel = useCallback(
+    (
+      data: {
+        name: string;
+        percentage: number;
+        color: string;
+        icon: DistributionVessel['icon'];
+        description?: string;
+        isActive: boolean;
+        targetAmountCOP?: number;
+      },
+      editingId?: string
+    ) => {
+      const now = new Date().toISOString();
+      if (editingId) {
+        mutateFinanceState(
+          (prev) => ({
+            ...prev,
+            vessels: prev.vessels.map((v) =>
+              v.id === editingId ? { ...v, ...data, updatedAt: now } : v
+            ),
+          }),
+          {
+            action: 'update_vessel',
+            entityType: 'vessel',
+            entityId: editingId,
+            newValue: data,
+          }
+        );
+        showToast(`Vasija "${data.name}" actualizada`);
+      } else {
+        const id = `vessel-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`;
+        const created: DistributionVessel = {
+          id,
+          ...data,
+          createdBy: currentUser?.id || 'mariana-caicedo',
+          createdAt: now,
+          updatedAt: now,
+        };
+        mutateFinanceState(
+          (prev) => ({
+            ...prev,
+            vessels: [...prev.vessels, created],
+          }),
+          {
+            action: 'create_vessel',
+            entityType: 'vessel',
+            entityId: id,
+            newValue: created,
+          }
+        );
+        showToast(`Vasija "${data.name}" creada (${data.percentage} % post-diezmo)`);
+      }
+    },
+    [currentUser, mutateFinanceState, showToast]
+  );
+
+  const handleToggleVesselActive = useCallback(
+    (vessel: DistributionVessel) => {
+      if (!vessel.isActive && activeVesselsPctUsed + vessel.percentage > 100.001) {
+        showToast(
+          `Activar "${vessel.name}" (${vessel.percentage} %) supera el 100 % de la base post-diezmo`
+        );
+        return;
+      }
+      mutateFinanceState(
+        (prev) => ({
+          ...prev,
+          vessels: prev.vessels.map((v) =>
+            v.id === vessel.id
+              ? { ...v, isActive: !v.isActive, updatedAt: new Date().toISOString() }
+              : v
+          ),
+        }),
+        {
+          action: 'toggle_vessel_active',
+          entityType: 'vessel',
+          entityId: vessel.id,
+          newValue: { isActive: !vessel.isActive },
+        }
+      );
+      showToast(
+        vessel.isActive ? `Vasija "${vessel.name}" pausada` : `Vasija "${vessel.name}" activada`
+      );
+    },
+    [activeVesselsPctUsed, mutateFinanceState, showToast]
+  );
+
+  const handleDeleteVessel = useCallback(
+    (vessel: DistributionVessel) => {
+      requestConfirm({
+        title: `¿Eliminar vasija "${vessel.name}"?`,
+        description:
+          'El Maaser Kesafim del 10 % permanecerá intacto. El porcentaje de esta vasija regresará al saldo libre.',
+        confirmLabel: 'Eliminar vasija',
+        tone: 'danger',
+        onConfirm: () => {
+          mutateFinanceState(
+            (prev) => ({
+              ...prev,
+              vessels: prev.vessels.filter((v) => v.id !== vessel.id),
+            }),
+            {
+              action: 'delete_vessel',
+              entityType: 'vessel',
+              entityId: vessel.id,
+              previousValue: vessel,
+            }
+          );
+          showToast(`Vasija "${vessel.name}" eliminada`);
+        },
+      });
+    },
+    [mutateFinanceState, requestConfirm, showToast]
+  );
+
+  const handleActivateTemplate = useCallback(
+    (tpl: (typeof OPTIONAL_VESSEL_TEMPLATES)[number]) => {
+      const exists = financeState.vessels.some(
+        (v) => v.name.toLowerCase() === tpl.name.toLowerCase()
+      );
+      if (exists) {
+        showToast(`La vasija "${tpl.name}" ya existe en tu lista`);
+        return;
+      }
+      if (activeVesselsPctUsed + tpl.percentage > 100.001) {
+        showToast(
+          `Disponible en base post-diezmo: ${remainingVesselPct} %. Ajusta el porcentaje antes de activar "${tpl.name}" (${tpl.percentage} %).`
+        );
+        return;
+      }
+      const now = new Date().toISOString();
+      const id = `vessel-${tpl.templateId}-${Date.now()}`;
+      const created: DistributionVessel = {
+        id,
+        name: tpl.name,
+        percentage: tpl.percentage,
+        color: tpl.color,
+        icon: tpl.icon,
+        description: tpl.description,
+        isActive: true,
+        createdBy: currentUser?.id || 'mariana-caicedo',
+        createdAt: now,
+        updatedAt: now,
+      };
+      mutateFinanceState(
+        (prev) => ({ ...prev, vessels: [...prev.vessels, created] }),
+        {
+          action: 'activate_vessel_template',
+          entityType: 'vessel',
+          entityId: id,
+          newValue: created,
+        }
+      );
+      showToast(`Plantilla "${tpl.name}" activada (${tpl.percentage} %)`);
+    },
+    [
+      activeVesselsPctUsed,
+      currentUser,
+      financeState.vessels,
+      mutateFinanceState,
+      remainingVesselPct,
+      showToast,
+    ]
+  );
+
+  const handleRegisterVesselUse = useCallback(
+    (data: {
+      vesselId: string;
+      date: string;
+      amountCOP: number;
+      linkedExpenseId?: string;
+      notes: string;
+    }) => {
+      const now = new Date().toISOString();
+      const id = `vmov-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`;
+      mutateFinanceState(
+        (prev) => ({
+          ...prev,
+          vesselMovements: [
+            {
+              id,
+              vesselId: data.vesselId,
+              periodKey: data.date.slice(0, 7) || selectedMonth,
+              date: data.date,
+              type: 'consumo_vinculado',
+              amountCOP: data.amountCOP,
+              linkedExpenseId: data.linkedExpenseId,
+              notes: data.notes,
+              createdBy: currentUser?.id || 'mariana-caicedo',
+              createdAt: now,
+            },
+            ...prev.vesselMovements,
+          ],
+        }),
+        {
+          action: 'register_vessel_use',
+          entityType: 'vessel_movement',
+          entityId: id,
+          newValue: data,
+        }
+      );
+      showToast('Utilización de vasija registrada (reserva liberada)');
+    },
+    [currentUser, mutateFinanceState, selectedMonth, showToast]
+  );
+
+  // ============================================================================
+  // CONSTRUCCIÓN DEL LIBRO FINANCIERO UNIFICADO (SECCIÓN 5 — 8 PESTAÑAS)
+  // ============================================================================
+
+  interface UnifiedLedgerRow {
+    id: string;
+    date: string;
+    tab: Exclude<LedgerTab, 'todos'>;
+    title: string;
+    subtitle: string;
+    badges: Array<{ label: string; tone?: 'neutral' | 'gold' | 'green' | 'red' | 'blue' }>;
+    amountText: string;
+    amountTone: 'positive' | 'negative' | 'neutral' | 'gold';
+    payerProfile?: (typeof profiles)[number];
+    rawIncome?: FinancialIncomeRecord;
+    rawExpense?: BusinessExpenseRecord;
+  }
+
+  const unifiedLedger = useMemo<UnifiedLedgerRow[]>(() => {
+    const rows: UnifiedLedgerRow[] = [];
+
+    for (const inc of periodIncomes) {
+      const totalFees = inc.platformFeeCOP + inc.bankFeeCOP + inc.fxConversionFeeCOP;
+      const totalRefunds = inc.refundAmountCOP + inc.chargebackAmountCOP;
+      const origLabel =
+        inc.currency === 'USD'
+          ? `${formatUSDFromCents(inc.grossAmountMinor)}${inc.fxRate ? ` · Tasa ${inc.fxRate}` : ' · Tasa pendiente'}`
+          : formatCOP(inc.grossAmountMinor);
+
+      rows.push({
+        id: `row-inc-${inc.id}`,
+        date: inc.paymentDate || inc.serviceDate,
+        tab: 'ingresos',
+        title: inc.concept,
+        subtitle: `${inc.internalRef} · ${inc.paymentMethod || 'Cobro'}${inc.source === 'analytics_sync' ? ' · Sync Analytics' : ''}`,
+        badges: [
+          { label: AGENDA_STATUS_LABELS[inc.agendaStatus], tone: 'neutral' },
+          {
+            label: PAYMENT_STATUS_LABELS[inc.paymentStatus],
+            tone:
+              inc.paymentStatus === 'pagada'
+                ? 'green'
+                : inc.paymentStatus === 'pendiente_pago'
+                ? 'gold'
+                : 'blue',
+          },
+          ...(inc.currency === 'USD'
+            ? [
+                {
+                  label:
+                    inc.reconciliationStatus === 'pendiente_tasa'
+                      ? 'USD sin tasa'
+                      : 'USD conciliado',
+                  tone: (inc.reconciliationStatus === 'pendiente_tasa' ? 'red' : 'blue') as
+                    | 'red'
+                    | 'blue',
+                },
+              ]
+            : []),
+        ],
+        amountText: `+${origLabel}`,
+        amountTone: inc.paymentStatus === 'pendiente_pago' ? 'neutral' : 'positive',
+        rawIncome: inc,
+      });
+
+      if (totalFees > 0) {
+        rows.push({
+          id: `row-fee-${inc.id}`,
+          date: inc.paymentDate || inc.serviceDate,
+          tab: 'comisiones',
+          title: `Comisiones · ${inc.internalRef}`,
+          subtitle:
+            inc.amountEntryMode === 'net_received'
+              ? 'Informativa (ya incluida en el neto recibido)'
+              : 'Deducible de la base del periodo',
+          badges: [
+            {
+              label: inc.amountEntryMode === 'net_received' ? 'Ya descontada' : 'Deducible',
+              tone: inc.amountEntryMode === 'net_received' ? 'neutral' : 'gold',
+            },
+          ],
+          amountText: `-${formatCOP(totalFees)}`,
+          amountTone: 'negative',
+        });
+      }
+
+      if (totalRefunds > 0) {
+        rows.push({
+          id: `row-ref-${inc.id}`,
+          date: inc.paymentDate || inc.serviceDate,
+          tab: 'devoluciones',
+          title: `Devolución / contracargo · ${inc.internalRef}`,
+          subtitle: inc.concept,
+          badges: [{ label: PAYMENT_STATUS_LABELS[inc.paymentStatus], tone: 'red' }],
+          amountText: `-${formatCOP(totalRefunds)}`,
+          amountTone: 'negative',
+        });
+      }
+    }
+
+    for (const exp of periodExpenses) {
+      const payer = profiles.find((p) => p.id === exp.paidBy);
+      const isDistribution = exp.classification === 'J';
+      const origLabel =
+        exp.currency === 'USD'
+          ? `${formatUSDFromCents(exp.amountMinor)}${exp.fxRate ? ` · Tasa ${exp.fxRate}` : ' · Tasa pendiente'}`
+          : formatCOP(exp.amountMinor);
+
+      rows.push({
+        id: `row-exp-${exp.id}`,
+        date: exp.date,
+        tab: isDistribution ? 'distribuciones' : 'gastos',
+        title: exp.title,
+        subtitle: `${EXPENSE_CLASSIFICATION_SHORT[exp.classification]}${exp.description ? ` · ${exp.description}` : ''}`,
+        badges: [
+          { label: exp.classification, tone: 'neutral' },
+          ...(exp.businessUsePct < 100
+            ? [{ label: `Uso ${exp.businessUsePct}%`, tone: 'blue' as const }]
+            : []),
+          ...(exp.isRecurring ? [{ label: 'Fijo', tone: 'blue' as const }] : []),
+          ...(exp.paymentStatus !== 'pagado'
+            ? [{ label: exp.paymentStatus, tone: 'gold' as const }]
+            : []),
+          ...(!exp.maaserEligible || exp.isOwnerReimbursement
+            ? [
+                {
+                  label: exp.isOwnerReimbursement ? 'Reembolso' : 'No deducible',
+                  tone: 'neutral' as const,
+                },
+              ]
+            : []),
+        ],
+        amountText: `-${origLabel}`,
+        amountTone: 'negative',
+        payerProfile: payer,
+        rawExpense: exp,
+      });
+    }
+
+    for (const deliv of periodDeliveries) {
+      rows.push({
+        id: `row-mdel-${deliv.id}`,
+        date: deliv.deliveryDate,
+        tab: 'diezmos',
+        title: deliv.isReversal
+          ? `Reversión Maaser · ${deliv.recipientName || 'Ajuste'}`
+          : deliv.isAdditionalOffering
+          ? `Ofrenda adicional · ${deliv.recipientName || 'Destinatario reservado'}`
+          : `Entrega Maaser · ${deliv.recipientName || 'Destinatario reservado'}`,
+        subtitle: `${deliv.deliveryMethod}${deliv.reference ? ` · Ref. ${deliv.reference}` : ''}`,
+        badges: [
+          {
+            label: deliv.isReversal
+              ? 'Reversión'
+              : deliv.isAdditionalOffering
+              ? 'Ofrenda'
+              : 'Maaser 10%',
+            tone: deliv.isReversal ? 'red' : 'gold',
+          },
+        ],
+        amountText: formatCOP(deliv.isReversal ? -Math.abs(deliv.amountCOP) : deliv.amountCOP),
+        amountTone: deliv.isReversal ? 'negative' : 'gold',
+      });
+    }
+
+    for (const vm of periodVesselMovements) {
+      const vObj = financeState.vessels.find((v) => v.id === vm.vesselId);
+      rows.push({
+        id: `row-vmov-${vm.id}`,
+        date: vm.date,
+        tab: 'vasijas',
+        title: `${vObj?.name || 'Vasija'} · ${vm.notes}`,
+        subtitle: 'Reserva interna liberada (sin doble conteo)',
+        badges: [{ label: 'Vasija', tone: 'blue' }],
+        amountText: `${vm.type === 'consumo_vinculado' ? '-' : '+'}${formatCOP(vm.amountCOP)}`,
+        amountTone: 'neutral',
+      });
+    }
+
+    for (const va of calc.vessels) {
+      if (va.isActive && va.allocatedCOP > 0) {
+        rows.push({
+          id: `row-valloc-${va.vesselId}`,
+          date: `${selectedMonth}-01`,
+          tab: 'vasijas',
+          title: `Reserva asignada · ${va.name}`,
+          subtitle: `${va.percentage} % sobre base post-diezmo (${formatCOP(calc.BASE_VASIJAS_COP)})`,
+          badges: [{ label: 'Reserva interna', tone: 'blue' }],
+          amountText: formatCOP(va.allocatedCOP),
+          amountTone: 'neutral',
+        });
+      }
+    }
+
+    return rows.sort((a, b) => b.date.localeCompare(a.date));
+  }, [
+    calc.BASE_VASIJAS_COP,
+    calc.vessels,
+    financeState.vessels,
+    periodDeliveries,
+    periodExpenses,
+    periodIncomes,
+    periodVesselMovements,
+    profiles,
+    selectedMonth,
+  ]);
+
+  const filteredLedger = useMemo(() => {
+    const q = ledgerSearch.trim().toLowerCase();
+    return unifiedLedger.filter((row) => {
+      if (ledgerTab !== 'todos' && row.tab !== ledgerTab) return false;
+      if (!q) return true;
+      return (
+        row.title.toLowerCase().includes(q) ||
+        row.subtitle.toLowerCase().includes(q) ||
+        row.badges.some((b) => b.label.toLowerCase().includes(q))
+      );
+    });
+  }, [ledgerSearch, ledgerTab, unifiedLedger]);
+
+  const handleExportFullPDF = async () => {
+    setExportMenuOpen(false);
+    await generateFinanceReportPDF({
+      calc,
+      periodLabel: formatMonthLabel(selectedMonth),
+      incomes: periodIncomes,
+      expenses: periodExpenses,
+      deliveries: periodDeliveries,
+      annualReconciliation,
+    });
+    showToast('Informe Financiero PDF descargado');
   };
 
-  // Resumen interactivo de la barra de distribución al pasar cursor
-  const hoveredSummary = useMemo(() => {
-    if (!hoveredAllocationId) return null;
-    if (hoveredAllocationId === 'tithe') {
-      return {
-        name: 'Diezmo automático',
-        pct: TITHE_PERCENT,
-        amount: titheAmount,
-        color: SOULMAR_PALETTE.lavanda,
-      };
-    }
-    if (hoveredAllocationId === 'free') {
-      return {
-        name: 'Valor neto libre',
-        pct: unallocatedPct,
-        amount: unallocatedAmount,
-        color: SOULMAR_PALETTE.perla,
-      };
-    }
-    const found = vasijasComputed.find((v) => v.id === hoveredAllocationId);
-    if (!found) return null;
-    return {
-      name: found.name,
-      pct: found.percentage,
-      amount: found.monthAmount,
-      color: found.color,
-    };
-  }, [hoveredAllocationId, titheAmount, unallocatedPct, unallocatedAmount, vasijasComputed]);
+  const handleExportMaaserPDF = async () => {
+    setExportMenuOpen(false);
+    await generateMaaserReportPDF({
+      calc,
+      periodLabel: formatMonthLabel(selectedMonth),
+      deliveries: periodDeliveries,
+      annualReconciliation,
+    });
+    showToast('Informe Maaser Kesafim PDF descargado');
+  };
 
-  const previewAmountCOP = Math.round(netIncome * ((vPercentage || 0) / 100));
-  const previewIsLight = isLightHex(vColor);
+  const handleExportFullCSV = () => {
+    setExportMenuOpen(false);
+    exportFinanceCSV({
+      calc,
+      periodLabel: formatMonthLabel(selectedMonth),
+      incomes: periodIncomes,
+      expenses: periodExpenses,
+      deliveries: periodDeliveries,
+      annualReconciliation,
+    });
+    showToast('Excel / CSV Financiero exportado');
+  };
+
+  const handleExportMaaserCSV = () => {
+    setExportMenuOpen(false);
+    exportMaaserCSV({
+      calc,
+      periodLabel: formatMonthLabel(selectedMonth),
+      deliveries: periodDeliveries,
+      annualReconciliation,
+    });
+    showToast('CSV Maaser Kesafim exportado');
+  };
+
+  const isLoss = calc.U_baseResultCOP < 0;
 
   return (
-    <>
-    <div className="space-y-6 animate-in fade-in duration-200">
-      {/* ======================================================================
-          1. CABECERA EJECUTIVA — APPLE SILICON VALLEY COMMAND BAR
-          ====================================================================== */}
-      <header className="flex flex-col lg:flex-row items-start lg:items-center justify-between gap-4 pb-4 border-b border-[#DFDEDE]/80 dark:border-white/10">
-        <div>
-          <div className="flex items-center flex-wrap gap-2.5">
-            <h1 className="text-2xl sm:text-[26px] font-bold tracking-tight text-[#131314] dark:text-white font-title">
+    <div className="mx-auto w-full min-w-0 max-w-[1380px] space-y-8 pb-36 md:pb-28">
+      {/* ENCABEZADO Y NAVEGACIÓN DE PERIODO */}
+      <header className="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
+        <div className="space-y-1">
+          <div className="flex flex-wrap items-center gap-2.5">
+            <h1 className="text-2xl sm:text-[28px] font-semibold tracking-tight text-zinc-900 dark:text-white">
               Finanzas
             </h1>
-            <span
-              role="status"
-              aria-live="polite"
-              className={`inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-[11px] font-semibold transition-all duration-300 ${
-                error
-                  ? 'bg-[#FFC876]/30 text-[#131314] dark:text-[#FFC876] border border-[#FFC876]/50'
-                  : liveFlash
-                  ? 'bg-[#C1FF38] text-[#131314] scale-[1.03] shadow-xs'
-                  : 'bg-[#8DA9C3]/16 text-[#131314] dark:text-[#C5D8EB] border border-[#8DA9C3]/30'
-              }`}
-            >
-              <span
-                className={`w-1.5 h-1.5 rounded-full ${
-                  error
-                    ? 'bg-[#FFC876]'
-                    : liveFlash
-                    ? 'bg-[#131314]'
-                    : streamConnected
-                    ? 'bg-[#067EFC] animate-pulse'
-                    : 'bg-[#8DA9C3]'
-                }`}
-                aria-hidden="true"
-              />
-              <span>
-                {error
-                  ? 'Reconectando...'
-                  : liveFlash
-                  ? 'Ingresos actualizados'
-                  : 'En vivo desde Analytics'}
-              </span>
+            <span className="inline-flex items-center gap-1.5 rounded-full border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 px-3 py-1 text-[11px] font-medium text-zinc-600 dark:text-zinc-300">
+              {isPeriodClosed ? (
+                <Lock className="h-3 w-3 text-[#8DA9C4]" aria-hidden="true" />
+              ) : (
+                <CheckCircle2 className="h-3 w-3 text-emerald-500" aria-hidden="true" />
+              )}
+              {PERIOD_STATUS_LABELS[calc.periodStatus]}
+            </span>
+            <span className="hidden sm:inline-flex rounded-full bg-[#8DA9C4]/15 px-2.5 py-0.5 text-[10px] font-semibold text-[#4B6C8B] dark:text-[#9BB8D3]">
+              {FINANCE_POLICY_VERSION}
             </span>
           </div>
-          <p className="text-xs text-neutral-500 dark:text-neutral-400 mt-1 font-body">
-            Diezmo automático del 10%, Vasijas personalizadas y contabilidad inteligente sobre sesiones confirmadas
+          <p className="text-xs text-zinc-500 dark:text-zinc-400">
+            Contabilidad de gestión interna COP/USD y Maaser Kesafim · America/Bogota
+            {analyticsSyncedAt ? ` · Analytics ${analyticsSyncedAt}` : ''}
           </p>
         </div>
 
-        {/* Barra de Controles Unificada Apple */}
-        <div className="flex flex-wrap items-center gap-2">
-          {/* Selector de Mes Apple Pill + Glassmorphic Popover */}
-          <div ref={monthPopoverRef} className="relative">
-            <div className="inline-flex items-center p-1 rounded-full bg-white dark:bg-[#181820] border border-[#DFDEDE] dark:border-white/12 shadow-[0_2px_10px_rgba(19,19,20,0.05)]">
-              <button
-                type="button"
-                onClick={() => setActiveMonthIndex((i) => Math.min(monthlyList.length - 1, i + 1))}
-                disabled={safeMonthIndex >= monthlyList.length - 1}
-                className={`w-7 h-7 rounded-full flex items-center justify-center transition-all text-[#131314] dark:text-white ${
-                  safeMonthIndex >= monthlyList.length - 1
-                    ? 'opacity-30 cursor-not-allowed'
-                    : 'hover:bg-[#F5F5F7] dark:hover:bg-white/10 active:scale-95 cursor-pointer'
-                }`}
-                title="Mes anterior"
-                aria-label="Mes anterior"
-              >
-                <ChevronLeft className="w-3.5 h-3.5 stroke-[2.2]" aria-hidden="true" />
-              </button>
-
-              <button
-                type="button"
-                onClick={() => setOpenPopover(openPopover === 'month' ? null : 'month')}
-                className="inline-flex items-center justify-center gap-1.5 px-3 py-1 rounded-full text-xs font-semibold text-[#131314] dark:text-white hover:bg-[#F5F5F7] dark:hover:bg-white/[0.07] transition-colors cursor-pointer min-w-[138px]"
-                aria-expanded={openPopover === 'month'}
-                aria-haspopup="listbox"
-              >
-                <span>{activeMonth.label}</span>
-                <ChevronDown
-                  className={`w-3.5 h-3.5 text-neutral-400 transition-transform duration-200 ${
-                    openPopover === 'month' ? 'rotate-180' : ''
-                  }`}
-                  aria-hidden="true"
-                />
-              </button>
-
-              <button
-                type="button"
-                onClick={() => setActiveMonthIndex((i) => Math.max(0, i - 1))}
-                disabled={safeMonthIndex <= 0}
-                className={`w-7 h-7 rounded-full flex items-center justify-center transition-all text-[#131314] dark:text-white ${
-                  safeMonthIndex <= 0
-                    ? 'opacity-30 cursor-not-allowed'
-                    : 'hover:bg-[#F5F5F7] dark:hover:bg-white/10 active:scale-95 cursor-pointer'
-                }`}
-                title="Mes siguiente"
-                aria-label="Mes siguiente"
-              >
-                <ChevronRight className="w-3.5 h-3.5 stroke-[2.2]" aria-hidden="true" />
-              </button>
-            </div>
-
-            {/* Popover Glassmorphic de los 12 Meses */}
-            {openPopover === 'month' && (
-              <div
-                role="listbox"
-                aria-label="Seleccionar mes contable"
-                className="absolute left-0 lg:right-0 lg:left-auto top-full mt-2 z-50 w-72 rounded-[24px] p-2 bg-white/95 dark:bg-[#1A1A22]/95 backdrop-blur-2xl border border-[#DFDEDE] dark:border-white/15 shadow-[0_24px_60px_rgba(19,19,20,0.16)] dark:shadow-[0_24px_60px_rgba(0,0,0,0.7)] animate-in fade-in-0 zoom-in-95 duration-150"
-              >
-                <div className="px-3 py-1.5 flex items-center justify-between">
-                  <span className="text-[10px] font-bold uppercase tracking-wider text-neutral-400">
-                    Periodo contable (12M)
-                  </span>
-                  {safeMonthIndex > 0 && (
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setActiveMonthIndex(0);
-                        setOpenPopover(null);
-                      }}
-                      className="text-[10px] font-bold text-[#067EFC] hover:underline cursor-pointer"
-                    >
-                      Ir al actual
-                    </button>
-                  )}
-                </div>
-                <div className="max-h-64 overflow-y-auto space-y-0.5 pr-0.5">
-                  {monthlyList.map((m, idx) => {
-                    const selected = idx === safeMonthIndex;
-                    return (
-                      <button
-                        key={m.monthKey}
-                        type="button"
-                        role="option"
-                        aria-selected={selected}
-                        onClick={() => {
-                          setActiveMonthIndex(idx);
-                          setOpenPopover(null);
-                        }}
-                        className={`w-full flex items-center justify-between px-3 py-2 rounded-2xl text-xs transition-all cursor-pointer ${
-                          selected
-                            ? 'bg-[#131314] text-white dark:bg-[#FFFFFF] dark:text-[#131314] font-semibold'
-                            : 'text-[#131314] dark:text-neutral-200 hover:bg-[#F5F5F7] dark:hover:bg-white/[0.07]'
-                        }`}
-                      >
-                        <div className="flex items-center gap-2 min-w-0">
-                          <span className="truncate">{m.label}</span>
-                          {idx === 0 && (
-                            <span
-                              className={`px-1.5 py-0.5 rounded-full text-[9px] font-bold ${
-                                selected
-                                  ? 'bg-[#C1FF38] text-[#131314]'
-                                  : 'bg-[#8DA9C3]/20 text-[#131314] dark:text-[#BFD5EA]'
-                              }`}
-                            >
-                              Actual
-                            </span>
-                          )}
-                        </div>
-                        <div className="flex items-center gap-2 shrink-0">
-                          <span
-                            className={`text-[11px] tabular-nums ${
-                              selected ? 'opacity-90' : 'text-neutral-500 dark:text-neutral-400'
-                            }`}
-                          >
-                            {formatCOP(m.revenue)}
-                          </span>
-                          {selected && <Check className="w-3.5 h-3.5 stroke-[2.5]" />}
-                        </div>
-                      </button>
-                    );
-                  })}
-                </div>
-              </div>
-            )}
+        <div className="flex flex-wrap items-center gap-2.5">
+          <div className="inline-flex items-center rounded-full border border-zinc-200/90 dark:border-zinc-800 bg-white dark:bg-[#141416] p-1 shadow-xs">
+            <button
+              type="button"
+              onClick={() => setSelectedMonth((m) => shiftMonthKey(m, -1))}
+              aria-label="Mes anterior"
+              className="rounded-full p-2 text-zinc-500 hover:bg-zinc-100 hover:text-zinc-900 dark:hover:bg-zinc-800 dark:hover:text-white transition-colors"
+            >
+              <ChevronLeft className="h-4 w-4" />
+            </button>
+            <span className="min-w-[144px] text-center text-xs font-semibold text-zinc-900 dark:text-zinc-100 px-2">
+              {formatMonthLabel(selectedMonth)}
+            </span>
+            <button
+              type="button"
+              onClick={() => setSelectedMonth((m) => shiftMonthKey(m, 1))}
+              aria-label="Mes siguiente"
+              className="rounded-full p-2 text-zinc-500 hover:bg-zinc-100 hover:text-zinc-900 dark:hover:bg-zinc-800 dark:hover:text-white transition-colors"
+            >
+              <ChevronRight className="h-4 w-4" />
+            </button>
           </div>
 
-          {/* Botones secundarios táctiles unificados */}
-          <div className="inline-flex items-center p-1 rounded-full bg-white dark:bg-[#181820] border border-[#DFDEDE] dark:border-white/12 shadow-[0_2px_10px_rgba(19,19,20,0.04)] gap-0.5">
+          <button
+            type="button"
+            onClick={() => void syncWithAnalytics(false)}
+            disabled={isSyncingAnalytics}
+            className="inline-flex items-center gap-1.5 rounded-full border border-zinc-200/90 dark:border-zinc-800 bg-white dark:bg-[#141416] px-4 py-2 text-xs font-medium text-zinc-700 dark:text-zinc-200 hover:bg-zinc-50 dark:hover:bg-zinc-800/80 transition-colors disabled:opacity-50"
+          >
+            <RefreshCw
+              className={`h-3.5 w-3.5 text-[#8DA9C4] ${isSyncingAnalytics ? 'animate-spin' : ''}`}
+              aria-hidden="true"
+            />
+            Sincronizar
+          </button>
+
+          <div className="relative" ref={exportMenuRef}>
             <button
               type="button"
-              onClick={() => fetchAnalytics(true)}
-              disabled={refreshing}
-              className="w-7 h-7 rounded-full flex items-center justify-center text-[#131314] dark:text-neutral-200 hover:bg-[#F5F5F7] dark:hover:bg-white/10 active:scale-95 transition-all cursor-pointer disabled:opacity-50"
-              title="Sincronizar ingresos ahora"
-              aria-label="Sincronizar ingresos"
+              onClick={() => setExportMenuOpen((v) => !v)}
+              aria-expanded={exportMenuOpen}
+              aria-haspopup="menu"
+              className="inline-flex items-center gap-1.5 rounded-full bg-zinc-900 dark:bg-white px-4 py-2 text-xs font-semibold text-white dark:text-zinc-950 hover:opacity-90 transition-opacity"
             >
-              <RefreshCw
-                className={`w-3.5 h-3.5 ${refreshing ? 'animate-spin text-[#067EFC]' : ''}`}
-                aria-hidden="true"
-              />
+              <Download className="h-3.5 w-3.5" aria-hidden="true" />
+              Exportar
             </button>
-            <span className="w-px h-4 bg-[#DFDEDE] dark:bg-white/10" aria-hidden="true" />
-            <button
-              type="button"
-              onClick={handleExportCSV}
-              className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-semibold text-[#131314] dark:text-neutral-200 hover:bg-[#F5F5F7] dark:hover:bg-white/10 active:scale-95 transition-all cursor-pointer"
-              title="Exportar estado financiero del mes en CSV"
-            >
-              <Download className="w-3.5 h-3.5 text-[#8DA9C3]" aria-hidden="true" />
-              <span className="hidden sm:inline">Exportar</span>
-            </button>
+
+            {exportMenuOpen && (
+              <div
+                role="menu"
+                className="absolute right-0 mt-2 w-64 z-50 rounded-2xl border border-zinc-200/90 dark:border-zinc-800 bg-white/95 dark:bg-[#18181C]/95 backdrop-blur-xl p-1.5 shadow-xl"
+              >
+                <button
+                  type="button"
+                  role="menuitem"
+                  onClick={() => void handleExportFullPDF()}
+                  className="flex w-full items-center gap-2.5 rounded-xl px-3 py-2.5 text-left text-xs font-medium text-zinc-800 dark:text-zinc-100 hover:bg-zinc-100 dark:hover:bg-zinc-800"
+                >
+                  <FileText className="h-4 w-4 text-[#8DA9C4]" />
+                  <div>
+                    <p>Informe Financiero (PDF)</p>
+                    <p className="text-[10px] text-zinc-500">Resumen completo del periodo</p>
+                  </div>
+                </button>
+                <button
+                  type="button"
+                  role="menuitem"
+                  onClick={() => void handleExportMaaserPDF()}
+                  className="flex w-full items-center gap-2.5 rounded-xl px-3 py-2.5 text-left text-xs font-medium text-zinc-800 dark:text-zinc-100 hover:bg-zinc-100 dark:hover:bg-zinc-800"
+                >
+                  <HandCoins className="h-4 w-4 text-[#D4A853]" />
+                  <div>
+                    <p>Informe Maaser Kesafim (PDF)</p>
+                    <p className="text-[10px] text-zinc-500">Reporte exclusivo de diezmo</p>
+                  </div>
+                </button>
+                <div className="my-1 border-t border-zinc-200/70 dark:border-zinc-800" />
+                <button
+                  type="button"
+                  role="menuitem"
+                  onClick={handleExportFullCSV}
+                  className="flex w-full items-center gap-2.5 rounded-xl px-3 py-2 text-left text-xs font-medium text-zinc-700 dark:text-zinc-200 hover:bg-zinc-100 dark:hover:bg-zinc-800"
+                >
+                  <FileSpreadsheet className="h-4 w-4 text-emerald-600 dark:text-emerald-400" />
+                  Excel / CSV Completo
+                </button>
+                <button
+                  type="button"
+                  role="menuitem"
+                  onClick={handleExportMaaserCSV}
+                  className="flex w-full items-center gap-2.5 rounded-xl px-3 py-2 text-left text-xs font-medium text-zinc-700 dark:text-zinc-200 hover:bg-zinc-100 dark:hover:bg-zinc-800"
+                >
+                  <FileSpreadsheet className="h-4 w-4 text-[#D4A853]" />
+                  CSV Exclusivo Maaser
+                </button>
+              </div>
+            )}
           </div>
         </div>
       </header>
 
-      {/* Banner de reconexión */}
-      {error && (
-        <div
-          role="alert"
-          className="card-perla bg-white dark:bg-[#16161B] p-4 border-[#FFC876]/60 flex flex-col sm:flex-row sm:items-center justify-between gap-3"
-        >
-          <div className="flex items-center gap-2.5">
-            <div className="w-8 h-8 rounded-full bg-[#FFC876]/25 flex items-center justify-center text-[#131314] dark:text-[#FFC876] shrink-0">
-              <AlertCircle className="w-4 h-4" aria-hidden="true" />
-            </div>
-            <p className="text-xs font-medium text-[#131314] dark:text-neutral-200">{error}</p>
-          </div>
-          <button
-            type="button"
-            onClick={() => fetchAnalytics(true)}
-            className="px-4 py-1.5 rounded-full text-xs font-semibold bg-[#131314] text-white dark:bg-[#FFFFFF] dark:text-[#131314] cursor-pointer shrink-0 active:scale-95 transition-all"
-          >
-            Reintentar
-          </button>
-        </div>
-      )}
-
-      {/* ======================================================================
-          2. 4 KPIs EJECUTIVOS — PALETA 100% OFICIAL SOULMAR (3 CARRILES ALINEADOS)
-          ====================================================================== */}
-      <section
-        aria-label="Resumen financiero mensual"
-        className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4 items-stretch"
-      >
-        {/* KPI 1: Ingresos Confirmados (Azul Eléctrico #067EFC) */}
-        <article className="card-perla bg-white dark:bg-[#16161B] p-5 grid grid-rows-[36px_auto_24px] gap-3.5 h-full">
-          <div className="h-9 flex items-center justify-between gap-2 min-w-0">
-            <div className="flex items-center gap-2 min-w-0">
-              <span className="w-2 h-2 rounded-full bg-[#067EFC] shrink-0" aria-hidden="true" />
-              <h2 className="text-xs font-semibold text-neutral-500 dark:text-neutral-400 truncate leading-none">
-                Ingresos confirmados
-              </h2>
-            </div>
-            <div className="w-9 h-9 rounded-2xl bg-[#067EFC]/10 border border-[#067EFC]/20 flex items-center justify-center text-[#067EFC] shrink-0">
-              <TrendingUp className="w-4 h-4" aria-hidden="true" />
-            </div>
-          </div>
-
-          <div className="flex items-center">
-            <p className="text-[22px] sm:text-[24px] xl:text-[25px] font-bold text-[#131314] dark:text-white font-title tabular-nums tracking-tight leading-none whitespace-nowrap">
-              {loading && !analytics ? '—' : formatCOP(grossIncome)}
-            </p>
-          </div>
-
-          <div className="h-6 flex items-center min-w-0">
-            <p className="text-[11px] text-neutral-500 dark:text-neutral-400 font-medium truncate leading-none">
-              {sessionsCount} {sessionsCount === 1 ? 'sesión' : 'sesiones'} · {formatCOP(sessionPrice)} c/u
-            </p>
-          </div>
-        </article>
-
-        {/* KPI 2: Gastos Operativos (Ámbar #FFC876) */}
-        <article className="card-perla bg-white dark:bg-[#16161B] p-5 grid grid-rows-[36px_auto_24px] gap-3.5 h-full">
-          <div className="h-9 flex items-center justify-between gap-2 min-w-0">
-            <div className="flex items-center gap-2 min-w-0">
-              <span className="w-2 h-2 rounded-full bg-[#FFC876] shrink-0" aria-hidden="true" />
-              <h2 className="text-xs font-semibold text-neutral-500 dark:text-neutral-400 truncate leading-none">
-                Gastos operativos
-              </h2>
-            </div>
-            <button
-              type="button"
-              onClick={openCreateExpense}
-              className="h-8 inline-flex items-center gap-1 px-3 rounded-full bg-[#FFC876]/30 hover:bg-[#FFC876]/55 text-[#131314] dark:bg-[#FFC876]/20 dark:hover:bg-[#FFC876]/30 dark:text-[#FFC876] text-[11px] font-semibold leading-none transition-all active:scale-95 cursor-pointer shrink-0"
-              title="Registrar nuevo gasto"
-            >
-              <Plus className="w-3 h-3 stroke-[2.5]" aria-hidden="true" />
-              <span>Gasto</span>
-            </button>
-          </div>
-
-          <div className="flex items-center">
-            <p className="text-[22px] sm:text-[24px] xl:text-[25px] font-bold text-[#131314] dark:text-white font-title tabular-nums tracking-tight leading-none whitespace-nowrap">
-              {formatCOP(totalExpenses)}
-            </p>
-          </div>
-
-          <div className="h-6 flex items-center min-w-0">
-            <p className="text-[11px] text-neutral-500 dark:text-neutral-400 font-medium truncate leading-none">
-              {monthExpenses.length}{' '}
-              {monthExpenses.length === 1 ? 'movimiento' : 'movimientos'}
-              {grossIncome > 0 ? ` · ${expenseRatioPct}% de ingresos` : ''}
-            </p>
-          </div>
-        </article>
-
-        {/* KPI 3: Diezmo y Vasijas Apartadas (Lavanda #A78BF7) */}
-        <article className="card-perla bg-white dark:bg-[#16161B] p-5 grid grid-rows-[36px_auto_24px] gap-3.5 h-full">
-          <div className="h-9 flex items-center justify-between gap-2 min-w-0">
-            <div className="flex items-center gap-2 min-w-0">
-              <span className="w-2 h-2 rounded-full bg-[#A78BF7] shrink-0" aria-hidden="true" />
-              <h2 className="text-xs font-semibold text-neutral-500 dark:text-neutral-400 truncate leading-none">
-                Diezmo y Vasijas
-              </h2>
-            </div>
-            <span className="h-8 inline-flex items-center px-3 rounded-full text-[11px] font-bold bg-[#A78BF7]/20 text-[#131314] dark:text-[#D5C6FF] tabular-nums leading-none shrink-0">
-              {totalAllocatedPct}% apartado
+      {/* SECCIÓN 1 — RESUMEN FINANCIERO (4 TARJETAS PRINCIPALES) */}
+      <section aria-label="Resumen financiero del periodo" className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4">
+        <article className="rounded-3xl border border-zinc-200/80 dark:border-zinc-800 bg-white dark:bg-[#141416] p-5 sm:p-6 flex flex-col justify-between gap-3">
+          <div className="flex items-center justify-between">
+            <span className="text-xs font-medium text-zinc-500 dark:text-zinc-400">
+              Ingresos cobrados (I)
+            </span>
+            <span className="flex h-8 w-8 items-center justify-center rounded-2xl bg-[#8DA9C4]/15 text-[#4B6C8B] dark:text-[#9BB8D3]">
+              <ArrowDownLeft className="h-4 w-4" aria-hidden="true" />
             </span>
           </div>
-
-          <div className="flex items-center">
-            <p className="text-[22px] sm:text-[24px] xl:text-[25px] font-bold text-[#131314] dark:text-white font-title tabular-nums tracking-tight leading-none whitespace-nowrap">
-              {formatCOP(totalVasijasAllocatedCOP)}
+          <div>
+            <p className="text-2xl sm:text-[26px] font-semibold tracking-tight tabular-nums text-zinc-900 dark:text-white">
+              {formatCOP(calc.I_collectedIncomeCOP)}
+            </p>
+            <p className="mt-1 text-[11px] text-zinc-500 dark:text-zinc-400 tabular-nums">
+              {calc.paidSessionsCount}{' '}
+              {calc.paidSessionsCount === 1 ? 'sesión pagada' : 'sesiones pagadas'} · Nac{' '}
+              {formatCOP(calc.nationalIncomeCOP)}
+              {calc.internationalIncomeCOP > 0
+                ? ` · Int ${formatCOP(calc.internationalIncomeCOP)}`
+                : ''}
             </p>
           </div>
-
-          <div className="h-6 flex items-center justify-between gap-2 min-w-0">
-            <button
-              type="button"
-              onClick={() => toggleFinanceTithePaid(activeMonthKey)}
-              className={`h-6 inline-flex items-center gap-1 px-2.5 rounded-full text-[10px] font-bold leading-none transition-all active:scale-95 cursor-pointer shrink-0 ${
-                isTithePaid
-                  ? 'bg-[#C1FF38] text-[#131314]'
-                  : 'bg-[#FFC876]/40 hover:bg-[#FFC876]/70 text-[#131314] dark:bg-[#FFC876]/25 dark:text-[#FFC876]'
-              }`}
-              title={`Diezmo 10% (${formatCOP(titheAmount)}) · Clic para marcar como entregado o pendiente`}
-            >
-              {isTithePaid ? (
-                <>
-                  <CheckCircle2 className="w-3 h-3 stroke-[2.5]" aria-hidden="true" />
-                  <span>Diezmo OK</span>
-                </>
-              ) : (
-                <span>Diezmo: {formatCOP(titheAmount)}</span>
+          {(calc.accountsReceivableCOP > 0 || calc.pendingFxMovementsCount > 0) && (
+            <div className="flex flex-wrap gap-1.5 pt-1">
+              {calc.accountsReceivableCOP > 0 && (
+                <span className="rounded-full bg-amber-500/10 px-2.5 py-0.5 text-[10px] font-medium text-amber-700 dark:text-amber-300 tabular-nums">
+                  Por cobrar: {formatCOP(calc.accountsReceivableCOP)}
+                </span>
               )}
-            </button>
-            <span className="text-[10px] text-neutral-400 tabular-nums font-medium whitespace-nowrap truncate leading-none">
-              Vasijas: {formatCOP(customVasijasTotalCOP)}
+              {calc.pendingFxMovementsCount > 0 && (
+                <span className="rounded-full bg-red-500/10 px-2.5 py-0.5 text-[10px] font-medium text-red-600 dark:text-red-400">
+                  {calc.pendingFxMovementsCount} USD sin tasa
+                </span>
+              )}
+            </div>
+          )}
+        </article>
+
+        <article className="rounded-3xl border border-zinc-200/80 dark:border-zinc-800 bg-white dark:bg-[#141416] p-5 sm:p-6 flex flex-col justify-between gap-3">
+          <div className="flex items-center justify-between">
+            <span className="text-xs font-medium text-zinc-500 dark:text-zinc-400">
+              Gastos operativos elegibles (G)
             </span>
+            <span className="flex h-8 w-8 items-center justify-center rounded-2xl bg-amber-500/10 text-amber-600 dark:text-amber-400">
+              <ArrowUpRight className="h-4 w-4" aria-hidden="true" />
+            </span>
+          </div>
+          <div>
+            <p className="text-2xl sm:text-[26px] font-semibold tracking-tight tabular-nums text-zinc-900 dark:text-white">
+              {formatCOP(calc.G_eligibleExpensesCOP)}
+            </p>
+            <p className="mt-1 text-[11px] text-zinc-500 dark:text-zinc-400 tabular-nums">
+              {formatPercent(calc.expensesOverIncomePct)} sobre ingresos cobrados
+              {calc.commissionsIncludedCOP > 0
+                ? ` · Comisiones ${formatCOP(calc.commissionsIncludedCOP)}`
+                : ''}
+            </p>
+          </div>
+          {calc.nonEligibleOutflowsCOP > 0 && (
+            <p className="text-[10px] text-zinc-400 dark:text-zinc-500 tabular-nums">
+              Salidas no deducibles excluidas: {formatCOP(calc.nonEligibleOutflowsCOP)}
+            </p>
+          )}
+        </article>
+
+        <article className="rounded-3xl border border-zinc-200/80 dark:border-zinc-800 bg-white dark:bg-[#141416] p-5 sm:p-6 flex flex-col justify-between gap-3">
+          <div className="flex items-center justify-between">
+            <span className="text-xs font-medium text-zinc-500 dark:text-zinc-400">
+              {isLoss ? 'Pérdida base del periodo (U)' : 'Utilidad base (U)'}
+            </span>
+            <span
+              className={`rounded-full px-2.5 py-0.5 text-[10px] font-semibold tabular-nums ${
+                isLoss
+                  ? 'bg-red-500/10 text-red-600 dark:text-red-400'
+                  : 'bg-emerald-500/10 text-emerald-700 dark:text-emerald-400'
+              }`}
+            >
+              Margen {formatPercent(calc.operatingMarginPct)}
+            </span>
+          </div>
+          <div>
+            <p
+              className={`text-2xl sm:text-[26px] font-semibold tracking-tight tabular-nums ${
+                isLoss
+                  ? 'text-red-600 dark:text-red-400'
+                  : 'text-emerald-600 dark:text-emerald-400'
+              }`}
+            >
+              {formatCOP(calc.U_baseResultCOP)}
+            </p>
+            <p className="mt-1 text-[11px] text-zinc-500 dark:text-zinc-400 tabular-nums">
+              Fórmula: I − R − G · Base Maaser: {formatCOP(calc.B_maaserBaseCOP)}
+            </p>
           </div>
         </article>
 
-        {/* KPI 4: Valor Neto Real Disponible (Ingresos − Gastos − Diezmo y Vasijas) */}
-        <article className="card-perla bg-white dark:bg-[#16161B] p-5 grid grid-rows-[36px_auto_24px] gap-3.5 h-full">
-          <div className="h-9 flex items-center justify-between gap-2 min-w-0">
-            <div className="flex items-center gap-2 min-w-0">
-              <span
-                className={`w-2 h-2 rounded-full shrink-0 ${
-                  finalNetAvailable < 0
-                    ? 'bg-[#DC2626] dark:bg-[#FF453A]'
-                    : finalNetAvailable > 0
-                    ? 'bg-[#16A34A] dark:bg-[#30D158]'
-                    : 'bg-neutral-400'
-                }`}
-                aria-hidden="true"
-              />
-              <h2 className="text-xs font-semibold text-neutral-500 dark:text-neutral-400 truncate leading-none">
-                Valor neto real
-              </h2>
-            </div>
-            <div
-              className={`w-9 h-9 rounded-2xl flex items-center justify-center shrink-0 border ${
-                finalNetAvailable < 0
-                  ? 'bg-red-500/12 border-red-500/25 text-[#DC2626] dark:text-[#FF453A]'
-                  : finalNetAvailable > 0
-                  ? 'bg-emerald-500/12 border-emerald-500/25 text-[#16A34A] dark:text-[#30D158]'
-                  : 'bg-[#C1FF38]/35 dark:bg-[#C1FF38]/16 border-[#C1FF38]/70 dark:border-[#C1FF38]/30 text-[#131314] dark:text-[#C1FF38]'
-              }`}
-            >
-              <Wallet className="w-4 h-4" aria-hidden="true" />
-            </div>
+        <article className="rounded-3xl border border-zinc-200/80 dark:border-zinc-800 bg-white dark:bg-[#141416] p-5 sm:p-6 flex flex-col justify-between gap-3">
+          <div className="flex items-center justify-between">
+            <span className="text-xs font-medium text-zinc-500 dark:text-zinc-400">
+              Disponible después del diezmo (A)
+            </span>
+            <span className="flex h-8 w-8 items-center justify-center rounded-2xl bg-zinc-100 dark:bg-zinc-800 text-zinc-700 dark:text-zinc-200">
+              <Wallet className="h-4 w-4" aria-hidden="true" />
+            </span>
           </div>
-
-          <div className="flex items-center">
+          <div>
             <p
-              className={`text-[22px] sm:text-[24px] xl:text-[25px] font-bold font-title tabular-nums tracking-tight leading-none whitespace-nowrap ${
-                finalNetAvailable < 0
-                  ? 'text-[#DC2626] dark:text-[#FF453A]'
-                  : finalNetAvailable > 0
-                  ? 'text-[#16A34A] dark:text-[#30D158]'
-                  : 'text-[#131314] dark:text-white'
+              className={`text-2xl sm:text-[26px] font-semibold tracking-tight tabular-nums ${
+                calc.A_postMaaserResultCOP < 0
+                  ? 'text-red-600 dark:text-red-400'
+                  : 'text-zinc-900 dark:text-white'
               }`}
             >
-              {finalNetAvailable < 0
-                ? `-${formatCOP(Math.abs(finalNetAvailable))}`
-                : finalNetAvailable > 0
-                ? `+${formatCOP(finalNetAvailable)}`
-                : '$0 COP'}
+              {formatCOP(calc.A_postMaaserResultCOP)}
             </p>
-          </div>
-
-          <div className="h-6 flex items-center justify-between gap-2 min-w-0">
-            <span
-              className={`h-6 inline-flex items-center px-2.5 rounded-full text-[10px] font-bold tabular-nums leading-none whitespace-nowrap ${
-                finalNetAvailable < 0
-                  ? 'bg-red-500/12 text-[#DC2626] dark:bg-[#FF453A]/15 dark:text-[#FF453A]'
-                  : finalNetAvailable > 0
-                  ? 'bg-emerald-500/12 text-[#16A34A] dark:bg-[#30D158]/15 dark:text-[#30D158]'
-                  : 'bg-neutral-200/70 text-neutral-600 dark:bg-white/10 dark:text-neutral-300'
-              }`}
-            >
-              {finalNetAvailable < 0
-                ? 'En déficit'
-                : finalNetAvailable > 0
-                ? `${finalNetMarginPct}% neto libre`
-                : 'Equilibrio'}
-            </span>
-            <span className="text-[10px] text-neutral-400 tabular-nums font-medium whitespace-nowrap truncate leading-none">
-              Tras gastos + vasijas
-            </span>
+            <p className="mt-1 text-[11px] text-zinc-500 dark:text-zinc-400 tabular-nums">
+              Vasijas: {formatCOP(calc.V_vesselsTotalCOP)} ·{' '}
+              <strong className="font-semibold text-zinc-800 dark:text-zinc-200">
+                Libre: {formatCOP(calc.L_freeAvailableCOP)}
+              </strong>
+            </p>
           </div>
         </article>
       </section>
 
-      {/* ======================================================================
-          3. DISTRIBUCIÓN COMPARATIVA 50/50 — ANILLO FLOTANTE IZQUIERDO + TARJETA DERECHA
-          ====================================================================== */}
-      <section aria-label="Distribución de Ganancia Neta">
-        {(() => {
-          const ringSize = 400;
-          const center = ringSize / 2;
-          const outerR = 180;
-          const innerR = 140;
-          const cornerRadius = 7.5;
+      {/* SECCIÓN 2 — MÓDULO PROTAGONISTA MAASER KESAFIM */}
+      <MaaserKesafimHero
+        calc={calc}
+        annualReconciliation={annualReconciliation}
+        rolling12MonthsMaaserCOP={rolling12MonthsMaaserCOP}
+        rolling12MonthsDeliveredCOP={rolling12MonthsDeliveredCOP}
+        onOpenDeliver={() => setIsMaaserDeliverOpen(true)}
+        onOpenHistory={() => setIsMaaserHistoryOpen(true)}
+        onOpenCalculation={() => setIsMaaserCalcOpen(true)}
+        onOpenPeriodClose={() => setIsPeriodCloseOpen(true)}
+        onUpdateAccountSeparation={handleUpdateAccountSeparation}
+      />
 
-          type RingSlice = {
-            id: string;
-            name: string;
-            pct: number;
-            amount: number;
-            color: string;
-            icon?: FinanceVasijaIcon;
-            editable?: (typeof vasijasComputed)[number];
-          };
+      {/* SECCIÓN 3 — DISTRIBUCIÓN DE UTILIDADES Y GRÁFICAS HONESTAS */}
+      <FinanceDistributionSection calc={calc} />
 
-          const allocatedSlices: RingSlice[] = [
-            {
-              id: 'tithe',
-              name: 'Diezmo',
-              pct: TITHE_PERCENT,
-              amount: titheAmount,
-              color: SOULMAR_PALETTE.lavanda,
-              icon: 'sparkles',
-            },
-            ...vasijasComputed.map((v) => ({
-              id: v.id,
-              name: v.name,
-              pct: v.percentage,
-              amount: v.monthAmount,
-              color: v.color,
-              icon: v.icon,
-              editable: v,
-            })),
-          ];
+      {/* SECCIÓN 4 — VASIJAS PERSONALIZADAS (POST-DIEZMO) */}
+      <section aria-label="Vasijas personalizadas" className="space-y-4">
+        <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
+          <div>
+            <h2 className="text-lg font-semibold tracking-tight text-zinc-900 dark:text-zinc-100">
+              Vasijas Personalizadas
+            </h2>
+            <p className="text-xs text-zinc-500 dark:text-zinc-400">
+              Cada porcentaje se calcula sobre el saldo disponible después de separar el diezmo. Base
+              exacta utilizada:{' '}
+              <strong className="font-semibold text-zinc-800 dark:text-zinc-100 tabular-nums">
+                {formatCOP(calc.BASE_VASIJAS_COP)}
+              </strong>{' '}
+              · Asignado: {formatPercent(calc.totalVesselsPct, 1)} (libre{' '}
+              {formatPercent(remainingVesselPct, 1)}).
+            </p>
+          </div>
 
-          const allSegmentsCount = allocatedSlices.length + (unallocatedPct > 0 ? 1 : 0);
-          const gapDeg = allSegmentsCount > 1 ? 1.8 : 0;
+          <div className="flex flex-wrap items-center gap-2">
+            <button
+              type="button"
+              onClick={() => setIsMaaserCalcOpen(true)}
+              className="inline-flex items-center gap-1.5 rounded-full border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-[#141416] px-3.5 py-2 text-xs font-medium text-zinc-700 dark:text-zinc-200 hover:bg-zinc-50 dark:hover:bg-zinc-800"
+            >
+              <Calculator className="h-3.5 w-3.5 text-[#8DA9C4]" aria-hidden="true" />
+              Comparar política
+            </button>
+            <button
+              type="button"
+              onClick={() => setShowTemplatesDrawer((v) => !v)}
+              className="inline-flex items-center gap-1.5 rounded-full border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-[#141416] px-3.5 py-2 text-xs font-medium text-zinc-700 dark:text-zinc-200 hover:bg-zinc-50 dark:hover:bg-zinc-800"
+            >
+              <Sparkles className="h-3.5 w-3.5 text-[#D4A853]" aria-hidden="true" />
+              Plantillas opcionales
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                setEditingVessel(null);
+                setVesselModalOpen(true);
+              }}
+              className="inline-flex items-center gap-1.5 rounded-full bg-zinc-900 dark:bg-white px-4 py-2 text-xs font-semibold text-white dark:text-zinc-950 hover:opacity-90"
+            >
+              <Plus className="h-3.5 w-3.5" aria-hidden="true" />
+              Nueva vasija
+            </button>
+          </div>
+        </div>
 
-          let currentDeg = 0;
-          const ringArcs = allocatedSlices.map((slice) => {
-            const sweepDeg = (slice.pct / 100) * 360;
-            const startDeg = currentDeg + gapDeg / 2;
-            const endDeg = currentDeg + sweepDeg - gapDeg / 2;
-            currentDeg += sweepDeg;
-            return {
-              ...slice,
-              startDeg,
-              endDeg: Math.max(startDeg + 0.6, endDeg),
-            };
-          });
-
-          const freeSweepDeg = (unallocatedPct / 100) * 360;
-          const freeStartDeg = currentDeg + gapDeg / 2;
-          const freeEndDeg = Math.max(freeStartDeg + 0.6, currentDeg + freeSweepDeg - gapDeg / 2);
-
-          return (
-            <div className="grid grid-cols-1 lg:grid-cols-2 items-center gap-6 lg:gap-8">
-              {/* MITAD IZQUIERDA (50% EXACTO): Sin caja de fondo, círculo 25% más grande flotando limpio */}
-              <div className="flex items-center justify-center w-full py-2">
-                <div
-                  className="relative flex items-center justify-center select-none w-full max-w-[400px] aspect-square"
-                  onMouseLeave={() => setHoveredAllocationId(null)}
-                >
-                  <svg
-                    className="w-full h-full overflow-visible"
-                    viewBox={`0 0 ${ringSize} ${ringSize}`}
-                    role="img"
-                    aria-label={`Distribución circular de la ganancia neta: ${totalAllocatedPct}% distribuido y ${unallocatedPct}% libre`}
-                  >
-                    {/* Segmento de Saldo libre con esquinas suavemente redondeadas */}
-                    {unallocatedPct > 0 && freeSweepDeg > 0.5 && (
-                      <path
-                        d={buildRoundedDonutArcPath(
-                          center,
-                          center,
-                          innerR,
-                          hoveredAllocationId === 'free' ? outerR + 5 : outerR,
-                          freeStartDeg,
-                          freeEndDeg,
-                          cornerRadius
-                        )}
-                        className="fill-[#E4E4E8] dark:fill-white/[0.1] transition-all duration-300 ease-out cursor-pointer"
-                        opacity={
-                          hoveredAllocationId === 'free'
-                            ? 1
-                            : hoveredAllocationId !== null
-                            ? 0.45
-                            : 0.92
-                        }
-                        onMouseEnter={() => setHoveredAllocationId('free')}
-                        onClick={() => openCreateVasija()}
-                      />
-                    )}
-
-                    {/* Segmentos de colores (Diezmo + Vasijas) con esquinas suavemente redondeadas */}
-                    {ringArcs.map((arc) => {
-                      const isHovered = hoveredAllocationId === arc.id;
-                      const isDimmed = hoveredAllocationId !== null && !isHovered;
-                      return (
-                        <path
-                          key={arc.id}
-                          d={buildRoundedDonutArcPath(
-                            center,
-                            center,
-                            innerR,
-                            isHovered ? outerR + 5.5 : outerR,
-                            arc.startDeg,
-                            arc.endDeg,
-                            cornerRadius
-                          )}
-                          fill={arc.color}
-                          opacity={isDimmed ? 0.3 : 1}
-                          onMouseEnter={() => setHoveredAllocationId(arc.id)}
-                          onClick={() => {
-                            if (arc.editable) openEditVasija(arc.editable);
-                          }}
-                          className={`transition-all duration-300 ease-out ${
-                            arc.editable ? 'cursor-pointer' : 'cursor-default'
-                          }`}
-                        />
-                      );
-                    })}
-                  </svg>
-
-                  {/* Centro dinámico del anillo */}
-                  <div className="absolute inset-0 flex flex-col items-center justify-center pointer-events-none text-center px-12">
-                    <span className="text-xs uppercase font-bold tracking-[0.16em] text-neutral-400 dark:text-neutral-500 truncate max-w-[210px]">
-                      {hoveredSummary ? hoveredSummary.name : 'Apartado en Vasijas'}
-                    </span>
-                    <span className="text-5xl sm:text-[54px] font-bold text-[#131314] dark:text-white font-title tabular-nums tracking-tight leading-none mt-2">
-                      {hoveredSummary ? `${hoveredSummary.pct}%` : `${totalAllocatedPct}%`}
-                    </span>
-                    <span className="text-xs sm:text-sm font-medium text-neutral-400 dark:text-neutral-500 tabular-nums mt-2.5">
-                      {hoveredSummary
-                        ? formatCOP(hoveredSummary.amount)
-                        : formatCOP(totalVasijasAllocatedCOP)}
-                    </span>
-                  </div>
-                </div>
+        {showTemplatesDrawer && (
+          <div className="rounded-3xl border border-zinc-200/80 dark:border-zinc-800 bg-zinc-50/80 dark:bg-zinc-900/60 p-5 space-y-3">
+            <div className="flex items-center justify-between">
+              <div>
+                <h3 className="text-xs font-semibold text-zinc-900 dark:text-white">
+                  Plantillas recomendadas (desactivadas por defecto)
+                </h3>
+                <p className="text-[11px] text-zinc-500 dark:text-zinc-400">
+                  Activa solo las que necesites; el 10 % del Maaser nunca entra en este límite del 100 %.
+                </p>
               </div>
-
-              {/* MITAD DERECHA (50% EXACTO): Única caja de fondo (.card-perla) con la información */}
-              <div className="card-perla bg-white dark:bg-[#16161B] p-6 sm:p-8 w-full flex flex-col justify-center min-w-0">
-                {/* Encabezado alineado con los extremos izquierdo y derecho */}
-                <div className="flex flex-wrap items-center justify-between gap-3 pb-4 border-b border-[#DFDEDE]/70 dark:border-white/10">
-                  <div className="min-w-0">
-                    <h2 className="text-base sm:text-lg font-bold text-[#131314] dark:text-white font-title tracking-tight">
-                      Distribución de Utilidad Operativa
-                    </h2>
-                    <p className="text-xs text-neutral-500 dark:text-neutral-400 mt-0.5 tabular-nums">
-                      Ingresos ({formatCOP(grossIncome)}) − Gastos ({formatCOP(totalExpenses)}) · {activeMonth.label}
-                    </p>
-                  </div>
-                  <div className="inline-flex items-center gap-2 px-3 py-1.5 rounded-full bg-[#F5F5F7] dark:bg-white/[0.06] border border-[#DFDEDE]/60 dark:border-white/10 text-xs tabular-nums shrink-0">
-                    <span className="text-neutral-400 font-medium">Base operativa</span>
-                    <span className="font-bold text-[#131314] dark:text-white">
-                      {formatCOP(netIncome)}
-                    </span>
-                  </div>
-                </div>
-
-                {/* Filas en rejilla compacta 100% alineadas */}
-                <div
-                  className="pt-3 space-y-1"
-                  onMouseLeave={() => setHoveredAllocationId(null)}
-                >
-                  {allocatedSlices.map((slice) => {
-                    const isHovered = hoveredAllocationId === slice.id;
-                    const isEditable = Boolean(slice.editable);
-                    const lightIcon = isLightHex(slice.color);
-                    return (
-                      <div
-                        key={slice.id}
-                        role={isEditable ? 'button' : undefined}
-                        tabIndex={isEditable ? 0 : undefined}
-                        onMouseEnter={() => setHoveredAllocationId(slice.id)}
-                        onClick={() => {
-                          if (slice.editable) openEditVasija(slice.editable);
-                        }}
-                        onKeyDown={(e) => {
-                          if (isEditable && (e.key === 'Enter' || e.key === ' ')) {
-                            e.preventDefault();
-                            if (slice.editable) openEditVasija(slice.editable);
-                          }
-                        }}
-                        className={`grid grid-cols-[minmax(0,1fr)_52px_104px] items-center gap-2 px-3 -mx-3 py-2.5 rounded-2xl transition-all ${
-                          isEditable ? 'cursor-pointer' : 'cursor-default'
-                        } ${
-                          isHovered
-                            ? 'bg-[#F5F5F7] dark:bg-white/[0.08]'
-                            : 'hover:bg-[#F5F5F7]/70 dark:hover:bg-white/[0.04]'
-                        }`}
-                      >
-                        <div className="flex items-center gap-3 min-w-0">
-                          <span
-                            className="w-7 h-7 rounded-xl flex items-center justify-center shrink-0 shadow-2xs"
-                            style={{
-                              backgroundColor: slice.color,
-                              color: lightIcon ? SOULMAR_PALETTE.grafito : '#FFFFFF',
-                            }}
-                            aria-hidden="true"
-                          >
-                            {slice.id === 'tithe' ? (
-                              <Sparkles className="w-3.5 h-3.5" />
-                            ) : (
-                              renderVasijaIcon(slice.icon || 'piggy', 'w-3.5 h-3.5')
-                            )}
-                          </span>
-                          <span className="text-xs sm:text-sm font-semibold text-[#131314] dark:text-white truncate">
-                            {slice.name}
-                          </span>
-                          {slice.id === 'tithe' && (
-                            <span className="px-2 py-0.5 rounded-full text-[10px] font-semibold bg-[#A78BF7]/16 text-[#131314] dark:text-[#D5C6FF] shrink-0">
-                              Automático
-                            </span>
-                          )}
-                        </div>
-
-                        <span className="text-xs sm:text-sm font-bold text-[#131314] dark:text-white tabular-nums text-right">
-                          {slice.pct}%
+              <button
+                type="button"
+                onClick={() => setShowTemplatesDrawer(false)}
+                aria-label="Cerrar plantillas"
+                className="rounded-full p-1.5 text-zinc-400 hover:text-zinc-700 dark:hover:text-zinc-200"
+              >
+                <X className="h-4 w-4" />
+              </button>
+            </div>
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3">
+              {OPTIONAL_VESSEL_TEMPLATES.map((tpl) => {
+                const alreadyAdded = financeState.vessels.some(
+                  (v) => v.name.toLowerCase() === tpl.name.toLowerCase()
+                );
+                return (
+                  <div
+                    key={tpl.templateId}
+                    className="rounded-2xl border border-zinc-200/80 dark:border-zinc-800 bg-white dark:bg-[#141416] p-3.5 flex flex-col justify-between gap-3"
+                  >
+                    <div className="space-y-1">
+                      <div className="flex items-center justify-between">
+                        <span
+                          className="flex h-7 w-7 items-center justify-center rounded-xl text-white"
+                          style={{ backgroundColor: tpl.color }}
+                        >
+                          {renderVesselIcon(tpl.icon, 'h-3.5 w-3.5')}
                         </span>
-
-                        <span className="text-xs font-medium text-neutral-500 dark:text-neutral-400 tabular-nums text-right">
-                          {formatCOP(slice.amount)}
+                        <span className="text-xs font-semibold tabular-nums text-zinc-900 dark:text-white">
+                          {tpl.percentage} %
                         </span>
                       </div>
-                    );
-                  })}
-
-                  {unallocatedPct > 0 && (
-                    <>
-                      <div className="my-2 border-t border-[#DFDEDE]/60 dark:border-white/10" />
-                      <button
-                        type="button"
-                        onMouseEnter={() => setHoveredAllocationId('free')}
-                        onClick={() => openCreateVasija()}
-                        className={`w-[calc(100%+1.5rem)] grid grid-cols-[minmax(0,1fr)_52px_104px] items-center gap-2 px-3 -mx-3 py-2.5 rounded-2xl transition-all cursor-pointer text-left ${
-                          hoveredAllocationId === 'free'
-                            ? 'bg-[#C9CAA4]/22 dark:bg-[#C9CAA4]/12'
-                            : 'hover:bg-[#C9CAA4]/14 dark:hover:bg-[#C9CAA4]/8'
-                        }`}
-                      >
-                        <div className="flex items-center gap-3 min-w-0">
-                          <span
-                            className="w-7 h-7 rounded-xl flex items-center justify-center shrink-0 bg-[#C9CAA4]/45 dark:bg-[#C9CAA4]/20 text-[#131314] dark:text-[#E5E6C9]"
-                            aria-hidden="true"
-                          >
-                            <Wallet className="w-3.5 h-3.5" />
-                          </span>
-                          <span className="text-xs sm:text-sm font-semibold text-neutral-600 dark:text-neutral-300 truncate">
-                            Valor neto libre (sin asignar)
-                          </span>
-                        </div>
-
-                        <span className="text-xs sm:text-sm font-bold text-[#131314] dark:text-white tabular-nums text-right">
-                          {unallocatedPct}%
-                        </span>
-
-                        <span className="text-xs font-bold text-[#16A34A] dark:text-[#30D158] tabular-nums text-right">
-                          {formatCOP(unallocatedAmount)}
-                        </span>
-                      </button>
-                    </>
-                  )}
-                </div>
-              </div>
+                      <p className="text-xs font-semibold text-zinc-900 dark:text-zinc-100">
+                        {tpl.name}
+                      </p>
+                      <p className="text-[10px] text-zinc-500 dark:text-zinc-400">
+                        {tpl.description}
+                      </p>
+                    </div>
+                    <button
+                      type="button"
+                      disabled={alreadyAdded}
+                      onClick={() => handleActivateTemplate(tpl)}
+                      className="w-full rounded-full border border-zinc-200 dark:border-zinc-700 py-1.5 text-[11px] font-medium text-zinc-800 dark:text-zinc-200 hover:bg-zinc-900 hover:text-white dark:hover:bg-white dark:hover:text-zinc-950 transition-colors disabled:opacity-40"
+                    >
+                      {alreadyAdded ? 'Ya agregada' : 'Activar plantilla'}
+                    </button>
+                  </div>
+                );
+              })}
             </div>
-          );
-        })()}
-      </section>
+          </div>
+        )}
 
-      {/* ======================================================================
-          4. VASIJAS DE DISTRIBUCIÓN — ESTILO APPLE WALLET / MERCURY BANK
-          ====================================================================== */}
-      <section aria-label="Mis Vasijas" className="space-y-4">
-        <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-2">
-          <div>
-            <h2 className="text-base sm:text-lg font-bold text-[#131314] dark:text-white font-title">
-              Vasijas de Distribución
-            </h2>
-            <p className="text-xs text-neutral-500 dark:text-neutral-400 tabular-nums">
-              Cada porcentaje se calcula sobre tu base operativa ({formatCOP(netIncome)}) de {activeMonth.label}.
+        {financeState.vessels.length === 0 ? (
+          <div className="rounded-3xl border border-dashed border-zinc-300/80 dark:border-zinc-800 bg-white/60 dark:bg-[#141416]/60 p-8 text-center space-y-2">
+            <p className="text-sm font-medium text-zinc-800 dark:text-zinc-200">
+              No hay vasijas personalizadas activas
+            </p>
+            <p className="text-xs text-zinc-500 dark:text-zinc-400">
+              El 100 % del saldo posterior al diezmo ({formatCOP(calc.BASE_VASIJAS_COP)}) permanece como saldo libre disponible.
             </p>
           </div>
-          <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-[#F5F5F7] dark:bg-white/[0.06] border border-[#DFDEDE]/80 dark:border-white/10 text-xs tabular-nums w-fit">
-            <span className="text-neutral-500 dark:text-neutral-400">Neto libre</span>
-            <strong className="text-[#16A34A] dark:text-[#30D158] font-bold">{unallocatedPct}%</strong>
-            <span className="text-neutral-500 dark:text-neutral-400 font-semibold">({formatCOP(unallocatedAmount)})</span>
+        ) : (
+          <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4">
+            {financeState.vessels.map((v) => {
+              const alloc = calc.vessels.find((a) => a.vesselId === v.id);
+              const periodAmount = alloc?.allocatedCOP || 0;
+              const accumulated = vesselAccumulatedMap.get(v.id) || 0;
+              const goalPct =
+                v.targetAmountCOP && v.targetAmountCOP > 0
+                  ? Math.min(100, Math.round((accumulated / v.targetAmountCOP) * 100))
+                  : null;
+
+              return (
+                <article
+                  key={v.id}
+                  className={`rounded-3xl border bg-white dark:bg-[#141416] p-5 flex flex-col justify-between gap-4 transition-opacity ${
+                    v.isActive
+                      ? 'border-zinc-200/80 dark:border-zinc-800'
+                      : 'border-zinc-200/50 dark:border-zinc-800/50 opacity-60'
+                  }`}
+                >
+                  <div className="flex items-start justify-between gap-3">
+                    <div className="flex items-center gap-3 min-w-0">
+                      <span
+                        className="flex h-10 w-10 shrink-0 items-center justify-center rounded-2xl text-white shadow-xs"
+                        style={{ backgroundColor: v.color || '#8DA9C4' }}
+                      >
+                        {renderVesselIcon(v.icon, 'h-4 w-4')}
+                      </span>
+                      <div className="min-w-0">
+                        <h3 className="text-sm font-semibold text-zinc-900 dark:text-white truncate">
+                          {v.name}
+                        </h3>
+                        <p className="text-[11px] text-zinc-500 dark:text-zinc-400 truncate">
+                          {v.description || (v.isActive ? 'Reserva interna activa' : 'Pausada')}
+                        </p>
+                      </div>
+                    </div>
+                    <span className="shrink-0 rounded-full border border-zinc-200 dark:border-zinc-700 px-2.5 py-1 text-xs font-semibold tabular-nums text-zinc-900 dark:text-white">
+                      {v.percentage} %
+                    </span>
+                  </div>
+
+                  <div className="space-y-1.5">
+                    <p className="text-[10px] font-medium uppercase tracking-wider text-zinc-400">
+                      Asignado en {formatMonthLabel(selectedMonth)}
+                    </p>
+                    <p className="text-2xl font-semibold tracking-tight tabular-nums text-zinc-900 dark:text-white">
+                      {formatCOP(periodAmount)}
+                    </p>
+                    <p className="text-[11px] text-zinc-500 dark:text-zinc-400 tabular-nums">
+                      Acumulado neto 12M:{' '}
+                      <strong className="text-zinc-700 dark:text-zinc-200">
+                        {formatCOP(accumulated)}
+                      </strong>
+                    </p>
+
+                    {goalPct !== null && v.targetAmountCOP && (
+                      <div className="pt-1.5 space-y-1">
+                        <div className="flex justify-between text-[10px] text-zinc-500 tabular-nums">
+                          <span>Meta: {formatCOP(v.targetAmountCOP)}</span>
+                          <span>{goalPct}%</span>
+                        </div>
+                        <div className="h-1.5 w-full overflow-hidden rounded-full bg-zinc-100 dark:bg-zinc-800">
+                          <div
+                            className="h-full rounded-full"
+                            style={{ width: `${goalPct}%`, backgroundColor: v.color || '#8DA9C4' }}
+                          />
+                        </div>
+                      </div>
+                    )}
+                  </div>
+
+                  <div className="flex items-center justify-between gap-2 pt-3 border-t border-zinc-100 dark:border-zinc-800/80">
+                    <button
+                      type="button"
+                      onClick={() => setActiveVesselForUse(v)}
+                      className="rounded-full border border-zinc-200 dark:border-zinc-700 px-3 py-1 text-[11px] font-medium text-zinc-700 dark:text-zinc-200 hover:bg-zinc-100 dark:hover:bg-zinc-800"
+                    >
+                      Usar / historial
+                    </button>
+                    <div className="flex items-center gap-1">
+                      <button
+                        type="button"
+                        onClick={() => handleToggleVesselActive(v)}
+                        aria-label={v.isActive ? `Desactivar ${v.name}` : `Activar ${v.name}`}
+                        title={v.isActive ? 'Pausar vasija' : 'Activar vasija'}
+                        className="rounded-full p-1.5 text-zinc-400 hover:bg-zinc-100 hover:text-zinc-800 dark:hover:bg-zinc-800 dark:hover:text-white"
+                      >
+                        <Power className="h-3.5 w-3.5" />
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setEditingVessel(v);
+                          setVesselModalOpen(true);
+                        }}
+                        aria-label={`Editar ${v.name}`}
+                        className="rounded-full p-1.5 text-zinc-400 hover:bg-zinc-100 hover:text-zinc-800 dark:hover:bg-zinc-800 dark:hover:text-white"
+                      >
+                        <Edit3 className="h-3.5 w-3.5" />
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => handleDeleteVessel(v)}
+                        aria-label={`Eliminar ${v.name}`}
+                        className="rounded-full p-1.5 text-zinc-400 hover:bg-red-50 hover:text-red-600 dark:hover:bg-red-950/40 dark:hover:text-red-400"
+                      >
+                        <Trash2 className="h-3.5 w-3.5" />
+                      </button>
+                    </div>
+                  </div>
+                </article>
+              );
+            })}
+          </div>
+        )}
+      </section>
+
+      {/* SECCIÓN 5 — LIBRO FINANCIERO UNIFICADO (8 PESTAÑAS) */}
+      <section
+        aria-label="Libro financiero unificado"
+        className="rounded-[28px] border border-zinc-200/80 dark:border-zinc-800 bg-white dark:bg-[#141416] p-5 sm:p-6 space-y-5"
+      >
+        <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
+          <div>
+            <h2 className="text-lg font-semibold tracking-tight text-zinc-900 dark:text-white">
+              Libro Financiero · {formatMonthLabel(selectedMonth)}
+            </h2>
+            <p className="text-xs text-zinc-500 dark:text-zinc-400">
+              Registro unificado y trazable de ingresos, gastos, comisiones, devoluciones, diezmos y vasijas.
+            </p>
+          </div>
+          <div className="flex flex-wrap items-center gap-2">
+            <button
+              type="button"
+              onClick={handleReplicateRecurring}
+              disabled={isPeriodClosed}
+              className="inline-flex items-center gap-1.5 rounded-full border border-zinc-200 dark:border-zinc-700 px-3.5 py-1.5 text-xs font-medium text-zinc-700 dark:text-zinc-200 hover:bg-zinc-50 dark:hover:bg-zinc-800 disabled:opacity-40"
+            >
+              <Repeat className="h-3.5 w-3.5 text-[#8DA9C4]" aria-hidden="true" />
+              Replicar fijos
+            </button>
+            <button
+              type="button"
+              disabled={isPeriodClosed}
+              onClick={() => {
+                setEditingIncome(null);
+                setIncomeModalOpen(true);
+              }}
+              className="inline-flex items-center gap-1.5 rounded-full border border-zinc-200 dark:border-zinc-700 px-3.5 py-1.5 text-xs font-medium text-zinc-800 dark:text-zinc-100 hover:bg-zinc-100 dark:hover:bg-zinc-800 disabled:opacity-40"
+            >
+              <Plus className="h-3.5 w-3.5" aria-hidden="true" />
+              Ingreso
+            </button>
+            <button
+              type="button"
+              disabled={isPeriodClosed}
+              onClick={() => {
+                setEditingExpense(null);
+                setExpenseModalOpen(true);
+              }}
+              className="inline-flex items-center gap-1.5 rounded-full bg-zinc-900 dark:bg-white px-4 py-1.5 text-xs font-semibold text-white dark:text-zinc-950 hover:opacity-90 disabled:opacity-40"
+            >
+              <Plus className="h-3.5 w-3.5" aria-hidden="true" />
+              Registrar gasto
+            </button>
           </div>
         </div>
 
-        <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-5">
-          {/* VASIJA MAESTRA: DIEZMO (Apple Card Grafito #131314 + Lavanda #A78BF7 + Lima #C1FF38) */}
-          <article className="rounded-[28px] bg-[#131314] dark:bg-[#191922] text-white p-6 flex flex-col justify-between gap-5 relative overflow-hidden border border-white/10 shadow-[0_14px_40px_rgba(19,19,20,0.16)] dark:shadow-[0_14px_40px_rgba(0,0,0,0.55)]">
-            {/* Halo ambiental sutil Lavanda + Azul Niebla */}
-            <div
-              className="pointer-events-none absolute -top-20 -right-16 w-56 h-56 rounded-full opacity-25 blur-3xl"
-              style={{
-                background: `radial-gradient(circle, ${SOULMAR_PALETTE.lavanda} 0%, ${SOULMAR_PALETTE.azulNiebla} 55%, transparent 75%)`,
-              }}
+        <div className="flex flex-col gap-3 xl:flex-row xl:items-center xl:justify-between">
+          <div
+            role="tablist"
+            aria-label="Filtros del libro financiero"
+            className="flex items-center gap-1 overflow-x-auto pb-1"
+          >
+            {LEDGER_TABS.map((t) => (
+              <button
+                key={t.id}
+                type="button"
+                role="tab"
+                aria-selected={ledgerTab === t.id}
+                onClick={() => setLedgerTab(t.id)}
+                className={`shrink-0 rounded-full px-3.5 py-1.5 text-xs font-medium transition-colors ${
+                  ledgerTab === t.id
+                    ? 'bg-zinc-900 text-white dark:bg-white dark:text-zinc-950'
+                    : 'text-zinc-600 dark:text-zinc-400 hover:bg-zinc-100 dark:hover:bg-zinc-800'
+                }`}
+              >
+                {t.label}
+              </button>
+            ))}
+          </div>
+
+          <div className="relative w-full xl:w-72">
+            <Search
+              className="pointer-events-none absolute left-3.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-zinc-400"
               aria-hidden="true"
             />
-
-            <div className="relative flex items-start justify-between gap-3">
-              <div className="flex items-center gap-3 min-w-0">
-                <div className="w-11 h-11 rounded-2xl bg-white/10 border border-white/15 text-[#A78BF7] flex items-center justify-center shrink-0 backdrop-blur-md">
-                  <Sparkles className="w-5 h-5" aria-hidden="true" />
-                </div>
-                <div className="min-w-0">
-                  <div className="flex items-center gap-1.5">
-                    <h3 className="text-base font-bold text-white font-title truncate">Diezmo</h3>
-                    <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-white/10 text-[9px] font-semibold text-white/80">
-                      <Lock className="w-2.5 h-2.5" aria-hidden="true" />
-                      Fijo
-                    </span>
-                  </div>
-                  <p className="text-[11px] text-white/60 mt-0.5 truncate">
-                    Separación automática mensual
-                  </p>
-                </div>
-              </div>
-
-              <VasijaProgressRing
-                percentage={TITHE_PERCENT}
-                color={SOULMAR_PALETTE.lavanda}
-                trackClass="stroke-white/15"
-                textClass="text-white"
-              />
-            </div>
-
-            <div className="relative space-y-1">
-              <span className="text-[11px] text-white/55 block font-medium">
-                Apartado en {activeMonth.label}
-              </span>
-              <p className="text-3xl font-bold text-white font-title tabular-nums tracking-tight">
-                {formatCOP(titheAmount)}
-              </p>
-            </div>
-
-            <div className="relative pt-3.5 border-t border-white/10 flex items-center justify-between gap-2">
-              <span className="text-[11px] text-white/60 tabular-nums">
-                12 meses:{' '}
-                <strong className="text-white font-semibold">{formatCOP(tithe12MTotal)}</strong>
-              </span>
-              <button
-                type="button"
-                onClick={() => toggleFinanceTithePaid(activeMonthKey)}
-                className={`inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full text-[11px] font-bold transition-all active:scale-95 cursor-pointer ${
-                  isTithePaid
-                    ? 'bg-[#C1FF38] text-[#131314] shadow-[0_4px_14px_rgba(193,255,56,0.3)]'
-                    : 'bg-[#FFC876] hover:bg-[#FFD494] text-[#131314]'
-                }`}
-              >
-                {isTithePaid ? (
-                  <>
-                    <Check className="w-3.5 h-3.5 stroke-[2.6]" aria-hidden="true" />
-                    <span>Entregado</span>
-                  </>
-                ) : (
-                  <span>Marcar entregado</span>
-                )}
-              </button>
-            </div>
-          </article>
-
-          {/* VASIJAS PERSONALIZADAS — Superficie Apple Perla + Anillo SVG + Halo Orgánico */}
-          {vasijasComputed.map((v) => {
-            const light = isLightHex(v.color);
-            return (
-              <article
-                key={v.id}
-                className="card-perla bg-white dark:bg-[#16161B] rounded-[28px] p-6 flex flex-col justify-between gap-5 relative overflow-hidden group transition-all duration-200 hover:-translate-y-0.5 hover:shadow-[0_14px_36px_rgba(19,19,20,0.08)] dark:hover:shadow-[0_14px_36px_rgba(0,0,0,0.45)]"
-              >
-                {/* Halo orgánico ambiental con el color de la vasija */}
-                <div
-                  className="pointer-events-none absolute -top-20 -right-16 w-48 h-48 rounded-full opacity-[0.16] dark:opacity-[0.14] blur-3xl transition-opacity group-hover:opacity-[0.24]"
-                  style={{ backgroundColor: v.color }}
-                  aria-hidden="true"
-                />
-
-                <div className="relative flex items-start justify-between gap-3">
-                  <div className="flex items-center gap-3 min-w-0">
-                    <div
-                      className="w-11 h-11 rounded-2xl flex items-center justify-center shrink-0 shadow-2xs"
-                      style={{
-                        backgroundColor: v.color,
-                        color: light ? SOULMAR_PALETTE.grafito : '#FFFFFF',
-                      }}
-                    >
-                      {renderVasijaIcon(v.icon, 'w-5 h-5')}
-                    </div>
-                    <div className="min-w-0">
-                      <h3 className="text-base font-bold text-[#131314] dark:text-white font-title truncate">
-                        {v.name}
-                      </h3>
-                      <p className="text-[11px] text-neutral-500 dark:text-neutral-400 truncate mt-0.5">
-                        {v.description || 'Vasija personalizada'}
-                      </p>
-                    </div>
-                  </div>
-
-                  <VasijaProgressRing
-                    percentage={v.percentage}
-                    color={v.color === SOULMAR_PALETTE.perla ? SOULMAR_PALETTE.azulNiebla : v.color}
-                  />
-                </div>
-
-                <div className="relative space-y-1">
-                  <span className="text-[11px] text-neutral-400 dark:text-neutral-500 block font-medium">
-                    Asignado en {activeMonth.label}
-                  </span>
-                  <p className="text-3xl font-bold text-[#131314] dark:text-white font-title tabular-nums tracking-tight">
-                    {formatCOP(v.monthAmount)}
-                  </p>
-                </div>
-
-                <div className="relative pt-3.5 border-t border-[#DFDEDE]/60 dark:border-white/10 flex items-center justify-between gap-2">
-                  <span className="text-[11px] text-neutral-500 dark:text-neutral-400 tabular-nums">
-                    12 meses:{' '}
-                    <strong className="text-[#131314] dark:text-white font-semibold">
-                      {formatCOP(v.total12M)}
-                    </strong>
-                  </span>
-
-                  <div className="flex items-center gap-1">
-                    <button
-                      type="button"
-                      onClick={() => openEditVasija(v)}
-                      className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-full text-[11px] font-semibold text-[#131314] dark:text-neutral-200 bg-[#F5F5F7] hover:bg-[#DFDEDE]/70 dark:bg-white/[0.07] dark:hover:bg-white/[0.14] transition-all active:scale-95 cursor-pointer"
-                      aria-label={`Editar vasija ${v.name}`}
-                    >
-                      <Pencil className="w-3 h-3" aria-hidden="true" />
-                      <span>Editar</span>
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => handleDeleteVasija(v)}
-                      className="w-7 h-7 rounded-full flex items-center justify-center text-neutral-400 hover:text-[#131314] dark:hover:text-white hover:bg-[#FFC876]/40 dark:hover:bg-[#FFC876]/20 transition-all active:scale-95 cursor-pointer"
-                      title={`Eliminar ${v.name}`}
-                      aria-label={`Eliminar vasija ${v.name}`}
-                    >
-                      <Trash2 className="w-3.5 h-3.5" aria-hidden="true" />
-                    </button>
-                  </div>
-                </div>
-              </article>
-            );
-          })}
+            <input
+              type="search"
+              value={ledgerSearch}
+              onChange={(e) => setLedgerSearch(e.target.value)}
+              placeholder="Buscar movimiento, ref. o categoría..."
+              className="w-full rounded-full border border-zinc-200 dark:border-zinc-800 bg-zinc-50/80 dark:bg-zinc-900 pl-9 pr-4 py-2 text-xs text-zinc-900 dark:text-white placeholder:text-zinc-400 focus:border-[#8DA9C4] focus:outline-none"
+            />
+          </div>
         </div>
-      </section>
 
-      {/* ======================================================================
-          5. LIBRO DE GASTOS Y CONTABILIDAD — ESPEJO 50/50 ESTILO DISTRIBUCIÓN
-          Izquierda: Información + Buscador/Filtros + Movimientos
-          Derecha: Anillo circular redondeado (igual a Distribución de Ganancia Neta)
-          Abajo: 3 Cards ejecutivas (Ingresos | Pérdidas/Ganancias | Gastos)
-          ====================================================================== */}
-      <section aria-label="Libro de Gastos y Contabilidad" className="space-y-6">
-        {(() => {
-          const ringSize = 400;
-          const center = ringSize / 2;
-          const outerR = 180;
-          const innerR = 140;
-          const cornerRadius = 7.5;
-
-          const activeExpenseSlices = expenseCategoryBreakdown;
-          const gapDeg = activeExpenseSlices.length > 1 ? 1.8 : 0;
-
-          let currentDeg = 0;
-          const expenseRingArcs = activeExpenseSlices.map((cat) => {
-            const exactPct = totalExpenses > 0 ? (cat.amount / totalExpenses) * 100 : 0;
-            const sweepDeg = (exactPct / 100) * 360;
-            const startDeg = currentDeg + gapDeg / 2;
-            const endDeg = currentDeg + sweepDeg - gapDeg / 2;
-            currentDeg += sweepDeg;
-            return {
-              ...cat,
-              exactPct,
-              startDeg,
-              endDeg: Math.max(startDeg + 0.6, endDeg),
-            };
-          });
-
-          const hoveredExpenseCat = hoveredExpenseCategoryId
-            ? expenseRingArcs.find((c) => c.id === hoveredExpenseCategoryId) || null
-            : null;
-
-          const isProfit = finalNetAvailable > 0;
-          const isLoss = finalNetAvailable < 0;
-
-          return (
-            <>
-              {/* BLOQUE 50/50: INFORMACIÓN A LA IZQUIERDA · GRÁFICA DE ANILLO A LA DERECHA */}
-              <div className="grid grid-cols-1 lg:grid-cols-2 items-center gap-6 lg:gap-8">
-                {/* MITAD IZQUIERDA (50%): Caja única .card-perla con información, filtros y movimientos */}
-                <div className="card-perla bg-white dark:bg-[#16161B] p-6 sm:p-7 space-y-5 w-full min-w-0">
-                  <div className="flex flex-wrap items-start sm:items-center justify-between gap-3 pb-4 border-b border-[#DFDEDE]/60 dark:border-white/10">
-                    <div className="min-w-0">
-                      <div className="flex items-center gap-2">
-                        <div className="w-7 h-7 rounded-xl bg-[#8DA9C3]/20 flex items-center justify-center text-[#131314] dark:text-[#8DA9C3] shrink-0">
-                          <Receipt className="w-3.5 h-3.5" aria-hidden="true" />
-                        </div>
-                        <h2 className="text-sm sm:text-base font-bold text-[#131314] dark:text-white font-title truncate">
-                          Libro de Gastos y Contabilidad · {activeMonth.label}
-                        </h2>
-                      </div>
-                      <p className="text-xs text-neutral-500 dark:text-neutral-400 mt-1">
-                        Cada egreso actualiza al instante tu utilidad neta, el Diezmo (10%) y todas tus Vasijas.
-                      </p>
-                    </div>
-
-                    <div className="flex flex-wrap items-center gap-2 shrink-0">
-                      {pendingRecurringTemplates.length > 0 && (
-                        <button
-                          type="button"
-                          onClick={handleApplyRecurringExpenses}
-                          className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-semibold bg-[#C9CAA4]/30 hover:bg-[#C9CAA4]/50 dark:bg-[#C9CAA4]/15 dark:hover:bg-[#C9CAA4]/25 text-[#131314] dark:text-[#E5E6C9] transition-all active:scale-95 cursor-pointer"
-                        >
-                          <Repeat className="w-3.5 h-3.5" aria-hidden="true" />
-                          <span>Aplicar fijos ({pendingRecurringTemplates.length})</span>
-                        </button>
-                      )}
-
-                      <button
-                        type="button"
-                        onClick={openCreateExpense}
-                        className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-full text-xs font-semibold bg-[#131314] text-white hover:bg-[#262629] dark:bg-[#FFFFFF] dark:text-[#131314] dark:hover:bg-[#EAEAEA] active:scale-95 transition-all cursor-pointer shadow-xs"
-                      >
-                        <Plus className="w-3.5 h-3.5 stroke-[2.5]" aria-hidden="true" />
-                        <span>Registrar gasto</span>
-                      </button>
-                    </div>
-                  </div>
-
-                  {/* Barra de Búsqueda + Popover Categoría + Control Segmentado Apple */}
+        {filteredLedger.length === 0 ? (
+          <div className="rounded-2xl border border-dashed border-zinc-200 dark:border-zinc-800 py-10 text-center text-xs text-zinc-500 dark:text-zinc-400">
+            No hay movimientos en esta categoría para {formatMonthLabel(selectedMonth)}.
+          </div>
+        ) : (
+          <div className="divide-y divide-zinc-100 dark:divide-zinc-800/80">
+            {filteredLedger.map((row) => (
+              <div
+                key={row.id}
+                className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 py-3.5 px-2 hover:bg-zinc-50/70 dark:hover:bg-zinc-900/40 rounded-2xl transition-colors"
+              >
+                <div className="flex items-start gap-3 min-w-0">
                   <div
-                    ref={expenseFilterRef}
-                    className="relative z-20 flex flex-col gap-2.5 p-2.5 rounded-[22px] bg-[#F5F5F7] dark:bg-white/[0.04] border border-[#DFDEDE]/70 dark:border-white/10"
-                  >
-                    {/* Buscador Apple Pill */}
-                    <div className="relative w-full">
-                      <Search
-                        className="w-3.5 h-3.5 text-neutral-400 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none"
-                        aria-hidden="true"
-                      />
-                      <input
-                        type="text"
-                        value={expenseSearch}
-                        onChange={(e) => setExpenseSearch(e.target.value)}
-                        placeholder="Buscar movimiento o soporte..."
-                        className="w-full pl-9 pr-8 py-1.5 rounded-full bg-white dark:bg-[#181820] border border-[#DFDEDE]/80 dark:border-white/10 text-xs text-[#131314] dark:text-white placeholder:text-neutral-400 outline-none focus:ring-2 focus:ring-[#8DA9C3]/40 font-medium"
-                      />
-                      {expenseSearch && (
-                        <button
-                          type="button"
-                          onClick={() => setExpenseSearch('')}
-                          className="absolute right-2.5 top-1/2 -translate-y-1/2 w-5 h-5 rounded-full flex items-center justify-center text-neutral-400 hover:text-[#131314] dark:hover:text-white cursor-pointer"
-                          aria-label="Limpiar búsqueda"
-                        >
-                          <X className="w-3 h-3" />
-                        </button>
-                      )}
-                    </div>
-
-                    <div className="flex flex-wrap items-center justify-between gap-2">
-                      {/* Popover Glassmorphic de Categoría */}
-                      <div className="relative">
-                        <button
-                          type="button"
-                          onClick={() =>
-                            setOpenPopover(openPopover === 'expenseCategory' ? null : 'expenseCategory')
-                          }
-                          className={`inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full text-xs font-semibold transition-all active:scale-95 cursor-pointer ${
-                            activeCategoryMeta
-                              ? 'bg-[#131314] text-white dark:bg-[#FFFFFF] dark:text-[#131314]'
-                              : 'bg-[#FFFFFF] dark:bg-[#181820] text-[#131314] dark:text-neutral-200 border border-[#DFDEDE]/80 dark:border-white/10 hover:bg-neutral-50 dark:hover:bg-white/[0.1]'
-                          }`}
-                        >
-                          {activeCategoryMeta ? (
-                            <span
-                              className="w-2 h-2 rounded-full shrink-0"
-                              style={{ backgroundColor: activeCategoryMeta.dot }}
-                            />
-                          ) : (
-                            <SlidersHorizontal className="w-3.5 h-3.5 text-[#8DA9C3]" aria-hidden="true" />
-                          )}
-                          <span>{activeCategoryMeta ? activeCategoryMeta.label : 'Todas las categorías'}</span>
-                          <ChevronDown
-                            className={`w-3.5 h-3.5 opacity-60 transition-transform duration-200 ${
-                              openPopover === 'expenseCategory' ? 'rotate-180' : ''
-                            }`}
-                            aria-hidden="true"
-                          />
-                        </button>
-
-                        {openPopover === 'expenseCategory' && (
-                          <div className="absolute left-0 top-full mt-2 z-50 w-64 rounded-[22px] p-1.5 bg-white/95 dark:bg-[#1A1A22]/95 backdrop-blur-2xl border border-[#DFDEDE] dark:border-white/15 shadow-[0_24px_60px_rgba(19,19,20,0.16)] dark:shadow-[0_24px_60px_rgba(0,0,0,0.7)] animate-in fade-in-0 zoom-in-95 duration-150">
-                            <div className="px-3 py-1.5 text-[10px] font-bold uppercase tracking-wider text-neutral-400">
-                              Categoría contable
-                            </div>
-                            <button
-                              type="button"
-                              onClick={() => {
-                                setExpenseCategoryFilter('all');
-                                setOpenPopover(null);
-                              }}
-                              className={`w-full flex items-center justify-between px-3 py-2 rounded-xl text-xs transition-colors cursor-pointer ${
-                                expenseCategoryFilter === 'all'
-                                  ? 'bg-[#F5F5F7] dark:bg-white/10 text-[#131314] dark:text-white font-semibold'
-                                  : 'text-neutral-600 dark:text-neutral-300 hover:bg-[#F5F5F7]/70 dark:hover:bg-white/[0.06]'
-                              }`}
-                            >
-                              <span>Todas las categorías</span>
-                              <div className="flex items-center gap-2">
-                                <span className="text-[10px] px-1.5 py-0.5 rounded-md bg-black/5 dark:bg-white/10 tabular-nums">
-                                  {monthExpenses.length}
-                                </span>
-                                {expenseCategoryFilter === 'all' && <Check className="w-3.5 h-3.5 stroke-[2.5]" />}
-                              </div>
-                            </button>
-                            <div className="my-1 border-t border-[#DFDEDE]/60 dark:border-white/10" />
-                            {EXPENSE_CATEGORIES.map((cat) => {
-                              const count = monthExpenses.filter((e) => e.category === cat.id).length;
-                              const selected = expenseCategoryFilter === cat.id;
-                              return (
-                                <button
-                                  key={cat.id}
-                                  type="button"
-                                  onClick={() => {
-                                    setExpenseCategoryFilter(cat.id);
-                                    setOpenPopover(null);
-                                  }}
-                                  className={`w-full flex items-center justify-between px-3 py-2 rounded-xl text-xs transition-colors cursor-pointer ${
-                                    selected
-                                      ? 'bg-[#F5F5F7] dark:bg-white/10 text-[#131314] dark:text-white font-semibold'
-                                      : 'text-neutral-600 dark:text-neutral-300 hover:bg-[#F5F5F7]/70 dark:hover:bg-white/[0.06]'
-                                  }`}
-                                >
-                                  <span className="inline-flex items-center gap-2.5 truncate">
-                                    <span
-                                      className="w-2.5 h-2.5 rounded-full shrink-0 ring-1 ring-black/10"
-                                      style={{ backgroundColor: cat.dot }}
-                                    />
-                                    <span className="truncate">{cat.label}</span>
-                                  </span>
-                                  <div className="flex items-center gap-2 shrink-0">
-                                    <span className="text-[10px] px-1.5 py-0.5 rounded-md bg-black/5 dark:bg-white/10 tabular-nums">
-                                      {count}
-                                    </span>
-                                    {selected && <Check className="w-3.5 h-3.5 stroke-[2.5]" />}
-                                  </div>
-                                </button>
-                              );
-                            })}
-                          </div>
-                        )}
-                      </div>
-
-                      {/* Control Segmentado Apple: Todos | Fijos | Puntuales */}
-                      <div
-                        role="tablist"
-                        aria-label="Tipo de gasto"
-                        className="inline-flex items-center p-0.5 rounded-full bg-white dark:bg-[#181820] border border-[#DFDEDE]/80 dark:border-white/10"
-                      >
-                        {(
-                          [
-                            { id: 'all', label: 'Todos' },
-                            { id: 'recurring', label: 'Fijos' },
-                            { id: 'oneoff', label: 'Puntuales' },
-                          ] as const
-                        ).map((tab) => {
-                          const active = expenseTypeFilter === tab.id;
-                          return (
-                            <button
-                              key={tab.id}
-                              type="button"
-                              role="tab"
-                              aria-selected={active}
-                              onClick={() => setExpenseTypeFilter(tab.id)}
-                              className={`px-3 py-1 rounded-full text-[11px] font-semibold transition-all cursor-pointer ${
-                                active
-                                  ? 'bg-[#131314] text-white dark:bg-[#FFFFFF] dark:text-[#131314] shadow-2xs'
-                                  : 'text-neutral-500 hover:text-[#131314] dark:text-neutral-400 dark:hover:text-white'
-                              }`}
-                            >
-                              {tab.label}
-                            </button>
-                          );
-                        })}
-                      </div>
-                    </div>
-                  </div>
-
-                  {/* Lista de Movimientos (hover sincronizado con el anillo de la derecha) */}
-                  {filteredMonthExpenses.length === 0 ? (
-                    <div className="py-10 text-center space-y-2.5">
-                      <div className="w-12 h-12 rounded-2xl bg-[#C9CAA4]/25 dark:bg-[#C9CAA4]/12 flex items-center justify-center mx-auto text-[#131314] dark:text-[#C9CAA4]">
-                        <Receipt className="w-5 h-5" aria-hidden="true" />
-                      </div>
-                      <p className="text-sm font-bold text-[#131314] dark:text-white font-title">
-                        {monthExpenses.length === 0
-                          ? `Sin gastos registrados en ${activeMonth.label}`
-                          : 'Ningún gasto coincide con el filtro'}
-                      </p>
-                      <p className="text-xs text-neutral-500 dark:text-neutral-400 max-w-md mx-auto">
-                        {monthExpenses.length === 0
-                          ? 'Mientras no haya egresos, el 100% de tus ingresos confirmados entra como ganancia neta para el Diezmo y tus Vasijas.'
-                          : 'Prueba limpiando la búsqueda o cambiando la categoría seleccionada.'}
-                      </p>
-                    </div>
-                  ) : (
-                    <div
-                      className="divide-y divide-[#DFDEDE]/60 dark:divide-white/10 max-h-[380px] overflow-y-auto overflow-x-hidden pr-1"
-                      onMouseLeave={() => setHoveredExpenseCategoryId(null)}
-                    >
-                      {filteredMonthExpenses.map((exp) => {
-                        const catMeta =
-                          EXPENSE_CATEGORIES.find((c) => c.id === exp.category) || EXPENSE_CATEGORIES[5];
-                        const payer = profiles.find((p) => p.id === (exp.paidBy || exp.createdBy));
-                        const isCatHighlighted = hoveredExpenseCategoryId === exp.category;
-                        return (
-                          <div
-                            key={exp.id}
-                            onMouseEnter={() => setHoveredExpenseCategoryId(exp.category)}
-                            className={`py-3 flex items-center justify-between gap-3 px-2.5 rounded-2xl transition-colors ${
-                              isCatHighlighted
-                                ? 'bg-[#F5F5F7] dark:bg-white/[0.06]'
-                                : 'hover:bg-[#F5F5F7]/70 dark:hover:bg-white/[0.03]'
-                            }`}
-                          >
-                            <div className="flex items-start gap-2.5 min-w-0">
-                              <span
-                                className="w-2.5 h-2.5 rounded-full mt-1.5 shrink-0 ring-1 ring-black/10"
-                                style={{ backgroundColor: catMeta.dot }}
-                                aria-hidden="true"
-                              />
-                              <div className="min-w-0">
-                                <div className="flex items-center gap-1.5 flex-wrap">
-                                  <span className="text-xs sm:text-sm font-semibold text-[#131314] dark:text-white truncate">
-                                    {exp.title}
-                                  </span>
-                                  <span className="px-2 py-0.5 rounded-full text-[10px] font-semibold bg-[#F5F5F7] dark:bg-white/[0.08] text-neutral-600 dark:text-neutral-300">
-                                    {catMeta.label}
-                                  </span>
-                                  {exp.isRecurring && (
-                                    <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-semibold bg-[#8DA9C3]/22 text-[#131314] dark:text-[#C5D8EB]">
-                                      <Repeat className="w-2.5 h-2.5" aria-hidden="true" />
-                                      Fijo
-                                    </span>
-                                  )}
-                                </div>
-                                <div className="flex items-center gap-1.5 text-[11px] text-neutral-400 dark:text-neutral-500 mt-1 min-w-0">
-                                  <span className="shrink-0">{formatShortDate(exp.date)}</span>
-                                  {payer && (
-                                    <>
-                                      <span aria-hidden="true">·</span>
-                                      <img
-                                        src={payer.avatarUrl}
-                                        alt={payer.name}
-                                        title={`Responsable del pago: ${payer.name}`}
-                                        className="w-5 h-5 rounded-full object-cover border border-black/10 dark:border-white/15 shrink-0 bg-white"
-                                      />
-                                    </>
-                                  )}
-                                  {exp.notes && (
-                                    <>
-                                      <span aria-hidden="true">·</span>
-                                      <span className="truncate">{exp.notes}</span>
-                                    </>
-                                  )}
-                                </div>
-                              </div>
-                            </div>
-
-                            <div className="flex items-center gap-2 shrink-0">
-                              <span className="text-xs sm:text-sm font-bold text-[#131314] dark:text-white font-title tabular-nums">
-                                -{formatCOP(exp.amount)}
-                              </span>
-                              <div className="flex items-center gap-0.5">
-                                <button
-                                  type="button"
-                                  onClick={() => openEditExpense(exp)}
-                                  className="w-7 h-7 rounded-full flex items-center justify-center text-neutral-400 hover:text-[#131314] dark:hover:text-white hover:bg-[#F5F5F7] dark:hover:bg-white/10 transition-all cursor-pointer"
-                                  aria-label={`Editar gasto ${exp.title}`}
-                                >
-                                  <Pencil className="w-3.5 h-3.5" aria-hidden="true" />
-                                </button>
-                                <button
-                                  type="button"
-                                  onClick={() => handleDeleteExpense(exp)}
-                                  className="w-7 h-7 rounded-full flex items-center justify-center text-neutral-400 hover:text-[#131314] dark:hover:text-white hover:bg-[#FFC876]/40 dark:hover:bg-[#FFC876]/20 transition-all cursor-pointer"
-                                  aria-label={`Eliminar gasto ${exp.title}`}
-                                >
-                                  <Trash2 className="w-3.5 h-3.5" aria-hidden="true" />
-                                </button>
-                              </div>
-                            </div>
-                          </div>
-                        );
-                      })}
-                    </div>
-                  )}
-                </div>
-
-                {/* MITAD DERECHA (50%): Gráfica de Anillo Libre sin caja (idéntica a Distribución de Ganancia Neta) */}
-                <div className="flex flex-col items-center justify-center w-full py-2 gap-4">
-                  <div
-                    className="relative flex items-center justify-center select-none w-full max-w-[400px] aspect-square"
-                    onMouseLeave={() => setHoveredExpenseCategoryId(null)}
-                  >
-                    <svg
-                      className="w-full h-full overflow-visible"
-                      viewBox={`0 0 ${ringSize} ${ringSize}`}
-                      role="img"
-                      aria-label={`Distribución circular de gastos del mes: ${formatCOP(totalExpenses)} en ${expenseRingArcs.length} categorías`}
-                    >
-                      {expenseRingArcs.length === 0 ? (
-                        <circle
-                          cx={center}
-                          cy={center}
-                          r={(outerR + innerR) / 2}
-                          fill="none"
-                          strokeWidth={outerR - innerR}
-                          className="stroke-[#E4E4E8] dark:stroke-white/[0.1]"
-                        />
-                      ) : expenseRingArcs.length === 1 ? (
-                        <circle
-                          cx={center}
-                          cy={center}
-                          r={(outerR + innerR) / 2}
-                          fill="none"
-                          stroke={expenseRingArcs[0].dot}
-                          strokeWidth={
-                            hoveredExpenseCategoryId === expenseRingArcs[0].id
-                              ? outerR - innerR + 5.5
-                              : outerR - innerR
-                          }
-                          className="transition-all duration-300 ease-out cursor-pointer"
-                          onMouseEnter={() => setHoveredExpenseCategoryId(expenseRingArcs[0].id)}
-                          onClick={() =>
-                            setExpenseCategoryFilter(
-                              expenseCategoryFilter === expenseRingArcs[0].id ? 'all' : expenseRingArcs[0].id
-                            )
-                          }
-                        />
-                      ) : (
-                        expenseRingArcs.map((arc) => {
-                          const isHovered = hoveredExpenseCategoryId === arc.id;
-                          const isFiltered = expenseCategoryFilter === arc.id;
-                          const isDimmed =
-                            (hoveredExpenseCategoryId !== null && !isHovered) ||
-                            (hoveredExpenseCategoryId === null &&
-                              expenseCategoryFilter !== 'all' &&
-                              !isFiltered);
-                          return (
-                            <path
-                              key={arc.id}
-                              d={buildRoundedDonutArcPath(
-                                center,
-                                center,
-                                innerR,
-                                isHovered || isFiltered ? outerR + 5.5 : outerR,
-                                arc.startDeg,
-                                arc.endDeg,
-                                cornerRadius
-                              )}
-                              fill={arc.dot}
-                              opacity={isDimmed ? 0.3 : 1}
-                              onMouseEnter={() => setHoveredExpenseCategoryId(arc.id)}
-                              onClick={() =>
-                                setExpenseCategoryFilter(
-                                  expenseCategoryFilter === arc.id ? 'all' : arc.id
-                                )
-                              }
-                              className="transition-all duration-300 ease-out cursor-pointer"
-                            />
-                          );
-                        })
-                      )}
-                    </svg>
-
-                    {/* Centro dinámico del anillo */}
-                    <div className="absolute inset-0 flex flex-col items-center justify-center pointer-events-none text-center px-12">
-                      <span className="text-xs uppercase font-bold tracking-[0.16em] text-neutral-400 dark:text-neutral-500 truncate max-w-[220px]">
-                        {hoveredExpenseCat
-                          ? hoveredExpenseCat.label
-                          : totalExpenses > 0
-                          ? 'Gastos del mes'
-                          : 'Sin gastos'}
-                      </span>
-                      <span className="text-5xl sm:text-[54px] font-bold text-[#131314] dark:text-white font-title tabular-nums tracking-tight leading-none mt-2">
-                        {hoveredExpenseCat
-                          ? `${hoveredExpenseCat.pct}%`
-                          : totalExpenses > 0
-                          ? `${grossIncome > 0 ? expenseRatioPct : 100}%`
-                          : '0%'}
-                      </span>
-                      <span className="text-xs sm:text-sm font-medium text-neutral-400 dark:text-neutral-500 tabular-nums mt-2.5">
-                        {hoveredExpenseCat
-                          ? formatCOP(hoveredExpenseCat.amount)
-                          : totalExpenses > 0
-                          ? `-${formatCOP(totalExpenses)}`
-                          : '$0 COP'}
-                      </span>
-                    </div>
-                  </div>
-
-                  {/* Leyenda compacta interactiva debajo del anillo */}
-                  {expenseRingArcs.length > 0 && (
-                    <div
-                      className="flex flex-wrap items-center justify-center gap-2 max-w-[420px]"
-                      onMouseLeave={() => setHoveredExpenseCategoryId(null)}
-                    >
-                      {expenseRingArcs.map((cat) => {
-                        const isSelected = expenseCategoryFilter === cat.id;
-                        const isHovered = hoveredExpenseCategoryId === cat.id;
-                        return (
-                          <button
-                            key={cat.id}
-                            type="button"
-                            onMouseEnter={() => setHoveredExpenseCategoryId(cat.id)}
-                            onClick={() =>
-                              setExpenseCategoryFilter(isSelected ? 'all' : cat.id)
-                            }
-                            className={`inline-flex items-center gap-2 px-3 py-1.5 rounded-full text-[11px] font-semibold transition-all cursor-pointer border ${
-                              isSelected || isHovered
-                                ? 'bg-[#131314] text-white border-[#131314] dark:bg-white dark:text-[#131314] dark:border-white shadow-xs'
-                                : 'bg-white/80 dark:bg-white/[0.05] text-[#131314] dark:text-neutral-200 border-[#DFDEDE]/80 dark:border-white/10 hover:bg-[#F5F5F7] dark:hover:bg-white/[0.09]'
-                            }`}
-                          >
-                            <span
-                              className="w-2.5 h-2.5 rounded-full shrink-0"
-                              style={{ backgroundColor: cat.dot }}
-                              aria-hidden="true"
-                            />
-                            <span className="truncate max-w-[140px]">{cat.label}</span>
-                            <span className="opacity-75 tabular-nums">{cat.pct}%</span>
-                          </button>
-                        );
-                      })}
-                    </div>
-                  )}
-                </div>
-              </div>
-
-              {/* ==================================================================
-                  CARDS INFERIORES DE BALANCE: INGRESOS (IZQ) · PÉRDIDAS/GANANCIAS (CENTRO) · GASTOS (DER)
-                  ================================================================== */}
-              <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-                {/* 1. IZQUIERDA: INGRESOS */}
-                <div className="card-perla bg-white dark:bg-[#16161B] p-5 sm:p-6 flex flex-col justify-between gap-3">
-                  <div className="flex items-center justify-between gap-2">
-                    <span className="text-xs font-semibold text-neutral-500 dark:text-neutral-400 flex items-center gap-2">
-                      <span className="w-2 h-2 rounded-full bg-[#067EFC]" aria-hidden="true" />
-                      Ingresos
-                    </span>
-                    <span className="px-2.5 py-0.5 rounded-full text-[10px] font-semibold bg-[#067EFC]/12 text-[#067EFC] dark:bg-[#067EFC]/20 dark:text-[#7BB8FF] tabular-nums">
-                      {sessionsCount} {sessionsCount === 1 ? 'sesión' : 'sesiones'}
-                    </span>
-                  </div>
-                  <div className="text-2xl sm:text-[28px] font-bold text-[#131314] dark:text-white font-title tabular-nums tracking-tight leading-none">
-                    {formatCOP(grossIncome)}
-                  </div>
-                  <p className="text-[11px] text-neutral-400 dark:text-neutral-500">
-                    Ingresos confirmados · {activeMonth.label}
-                  </p>
-                </div>
-
-                {/* 2. CENTRO: ESTADO FINANCIERO (GANANCIAS EN VERDE / PÉRDIDAS EN ROJO) */}
-                <div
-                  className={`card-perla bg-white dark:bg-[#16161B] p-5 sm:p-6 flex flex-col justify-between gap-3 border transition-colors ${
-                    isLoss
-                      ? 'border-red-500/25 dark:border-[#FF453A]/30'
-                      : isProfit
-                      ? 'border-emerald-500/25 dark:border-[#30D158]/30'
-                      : 'border-[#DFDEDE]/70 dark:border-white/10'
-                  }`}
-                >
-                  <div className="flex items-center justify-between gap-2">
-                    <span className="text-xs font-semibold text-neutral-500 dark:text-neutral-400 flex items-center gap-2">
-                      <span
-                        className={`w-2 h-2 rounded-full ${
-                          isLoss
-                            ? 'bg-[#DC2626] dark:bg-[#FF453A]'
-                            : isProfit
-                            ? 'bg-[#16A34A] dark:bg-[#30D158]'
-                            : 'bg-neutral-400'
-                        }`}
-                        aria-hidden="true"
-                      />
-                      {isLoss ? 'Pérdidas' : isProfit ? 'Ganancias' : 'Balance neto'}
-                    </span>
-                    <span
-                      className={`px-2.5 py-0.5 rounded-full text-[10px] font-bold ${
-                        isLoss
-                          ? 'bg-red-500/12 text-[#DC2626] dark:bg-[#FF453A]/15 dark:text-[#FF453A]'
-                          : isProfit
-                          ? 'bg-emerald-500/12 text-[#16A34A] dark:bg-[#30D158]/15 dark:text-[#30D158]'
-                          : 'bg-neutral-200/70 text-neutral-600 dark:bg-white/10 dark:text-neutral-300'
-                      }`}
-                    >
-                      {isLoss ? 'En déficit' : isProfit ? 'En ganancia' : 'Equilibrio'}
-                    </span>
-                  </div>
-                  <div
-                    className={`text-2xl sm:text-[28px] font-bold font-title tabular-nums tracking-tight leading-none ${
-                      isLoss
-                        ? 'text-[#DC2626] dark:text-[#FF453A]'
-                        : isProfit
-                        ? 'text-[#16A34A] dark:text-[#30D158]'
-                        : 'text-[#131314] dark:text-white'
+                    className={`mt-0.5 flex h-8 w-8 shrink-0 items-center justify-center rounded-xl ${
+                      row.tab === 'ingresos'
+                        ? 'bg-emerald-500/10 text-emerald-600 dark:text-emerald-400'
+                        : row.tab === 'diezmos'
+                        ? 'bg-[#D4A853]/15 text-[#B28329] dark:text-[#E5C17B]'
+                        : row.tab === 'vasijas'
+                        ? 'bg-[#8DA9C4]/15 text-[#4B6C8B] dark:text-[#9BB8D3]'
+                        : 'bg-zinc-100 dark:bg-zinc-800 text-zinc-600 dark:text-zinc-300'
                     }`}
                   >
-                    {isLoss
-                      ? `-${formatCOP(Math.abs(finalNetAvailable))}`
-                      : isProfit
-                      ? `+${formatCOP(finalNetAvailable)}`
-                      : '$0 COP'}
+                    {row.tab === 'ingresos' ? (
+                      <ArrowDownLeft className="h-4 w-4" />
+                    ) : row.tab === 'diezmos' ? (
+                      <HandCoins className="h-4 w-4" />
+                    ) : row.tab === 'vasijas' ? (
+                      <Layers className="h-4 w-4" />
+                    ) : row.tab === 'devoluciones' ? (
+                      <AlertCircle className="h-4 w-4 text-red-500" />
+                    ) : (
+                      <ArrowUpRight className="h-4 w-4" />
+                    )}
                   </div>
-                  <p className="text-[11px] text-neutral-400 dark:text-neutral-500 tabular-nums">
-                    {isLoss
-                      ? `Los gastos superan los ingresos (${finalNetMarginPct}%)`
-                      : isProfit
-                      ? `Neto real tras gastos y vasijas (${finalNetMarginPct}%)`
-                      : 'Ingresos, gastos y vasijas en equilibrio exacto'}
-                  </p>
-                </div>
 
-                {/* 3. DERECHA: GASTOS + VASIJAS (TOTAL SALIDAS Y APARTADOS) */}
-                <div className="card-perla bg-white dark:bg-[#16161B] p-5 sm:p-6 flex flex-col justify-between gap-3">
-                  <div className="flex items-center justify-between gap-2">
-                    <span className="text-xs font-semibold text-neutral-500 dark:text-neutral-400 flex items-center gap-2">
-                      <span className="w-2 h-2 rounded-full bg-[#FFC876]" aria-hidden="true" />
-                      Gastos + Vasijas
-                    </span>
-                    <span className="px-2.5 py-0.5 rounded-full text-[10px] font-semibold bg-[#FFC876]/22 text-[#131314] dark:bg-[#FFC876]/15 dark:text-[#FFC876] tabular-nums">
-                      {grossIncome > 0 ? `${totalOutflowsRatioPct}% de ingresos` : `${monthExpenses.length} mov.`}
-                    </span>
-                  </div>
-                  <div className="text-2xl sm:text-[28px] font-bold text-[#131314] dark:text-white font-title tabular-nums tracking-tight leading-none">
-                    {totalOutflowsAndVasijas > 0 ? `-${formatCOP(totalOutflowsAndVasijas)}` : '$0 COP'}
-                  </div>
-                  <p className="text-[11px] text-neutral-400 dark:text-neutral-500 tabular-nums">
-                    Gastos {formatCOP(totalExpenses)} · Vasijas {formatCOP(totalVasijasAllocatedCOP)}
-                  </p>
-                </div>
-              </div>
-            </>
-          );
-        })()}
-      </section>
-    </div>
-
-      {/* ======================================================================
-          MODAL 1: CREAR / EDITAR VASIJA (Apple Sheet + Vista Previa en Vivo)
-          ====================================================================== */}
-      {isVasijaModalOpen && (
-        <div
-          role="dialog"
-          aria-modal="true"
-          aria-labelledby="vasija-modal-title"
-          className="fixed inset-0 m-0 z-[80] flex items-center justify-center p-4 bg-[#131314]/55 dark:bg-black/75 backdrop-blur-md animate-in fade-in duration-150"
-          onClick={(e) => {
-            if (e.target === e.currentTarget) setIsVasijaModalOpen(false);
-          }}
-        >
-          <div className="w-full max-w-lg bg-white/95 dark:bg-[#1C1C22]/95 backdrop-blur-2xl rounded-[30px] border border-[#DFDEDE] dark:border-white/15 shadow-[0_32px_80px_rgba(19,19,20,0.28)] overflow-hidden max-h-[92vh] flex flex-col animate-in zoom-in-95 duration-150">
-            {/* Header */}
-            <div className="px-6 py-4 border-b border-[#DFDEDE]/60 dark:border-white/10 flex items-center justify-between">
-              <div>
-                <h3
-                  id="vasija-modal-title"
-                  className="text-base font-bold text-[#131314] dark:text-white font-title"
-                >
-                  {editingVasija ? 'Editar Vasija' : 'Nueva Vasija'}
-                </h3>
-                <p className="text-[11px] text-neutral-500 dark:text-neutral-400">
-                  Disponible para asignar: {maxAvailableForModal}% de la ganancia neta
-                </p>
-              </div>
-              <button
-                type="button"
-                onClick={() => setIsVasijaModalOpen(false)}
-                className="w-8 h-8 rounded-full bg-[#F5F5F7] dark:bg-white/10 flex items-center justify-center text-neutral-500 hover:text-[#131314] dark:hover:text-white transition-colors cursor-pointer"
-                aria-label="Cerrar modal"
-              >
-                <X className="w-4 h-4" />
-              </button>
-            </div>
-
-            <form onSubmit={handleSaveVasija} className="p-6 space-y-5 overflow-y-auto">
-              {/* Vista previa en vivo de la tarjeta real */}
-              <div className="rounded-[24px] p-4 bg-[#F5F5F7] dark:bg-[#14141A] border border-[#DFDEDE]/80 dark:border-white/10 flex items-center justify-between gap-3 relative overflow-hidden">
-                <div
-                  className="pointer-events-none absolute -top-12 -right-10 w-36 h-36 rounded-full opacity-25 blur-2xl"
-                  style={{ backgroundColor: vColor }}
-                  aria-hidden="true"
-                />
-                <div className="relative flex items-center gap-3 min-w-0">
-                  <div
-                    className="w-11 h-11 rounded-2xl flex items-center justify-center shrink-0 shadow-xs transition-colors"
-                    style={{
-                      backgroundColor: vColor,
-                      color: previewIsLight ? SOULMAR_PALETTE.grafito : '#FFFFFF',
-                    }}
-                  >
-                    {renderVasijaIcon(vIcon, 'w-5 h-5')}
-                  </div>
-                  <div className="min-w-0">
-                    <div className="text-sm font-bold text-[#131314] dark:text-white font-title truncate">
-                      {vName.trim() || 'Nombre de tu Vasija'}
-                    </div>
-                    <div className="text-[11px] text-neutral-500 dark:text-neutral-400 tabular-nums">
-                      {activeMonth.label}:{' '}
-                      <strong className="text-[#131314] dark:text-white">
-                        {formatCOP(previewAmountCOP)}
-                      </strong>
-                    </div>
-                  </div>
-                </div>
-                <VasijaProgressRing
-                  percentage={Number.isFinite(vPercentage) ? vPercentage : 0}
-                  color={vColor === SOULMAR_PALETTE.perla ? SOULMAR_PALETTE.azulNiebla : vColor}
-                  size={48}
-                />
-              </div>
-
-              {/* Plantillas rápidas (solo al crear) */}
-              {!editingVasija && (
-                <div className="space-y-1.5">
-                  <span className="text-[10px] font-bold uppercase tracking-wider text-neutral-400">
-                    Plantillas rápidas
-                  </span>
-                  <div className="flex flex-wrap gap-1.5">
-                    {VASIJA_PRESETS.map((preset) => (
-                      <button
-                        key={preset.name}
-                        type="button"
-                        onClick={() => {
-                          setVName(preset.name);
-                          setVPercentage(
-                            Math.max(1, Math.min(preset.percentage, maxAvailableForModal || 5))
-                          );
-                          setVColor(preset.color);
-                          setVIcon(preset.icon);
-                          setVDescription(preset.description);
-                        }}
-                        className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-[11px] font-semibold bg-[#F5F5F7] hover:bg-[#131314] hover:text-white dark:bg-white/[0.08] dark:hover:bg-white/[0.18] text-[#131314] dark:text-neutral-100 dark:hover:text-white border border-transparent dark:border-white/10 dark:hover:border-white/25 transition-all cursor-pointer"
-                      >
+                  <div className="min-w-0 space-y-1">
+                    <div className="flex flex-wrap items-center gap-1.5">
+                      <p className="text-xs sm:text-sm font-medium text-zinc-900 dark:text-zinc-100 truncate">
+                        {row.title}
+                      </p>
+                      {row.badges.map((b, idx) => (
                         <span
-                          className="w-2 h-2 rounded-full"
-                          style={{ backgroundColor: preset.color }}
-                        />
-                        {preset.name}
-                      </button>
-                    ))}
-                  </div>
-                </div>
-              )}
-
-              {/* Nombre y Propósito */}
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                <div>
-                  <label
-                    htmlFor="vasija-name"
-                    className="text-xs font-semibold text-[#131314] dark:text-neutral-200 block mb-1.5"
-                  >
-                    Nombre
-                  </label>
-                  <input
-                    id="vasija-name"
-                    type="text"
-                    required
-                    value={vName}
-                    onChange={(e) => setVName(e.target.value)}
-                    placeholder="Ej: Ahorro, Impuestos..."
-                    className="w-full px-4 py-2.5 rounded-2xl bg-[#F5F5F7] dark:bg-[#14141A] border border-[#DFDEDE] dark:border-white/12 text-xs font-semibold text-[#131314] dark:text-white outline-none focus:ring-2 focus:ring-[#8DA9C3]/50"
-                  />
-                </div>
-                <div>
-                  <label
-                    htmlFor="vasija-desc"
-                    className="text-xs font-semibold text-[#131314] dark:text-neutral-200 block mb-1.5"
-                  >
-                    Propósito (opcional)
-                  </label>
-                  <input
-                    id="vasija-desc"
-                    type="text"
-                    value={vDescription}
-                    onChange={(e) => setVDescription(e.target.value)}
-                    placeholder="Ej: Fondo de tranquilidad"
-                    className="w-full px-4 py-2.5 rounded-2xl bg-[#F5F5F7] dark:bg-[#14141A] border border-[#DFDEDE] dark:border-white/12 text-xs text-[#131314] dark:text-white outline-none focus:ring-2 focus:ring-[#8DA9C3]/50"
-                  />
-                </div>
-              </div>
-
-              {/* Porcentaje táctil Apple (Píldoras rápidas + Stepper −/+ + Barra visual) */}
-              <div className="p-4 rounded-[22px] bg-[#F5F5F7] dark:bg-white/[0.04] border border-[#DFDEDE]/70 dark:border-white/10 space-y-3">
-                <div className="flex items-center justify-between gap-3">
-                  <label
-                    htmlFor="vasija-pct"
-                    className="text-xs font-semibold text-[#131314] dark:text-neutral-200"
-                  >
-                    Porcentaje mensual
-                  </label>
-
-                  {/* Stepper táctil − [ 15% ] + */}
-                  <div className="inline-flex items-center p-0.5 rounded-full bg-white dark:bg-[#16161B] border border-[#DFDEDE] dark:border-white/15">
-                    <button
-                      type="button"
-                      onClick={() => adjustModalPercent((vPercentage || 0) - 5)}
-                      className="w-7 h-7 rounded-full flex items-center justify-center text-[#131314] dark:text-white hover:bg-[#F5F5F7] dark:hover:bg-white/10 active:scale-95 cursor-pointer"
-                      aria-label="Disminuir 5%"
-                    >
-                      <Minus className="w-3.5 h-3.5" />
-                    </button>
-                    <div className="flex items-center px-1">
-                      <input
-                        id="vasija-pct"
-                        type="number"
-                        min={0.5}
-                        max={Math.max(0.5, maxAvailableForModal)}
-                        step={0.5}
-                        value={vPercentage}
-                        onChange={(e) => setVPercentage(Number(e.target.value))}
-                        className="w-12 text-center text-sm font-bold tabular-nums bg-transparent text-[#131314] dark:text-white outline-none"
-                      />
-                      <span className="text-xs font-bold text-neutral-400 pr-1">%</span>
-                    </div>
-                    <button
-                      type="button"
-                      onClick={() => adjustModalPercent((vPercentage || 0) + 5)}
-                      className="w-7 h-7 rounded-full flex items-center justify-center text-[#131314] dark:text-white hover:bg-[#F5F5F7] dark:hover:bg-white/10 active:scale-95 cursor-pointer"
-                      aria-label="Aumentar 5%"
-                    >
-                      <Plus className="w-3.5 h-3.5" />
-                    </button>
-                  </div>
-                </div>
-
-                {/* Píldoras rápidas de porcentaje */}
-                <div className="flex flex-wrap gap-1.5">
-                  {[5, 10, 15, 20, 25, 30].map((pct) => {
-                    const disabled = pct > maxAvailableForModal;
-                    const active = vPercentage === pct;
-                    return (
-                      <button
-                        key={pct}
-                        type="button"
-                        disabled={disabled}
-                        onClick={() => setVPercentage(pct)}
-                        className={`px-3 py-1 rounded-full text-[11px] font-bold tabular-nums transition-all cursor-pointer disabled:opacity-30 disabled:cursor-not-allowed ${
-                          active
-                            ? 'bg-[#131314] text-white dark:bg-[#FFFFFF] dark:text-[#131314]'
-                            : 'bg-white dark:bg-white/[0.08] text-[#131314] dark:text-neutral-200 border border-[#DFDEDE]/80 dark:border-white/10 hover:bg-[#DFDEDE]/40'
-                        }`}
-                      >
-                        {pct}%
-                      </button>
-                    );
-                  })}
-                  {maxAvailableForModal > 0 && (
-                    <button
-                      type="button"
-                      onClick={() => setVPercentage(maxAvailableForModal)}
-                      className={`px-3 py-1 rounded-full text-[11px] font-bold tabular-nums transition-all cursor-pointer ${
-                        vPercentage === maxAvailableForModal
-                          ? 'bg-[#C1FF38] text-[#131314]'
-                          : 'bg-[#8DA9C3]/20 text-[#131314] dark:text-[#C5D8EB] hover:bg-[#8DA9C3]/35'
-                      }`}
-                    >
-                      Todo ({maxAvailableForModal}%)
-                    </button>
-                  )}
-                </div>
-
-                {/* Barra visual proporcional */}
-                <div className="h-2 w-full rounded-full bg-[#DFDEDE]/80 dark:bg-white/10 overflow-hidden">
-                  <div
-                    className="h-full rounded-full transition-all duration-300"
-                    style={{
-                      width: `${Math.min(100, ((vPercentage || 0) / Math.max(1, maxAvailableForModal)) * 100)}%`,
-                      backgroundColor:
-                        vColor === SOULMAR_PALETTE.perla ? SOULMAR_PALETTE.azulNiebla : vColor,
-                    }}
-                  />
-                </div>
-              </div>
-
-              {/* Paleta 100% Oficial Soulmar (Primarios + Secundarios + Libre) */}
-              <div className="space-y-3">
-                <div className="flex items-center justify-between">
-                  <span className="text-xs font-semibold text-[#131314] dark:text-neutral-200">
-                    Paleta oficial Soulmar
-                  </span>
-                  <span className="text-[11px] font-medium text-neutral-400">
-                    {ALL_SOULMAR_SWATCHES.find((s) => s.hex.toLowerCase() === vColor.toLowerCase())
-                      ?.label || vColor.toUpperCase()}
-                  </span>
-                </div>
-
-                <div className="space-y-2.5">
-                  <div className="flex items-center gap-2 flex-wrap">
-                    <span className="text-[10px] font-bold uppercase tracking-wider text-neutral-400 w-20 shrink-0">
-                      Primarios
-                    </span>
-                    {VASIJA_PRIMARY_COLORS.map((c) => {
-                      const selected = vColor.toLowerCase() === c.hex.toLowerCase();
-                      return (
-                        <button
-                          key={c.hex}
-                          type="button"
-                          onClick={() => setVColor(c.hex)}
-                          title={`${c.label} · ${c.role}`}
-                          aria-label={`Color primario ${c.label}`}
-                          className={`w-8 h-8 rounded-full flex items-center justify-center transition-all cursor-pointer border ${
-                            selected
-                              ? 'scale-110 ring-2 ring-offset-2 ring-[#131314] dark:ring-white dark:ring-offset-[#1C1C22] border-black/15'
-                              : 'border-black/10 dark:border-white/15 hover:scale-105'
+                          key={idx}
+                          className={`rounded-full px-2 py-0.5 text-[10px] font-medium ${
+                            b.tone === 'green'
+                              ? 'bg-emerald-500/10 text-emerald-700 dark:text-emerald-300'
+                              : b.tone === 'red'
+                              ? 'bg-red-500/10 text-red-600 dark:text-red-400'
+                              : b.tone === 'gold'
+                              ? 'bg-[#D4A853]/15 text-[#9A6F1C] dark:text-[#E5C17B]'
+                              : b.tone === 'blue'
+                              ? 'bg-[#8DA9C4]/15 text-[#4B6C8B] dark:text-[#9BB8D3]'
+                              : 'bg-zinc-100 dark:bg-zinc-800 text-zinc-600 dark:text-zinc-400'
                           }`}
-                          style={{ backgroundColor: c.hex }}
                         >
-                          {selected && (
-                            <Check
-                              className={`w-3.5 h-3.5 stroke-[2.8] ${
-                                isLightHex(c.hex) ? 'text-[#131314]' : 'text-white'
-                              }`}
-                            />
-                          )}
-                        </button>
-                      );
-                    })}
-                  </div>
-
-                  <div className="flex items-center gap-2 flex-wrap">
-                    <span className="text-[10px] font-bold uppercase tracking-wider text-neutral-400 w-20 shrink-0">
-                      Secundarios
-                    </span>
-                    {VASIJA_SECONDARY_COLORS.map((c) => {
-                      const selected = vColor.toLowerCase() === c.hex.toLowerCase();
-                      return (
-                        <button
-                          key={c.hex}
-                          type="button"
-                          onClick={() => setVColor(c.hex)}
-                          title={`${c.label} · ${c.role}`}
-                          aria-label={`Color secundario ${c.label}`}
-                          className={`w-8 h-8 rounded-full flex items-center justify-center transition-all cursor-pointer border ${
-                            selected
-                              ? 'scale-110 ring-2 ring-offset-2 ring-[#131314] dark:ring-white dark:ring-offset-[#1C1C22] border-black/15'
-                              : 'border-black/10 dark:border-white/15 hover:scale-105'
-                          }`}
-                          style={{ backgroundColor: c.hex }}
-                        >
-                          {selected && (
-                            <Check
-                              className={`w-3.5 h-3.5 stroke-[2.8] ${
-                                isLightHex(c.hex) ? 'text-[#131314]' : 'text-white'
-                              }`}
-                            />
-                          )}
-                        </button>
-                      );
-                    })}
-
-                    {/* Color libre extra */}
-                    <label
-                      className="inline-flex items-center gap-1.5 h-8 px-2.5 rounded-full bg-[#F5F5F7] dark:bg-white/10 border border-[#DFDEDE] dark:border-white/20 text-[10px] font-semibold text-neutral-600 dark:text-neutral-300 cursor-pointer hover:bg-[#ECECEF] dark:hover:bg-white/15 relative overflow-hidden"
-                      title="Elegir otro tono personalizado"
-                    >
-                      <Palette className="w-3.5 h-3.5 pointer-events-none" />
-                      <span>Libre</span>
-                      <input
-                        type="color"
-                        value={vColor}
-                        onChange={(e) => setVColor(e.target.value)}
-                        className="opacity-0 absolute inset-0 cursor-pointer"
-                        aria-label="Elegir color personalizado libre"
-                      />
-                    </label>
-                  </div>
-                </div>
-              </div>
-
-              {/* Selector de Ícono */}
-              <div className="space-y-2">
-                <span className="text-xs font-semibold text-[#131314] dark:text-neutral-200 block">
-                  Ícono
-                </span>
-                <div className="grid grid-cols-5 gap-2">
-                  {VASIJA_ICON_LIST.map(({ id, label, Icon }) => {
-                    const active = vIcon === id;
-                    return (
-                      <button
-                        key={id}
-                        type="button"
-                        onClick={() => setVIcon(id)}
-                        className={`p-2.5 rounded-2xl flex flex-col items-center justify-center gap-1 text-[10px] font-semibold transition-all active:scale-95 cursor-pointer border ${
-                          active
-                            ? 'bg-[#131314] text-white border-[#131314] dark:bg-[#FFFFFF] dark:text-[#131314] dark:border-white shadow-xs'
-                            : 'bg-[#F5F5F7] dark:bg-white/[0.04] text-neutral-600 dark:text-neutral-300 border-transparent hover:bg-[#ECECEF] dark:hover:bg-white/[0.09]'
-                        }`}
-                      >
-                        <Icon className="w-4 h-4" />
-                        <span className="truncate max-w-full">{label}</span>
-                      </button>
-                    );
-                  })}
-                </div>
-              </div>
-
-              {vError && (
-                <p role="alert" className="text-xs font-semibold text-rose-600 dark:text-rose-400">
-                  {vError}
-                </p>
-              )}
-
-              <div className="pt-2 flex items-center justify-end gap-2">
-                <button
-                  type="button"
-                  onClick={() => setIsVasijaModalOpen(false)}
-                  className="px-4 py-2.5 rounded-full text-xs font-semibold bg-[#F5F5F7] hover:bg-[#ECECEF] dark:bg-white/10 dark:hover:bg-white/15 text-[#131314] dark:text-white transition-all cursor-pointer"
-                >
-                  Cancelar
-                </button>
-                <button
-                  type="submit"
-                  className="px-5 py-2.5 rounded-full text-xs font-semibold bg-[#131314] hover:bg-[#262629] text-white dark:bg-[#FFFFFF] dark:text-[#131314] dark:hover:bg-[#EAEAEA] shadow-sm active:scale-95 transition-all cursor-pointer"
-                >
-                  {editingVasija ? 'Guardar cambios' : 'Crear Vasija'}
-                </button>
-              </div>
-            </form>
-          </div>
-        </div>
-      )}
-
-      {/* ======================================================================
-          MODAL 2: REGISTRAR / EDITAR GASTO (Apple Pay Amount + Apple Date Picker)
-          ====================================================================== */}
-      {isExpenseModalOpen && (
-        <div
-          role="dialog"
-          aria-modal="true"
-          aria-labelledby="expense-modal-title"
-          className="fixed inset-0 m-0 z-[80] flex items-center justify-center p-4 bg-[#131314]/55 dark:bg-black/75 backdrop-blur-md animate-in fade-in duration-150"
-          onClick={(e) => {
-            if (e.target === e.currentTarget) setIsExpenseModalOpen(false);
-          }}
-        >
-          <div className="w-full max-w-lg bg-white/95 dark:bg-[#1C1C22]/95 backdrop-blur-2xl rounded-[30px] border border-[#DFDEDE] dark:border-white/15 shadow-[0_32px_80px_rgba(19,19,20,0.28)] overflow-visible max-h-[92vh] flex flex-col animate-in zoom-in-95 duration-150">
-            <div className="px-6 py-4 border-b border-[#DFDEDE]/60 dark:border-white/10 flex items-center justify-between">
-              <div>
-                <h3
-                  id="expense-modal-title"
-                  className="text-base font-bold text-[#131314] dark:text-white font-title"
-                >
-                  {editingExpense ? 'Editar gasto' : 'Registrar gasto'}
-                </h3>
-                <p className="text-[11px] text-neutral-500 dark:text-neutral-400">
-                  Recalcula tu ganancia neta, Diezmo y Vasijas al instante
-                </p>
-              </div>
-              <button
-                type="button"
-                onClick={() => setIsExpenseModalOpen(false)}
-                className="w-8 h-8 rounded-full bg-[#F5F5F7] dark:bg-white/10 flex items-center justify-center text-neutral-500 hover:text-[#131314] dark:hover:text-white cursor-pointer"
-                aria-label="Cerrar modal"
-              >
-                <X className="w-4 h-4" />
-              </button>
-            </div>
-
-            <form onSubmit={handleSaveExpense} className="p-6 space-y-4 overflow-y-visible">
-              {/* Entrada de Monto Hero estilo Apple Pay */}
-              <div className="p-4 rounded-[22px] bg-[#F5F5F7] dark:bg-[#14141A] border border-[#DFDEDE]/80 dark:border-white/10 text-center space-y-1">
-                <label
-                  htmlFor="exp-amount"
-                  className="text-[10px] font-bold uppercase tracking-wider text-neutral-400 block"
-                >
-                  Valor del gasto (COP)
-                </label>
-                <div className="flex items-center justify-center gap-1">
-                  <span className="text-2xl font-bold text-neutral-400 font-title">$</span>
-                  <input
-                    id="exp-amount"
-                    type="text"
-                    inputMode="numeric"
-                    required
-                    value={formatThousands(eAmount)}
-                    onChange={(e) => setEAmount(e.target.value.replace(/[^\d]/g, ''))}
-                    placeholder="50.000"
-                    className="w-44 text-center text-3xl font-bold tabular-nums bg-transparent text-[#131314] dark:text-white font-title outline-none placeholder:text-neutral-300 dark:placeholder:text-neutral-600"
-                  />
-                  <span className="text-xs font-bold text-neutral-400">COP</span>
-                </div>
-              </div>
-
-              <div>
-                <label
-                  htmlFor="exp-title"
-                  className="text-xs font-semibold text-[#131314] dark:text-neutral-200 block mb-1.5"
-                >
-                  Concepto
-                </label>
-                <input
-                  id="exp-title"
-                  type="text"
-                  required
-                  value={eTitle}
-                  onChange={(e) => setETitle(e.target.value)}
-                  placeholder="Ej: Google Workspace, Pauta Meta Ads..."
-                  className="w-full px-4 py-2.5 rounded-2xl bg-[#F5F5F7] dark:bg-[#14141A] border border-[#DFDEDE] dark:border-white/12 text-xs font-semibold text-[#131314] dark:text-white outline-none focus:ring-2 focus:ring-[#8DA9C3]/50"
-                />
-              </div>
-
-              {/* Categoría (Apple Popover) + Fecha (Apple Date Picker) */}
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                <div ref={modalCatRef} className="relative">
-                  <span className="text-xs font-semibold text-[#131314] dark:text-neutral-200 block mb-1.5">
-                    Categoría
-                  </span>
-                  <button
-                    type="button"
-                    onClick={() =>
-                      setOpenPopover(openPopover === 'modalCategory' ? null : 'modalCategory')
-                    }
-                    className="w-full flex items-center justify-between gap-2 px-4 py-2.5 rounded-2xl bg-[#F5F5F7] dark:bg-[#14141A] hover:bg-[#ECECEF] dark:hover:bg-white/[0.08] border border-[#DFDEDE] dark:border-white/12 text-xs font-semibold text-[#131314] dark:text-white transition-all cursor-pointer"
-                  >
-                    <span className="inline-flex items-center gap-2 truncate">
-                      <span
-                        className="w-2.5 h-2.5 rounded-full shrink-0"
-                        style={{ backgroundColor: modalCategoryMeta.dot }}
-                      />
-                      <span className="truncate">{modalCategoryMeta.label}</span>
-                    </span>
-                    <ChevronDown
-                      className={`w-3.5 h-3.5 text-neutral-400 shrink-0 transition-transform duration-200 ${
-                        openPopover === 'modalCategory' ? 'rotate-180' : ''
-                      }`}
-                    />
-                  </button>
-
-                  {openPopover === 'modalCategory' && (
-                    <div className="absolute left-0 bottom-full mb-2 z-[70] w-60 rounded-[22px] p-1.5 bg-white/95 dark:bg-[#1C1C22]/95 backdrop-blur-2xl border border-[#DFDEDE] dark:border-white/15 shadow-[0_24px_60px_rgba(19,19,20,0.22)] animate-in fade-in-0 zoom-in-95 duration-150">
-                      <div className="px-3 py-1.5 text-[10px] font-bold uppercase tracking-wider text-neutral-400 flex items-center gap-1.5">
-                        <Tag className="w-3 h-3" />
-                        Categoría
-                      </div>
-                      {EXPENSE_CATEGORIES.map((cat) => {
-                        const active = eCategory === cat.id;
-                        return (
-                          <button
-                            key={cat.id}
-                            type="button"
-                            onClick={() => {
-                              setECategory(cat.id);
-                              setOpenPopover(null);
-                            }}
-                            className={`w-full flex items-center justify-between px-3 py-2 rounded-xl text-xs transition-colors cursor-pointer ${
-                              active
-                                ? 'bg-[#131314] text-white dark:bg-[#FFFFFF] dark:text-[#131314] font-semibold'
-                                : 'text-[#131314] dark:text-neutral-200 hover:bg-[#F5F5F7] dark:hover:bg-white/[0.08]'
-                            }`}
-                          >
-                            <span className="inline-flex items-center gap-2 truncate">
-                              <span
-                                className="w-2.5 h-2.5 rounded-full shrink-0 ring-1 ring-black/10"
-                                style={{ backgroundColor: cat.dot }}
-                              />
-                              <span className="truncate">{cat.label}</span>
-                            </span>
-                            {active && <Check className="w-3.5 h-3.5 stroke-[2.5] shrink-0" />}
-                          </button>
-                        );
-                      })}
+                          {b.label}
+                        </span>
+                      ))}
                     </div>
-                  )}
-                </div>
-
-                <div>
-                  <span className="text-xs font-semibold text-[#131314] dark:text-neutral-200 block mb-1.5">
-                    Fecha
-                  </span>
-                  <AppleDatePopover value={eDate} onChange={setEDate} />
-                </div>
-              </div>
-
-              <div>
-                <label
-                  htmlFor="exp-notes"
-                  className="text-xs font-semibold text-[#131314] dark:text-neutral-200 block mb-1.5"
-                >
-                  Nota o soporte (opcional)
-                </label>
-                <input
-                  id="exp-notes"
-                  type="text"
-                  value={eNotes}
-                  onChange={(e) => setENotes(e.target.value)}
-                  placeholder="Ej: Factura #1042 · Tarjeta Soulmar"
-                  className="w-full px-4 py-2.5 rounded-2xl bg-[#F5F5F7] dark:bg-[#14141A] border border-[#DFDEDE] dark:border-white/12 text-xs text-[#131314] dark:text-white outline-none focus:ring-2 focus:ring-[#8DA9C3]/50"
-                />
-              </div>
-
-              {/* Responsable del pago (estilo idéntico a Responsable de Producción) */}
-              <div className="space-y-1.5">
-                <span className="text-[11px] font-semibold tracking-wider uppercase text-neutral-400 dark:text-neutral-500 px-1 block">
-                  Responsable del pago
-                </span>
-
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
-                  {profiles.map((p) => {
-                    const isSelected = ePaidBy === p.id;
-                    return (
-                      <button
-                        key={p.id}
-                        type="button"
-                        onClick={() => setEPaidBy(p.id)}
-                        className={`p-2.5 rounded-2xl border flex items-center gap-3 transition-all cursor-pointer text-left ${
-                          isSelected
-                            ? 'border-[#131314] dark:border-white bg-white dark:bg-[#2C2C2E] shadow-sm font-semibold'
-                            : 'border-black/[0.06] dark:border-white/[0.08] bg-[#F5F5F7]/80 dark:bg-white/[0.03] hover:bg-white dark:hover:bg-white/[0.06]'
-                        }`}
-                      >
+                    <div className="flex items-center gap-2 text-[11px] text-zinc-500 dark:text-zinc-400">
+                      <span>{formatShortDate(row.date)}</span>
+                      {row.payerProfile && (
+                        /* eslint-disable-next-line @next/next/no-img-element */
                         <img
-                          src={p.avatarUrl}
-                          alt={p.name}
-                          className="w-8 h-8 rounded-full object-cover border border-black/10 dark:border-white/10 shrink-0 bg-white"
+                          src={row.payerProfile.avatarUrl}
+                          alt={row.payerProfile.name}
+                          title={row.payerProfile.name}
+                          className="h-5 w-5 rounded-full object-cover ring-1 ring-zinc-200 dark:ring-zinc-700"
                         />
-                        <div className="min-w-0 flex-1">
-                          <div className="text-[13px] font-semibold text-[#131314] dark:text-white truncate">
-                            {p.name}
-                          </div>
-                          <div className="text-[10px] text-neutral-400 dark:text-neutral-500 truncate">
-                            {p.id === 'rich-moshe' ? 'Admin / Productor' : 'Doctora / Clínica'}
-                          </div>
-                        </div>
-                        {isSelected && (
-                          <div className="w-5 h-5 rounded-full bg-[#131314] dark:bg-white text-white dark:text-[#131314] flex items-center justify-center shrink-0 shadow-2xs">
-                            <Check className="w-3 h-3 stroke-[2.5]" />
-                          </div>
-                        )}
-                      </button>
-                    );
-                  })}
+                      )}
+                      <span className="truncate">{row.subtitle}</span>
+                    </div>
+                  </div>
                 </div>
-              </div>
 
-              {/* Switch iOS: Gasto fijo mensual */}
-              <div className="flex items-center justify-between p-3.5 rounded-2xl bg-[#F5F5F7] dark:bg-white/[0.04] border border-[#DFDEDE]/70 dark:border-white/10">
-                <div>
-                  <span className="text-xs font-semibold text-[#131314] dark:text-white block">
-                    Gasto fijo mensual
-                  </span>
-                  <span className="text-[11px] text-neutral-400">
-                    Replícalo en 1 clic en meses futuros
-                  </span>
-                </div>
-                <button
-                  type="button"
-                  role="switch"
-                  aria-checked={eRecurring}
-                  onClick={() => setERecurring(!eRecurring)}
-                  className={`w-11 h-6 rounded-full p-0.5 transition-colors cursor-pointer ${
-                    eRecurring ? 'bg-[#067EFC]' : 'bg-[#DFDEDE] dark:bg-white/20'
-                  }`}
-                >
+                <div className="flex items-center justify-between sm:justify-end gap-3 shrink-0 pl-11 sm:pl-0">
                   <span
-                    className={`block w-5 h-5 rounded-full bg-[#FFFFFF] shadow-xs transition-transform ${
-                      eRecurring ? 'translate-x-5' : 'translate-x-0'
+                    className={`text-sm font-semibold tabular-nums ${
+                      row.amountTone === 'positive'
+                        ? 'text-emerald-600 dark:text-emerald-400'
+                        : row.amountTone === 'gold'
+                        ? 'text-[#B28329] dark:text-[#E5C17B]'
+                        : row.amountTone === 'negative'
+                        ? 'text-zinc-900 dark:text-zinc-100'
+                        : 'text-zinc-600 dark:text-zinc-300'
                     }`}
-                  />
-                </button>
-              </div>
+                  >
+                    {row.amountText}
+                  </span>
 
-              {eError && (
-                <p role="alert" className="text-xs font-semibold text-rose-600 dark:text-rose-400">
-                  {eError}
-                </p>
-              )}
-
-              <div className="pt-2 flex items-center justify-end gap-2">
-                <button
-                  type="button"
-                  onClick={() => setIsExpenseModalOpen(false)}
-                  className="px-4 py-2.5 rounded-full text-xs font-semibold bg-[#F5F5F7] hover:bg-[#ECECEF] dark:bg-white/10 dark:hover:bg-white/15 text-[#131314] dark:text-white transition-all cursor-pointer"
-                >
-                  Cancelar
-                </button>
-                <button
-                  type="submit"
-                  className="px-5 py-2.5 rounded-full text-xs font-semibold bg-[#131314] hover:bg-[#262629] text-white dark:bg-[#FFFFFF] dark:text-[#131314] dark:hover:bg-[#EAEAEA] shadow-sm active:scale-95 transition-all cursor-pointer"
-                >
-                  {editingExpense ? 'Guardar cambios' : 'Registrar gasto'}
-                </button>
+                  {(row.rawIncome || row.rawExpense) && !isPeriodClosed && (
+                    <div className="flex items-center gap-0.5">
+                      <button
+                        type="button"
+                        aria-label="Editar movimiento"
+                        onClick={() => {
+                          if (row.rawIncome) {
+                            setEditingIncome(row.rawIncome);
+                            setIncomeModalOpen(true);
+                          } else if (row.rawExpense) {
+                            setEditingExpense(row.rawExpense);
+                            setExpenseModalOpen(true);
+                          }
+                        }}
+                        className="rounded-full p-1.5 text-zinc-400 hover:bg-zinc-100 hover:text-zinc-800 dark:hover:bg-zinc-800 dark:hover:text-white"
+                      >
+                        <Edit3 className="h-3.5 w-3.5" />
+                      </button>
+                      <button
+                        type="button"
+                        aria-label="Eliminar movimiento"
+                        onClick={() => {
+                          if (row.rawIncome) handleDeleteIncome(row.rawIncome);
+                          else if (row.rawExpense) handleDeleteExpense(row.rawExpense);
+                        }}
+                        className="rounded-full p-1.5 text-zinc-400 hover:bg-red-50 hover:text-red-600 dark:hover:bg-red-950/40 dark:hover:text-red-400"
+                      >
+                        <Trash2 className="h-3.5 w-3.5" />
+                      </button>
+                    </div>
+                  )}
+                </div>
               </div>
-            </form>
+            ))}
           </div>
-        </div>
+        )}
+      </section>
+
+      {/* SECCIÓN 6 — ANÁLISIS FINANCIERO */}
+      <FinanceAnalyticsSection
+        calc={calc}
+        previousCalc={previousCalc}
+        monthlySeries={monthlySeries}
+        defaultNationalSessionCOP={financeState.policy.defaultNationalSessionPriceCOP}
+        annualReconciliation={annualReconciliation}
+      />
+
+      {/* BOTÓN FLOTANTE CRISTAL LÍQUIDO (SIN SUPERPOSICIÓN EN MÓVIL NI ESCRITORIO) */}
+      <div className="fixed bottom-24 right-4 md:bottom-6 md:right-6 z-40 flex flex-col items-end gap-2">
+        {fabMenuOpen && (
+          <div className="mb-1 flex flex-col items-end gap-2">
+            {[
+              {
+                label: 'Registrar ingreso COP / USD',
+                icon: <Globe className="h-3.5 w-3.5 text-[#8DA9C4]" />,
+                action: () => {
+                  setEditingIncome(null);
+                  setIncomeModalOpen(true);
+                },
+              },
+              {
+                label: 'Registrar gasto operativo',
+                icon: <ArrowUpRight className="h-3.5 w-3.5 text-amber-500" />,
+                action: () => {
+                  setEditingExpense(null);
+                  setExpenseModalOpen(true);
+                },
+              },
+              {
+                label: 'Registrar entrega Maaser',
+                icon: <HandCoins className="h-3.5 w-3.5 text-[#D4A853]" />,
+                action: () => setIsMaaserDeliverOpen(true),
+              },
+              {
+                label: 'Nueva vasija personalizada',
+                icon: <Layers className="h-3.5 w-3.5 text-emerald-500" />,
+                action: () => {
+                  setEditingVessel(null);
+                  setVesselModalOpen(true);
+                },
+              },
+            ].map((item) => (
+              <button
+                key={item.label}
+                type="button"
+                onClick={() => {
+                  setFabMenuOpen(false);
+                  item.action();
+                }}
+                className="inline-flex items-center gap-2 rounded-full border border-white/40 dark:border-white/15 bg-white/85 dark:bg-[#1B1B20]/90 backdrop-blur-xl px-4 py-2 text-xs font-medium text-zinc-900 dark:text-white shadow-lg hover:scale-[1.02] transition-transform motion-reduce:transition-none"
+              >
+                {item.icon}
+                {item.label}
+              </button>
+            ))}
+          </div>
+        )}
+
+        <button
+          type="button"
+          onClick={() => setFabMenuOpen((v) => !v)}
+          aria-label={fabMenuOpen ? 'Cerrar acciones rápidas' : 'Abrir acciones rápidas de finanzas'}
+          aria-expanded={fabMenuOpen}
+          className="group relative flex h-13 w-13 items-center justify-center rounded-full border border-white/60 dark:border-white/20 bg-white/55 dark:bg-white/12 text-zinc-900 dark:text-white backdrop-blur-2xl shadow-[0_12px_32px_-8px_rgba(0,0,0,0.28),inset_0_1px_1px_rgba(255,255,255,0.85)] hover:bg-white/75 dark:hover:bg-white/20 transition-all motion-reduce:transition-none"
+        >
+          <Plus
+            className={`h-5 w-5 transition-transform duration-200 motion-reduce:transition-none ${
+              fabMenuOpen ? 'rotate-45' : ''
+            }`}
+          />
+        </button>
+      </div>
+
+      {/* MODALES */}
+      {isMaaserDeliverOpen && (
+        <MaaserDeliveryModal
+          calc={calc}
+          defaultDate={bogotaToday}
+          onClose={() => setIsMaaserDeliverOpen(false)}
+          onSubmit={handleRegisterMaaserDelivery}
+        />
       )}
 
-      {/* ======================================================================
-          BOTÓN FLOTANTE CIRCULAR iOS 26 LIQUID GLASS (+) — Crear Nueva Vasija
-          Cristal líquido óptico con refracción viva y destello especular interactivo
-          ====================================================================== */}
-      <button
-        type="button"
-        onClick={() => openCreateVasija()}
-        onMouseMove={(e) => {
-          const rect = e.currentTarget.getBoundingClientRect();
-          const x = ((e.clientX - rect.left) / rect.width) * 100;
-          const y = ((e.clientY - rect.top) / rect.height) * 100;
-          e.currentTarget.style.setProperty('--lx', `${Math.max(12, Math.min(88, x)).toFixed(1)}%`);
-          e.currentTarget.style.setProperty('--ly', `${Math.max(12, Math.min(88, y)).toFixed(1)}%`);
-        }}
-        onMouseLeave={(e) => {
-          e.currentTarget.style.setProperty('--lx', '28%');
-          e.currentTarget.style.setProperty('--ly', '20%');
-        }}
-        disabled={unallocatedPct <= 0}
-        aria-label={unallocatedPct <= 0 ? '100% distribuido en Vasijas' : 'Crear nueva Vasija'}
-        title={unallocatedPct <= 0 ? '100% distribuido en Vasijas' : 'Crear nueva Vasija'}
-        className="liquid-glass-fab fixed bottom-20 right-5 md:bottom-8 md:right-8 z-40 flex items-center justify-center w-14 h-14 md:w-[60px] md:h-[60px] rounded-full overflow-hidden cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed"
-      >
-        <Plus
-          className={`relative z-10 w-6 h-6 stroke-[2.2] drop-shadow-[0_1px_2px_rgba(255,255,255,0.45)] dark:drop-shadow-[0_1px_4px_rgba(0,0,0,0.55)] transition-transform duration-300 ease-out ${
-            isVasijaModalOpen ? 'rotate-45' : 'rotate-0'
-          }`}
-          aria-hidden="true"
+      {isMaaserHistoryOpen && (
+        <MaaserHistoryModal
+          calc={calc}
+          deliveries={periodDeliveries}
+          annualReconciliation={annualReconciliation}
+          onClose={() => setIsMaaserHistoryOpen(false)}
+          onReverseDelivery={handleReverseMaaserDelivery}
+          onExportPDF={() => void handleExportMaaserPDF()}
+          onExportCSV={handleExportMaaserCSV}
         />
-      </button>
-    </>
+      )}
+
+      {isMaaserCalcOpen && (
+        <MaaserCalculationModal
+          calc={calc}
+          vessels={financeState.vessels}
+          onClose={() => setIsMaaserCalcOpen(false)}
+          onDecideExcess={(decision) => {
+            handleDecideExcess(decision);
+            setIsMaaserCalcOpen(false);
+          }}
+        />
+      )}
+
+      {isPeriodCloseOpen && (
+        <PeriodCloseModal
+          calc={calc}
+          onClose={() => setIsPeriodCloseOpen(false)}
+          onSetStatus={handleSetPeriodStatus}
+          onClosePeriodImmutable={handleClosePeriodImmutable}
+          onReopenPeriod={handleReopenPeriod}
+        />
+      )}
+
+      {incomeModalOpen && (
+        <IncomeRecordModal
+          editing={editingIncome}
+          periodKey={selectedMonth}
+          defaultDate={bogotaToday}
+          defaultNationalCOP={financeState.policy.defaultNationalSessionPriceCOP}
+          defaultInternationalUSD={financeState.policy.defaultInternationalSessionPriceUSD}
+          onClose={() => {
+            setIncomeModalOpen(false);
+            setEditingIncome(null);
+          }}
+          onSave={handleSaveIncome}
+        />
+      )}
+
+      {expenseModalOpen && (
+        <ExpenseRecordModal
+          editing={editingExpense}
+          periodKey={selectedMonth}
+          defaultDate={bogotaToday}
+          profiles={profiles}
+          vessels={financeState.vessels}
+          currentUserId={currentUser?.id || 'mariana-caicedo'}
+          onClose={() => {
+            setExpenseModalOpen(false);
+            setEditingExpense(null);
+          }}
+          onSave={handleSaveExpense}
+        />
+      )}
+
+      {vesselModalOpen && (
+        <VesselModal
+          editing={editingVessel}
+          remainingPctAvailable={remainingVesselPct}
+          postMaaserBaseCOP={calc.BASE_VASIJAS_COP}
+          onClose={() => {
+            setVesselModalOpen(false);
+            setEditingVessel(null);
+          }}
+          onSave={handleSaveVessel}
+        />
+      )}
+
+      {activeVesselForUse && (
+        <VesselUseModal
+          vessel={activeVesselForUse}
+          accumulatedCOP={vesselAccumulatedMap.get(activeVesselForUse.id) || 0}
+          movements={financeState.vesselMovements.filter(
+            (m) => m.vesselId === activeVesselForUse.id
+          )}
+          periodExpenses={periodExpenses}
+          defaultDate={bogotaToday}
+          onClose={() => setActiveVesselForUse(null)}
+          onRegisterUse={handleRegisterVesselUse}
+        />
+      )}
+    </div>
   );
 }
