@@ -18,6 +18,11 @@ import {
   FinanceExpense,
   FinanceTitheStatusMap,
 } from '@/types/soulmar';
+import type { FinanceModuleState, FinanceAuditLog } from '@/types/finance';
+import {
+  createEmptyFinanceState,
+  hydrateFinanceStateFromLegacy,
+} from '@/lib/finance-engine';
 import { OFFICIAL_PROFILES, INITIAL_CHANNELS, STAGES } from '@/lib/constants';
 import {
   SEED_ASSETS,
@@ -76,6 +81,7 @@ function computeWorkspaceFingerprint(payload: CloudWorkspacePayload): string {
       financeVasijas: payload.financeVasijas || [],
       financeExpenses: payload.financeExpenses || [],
       financeTitheStatus: payload.financeTitheStatus || {},
+      financeState: payload.financeState || null,
     });
   } catch {
     return String(Date.now());
@@ -341,6 +347,20 @@ interface SoulmarContextType {
   deleteFinanceExpense: (id: string) => void;
   toggleFinanceTithePaid: (monthKey: string) => void;
 
+  // Motor Financiero Maaser Kesafim (Opción B — Fuente única de verdad)
+  financeState: FinanceModuleState;
+  mutateFinanceState: (
+    updater: (prev: FinanceModuleState) => FinanceModuleState,
+    audit?: {
+      action: string;
+      entityType: FinanceAuditLog['entityType'];
+      entityId: string;
+      reason?: string;
+      previousValue?: unknown;
+      newValue?: unknown;
+    }
+  ) => void;
+
   // Reset
   resetToSeedData: () => void;
 
@@ -412,6 +432,9 @@ export function SoulmarProvider({ children }: { children: React.ReactNode }) {
   const [financeVasijas, setFinanceVasijas] = useState<FinanceVasija[]>([]);
   const [financeExpenses, setFinanceExpenses] = useState<FinanceExpense[]>([]);
   const [financeTitheStatus, setFinanceTitheStatus] = useState<FinanceTitheStatusMap>({});
+  const [financeState, setFinanceState] = useState<FinanceModuleState>(() =>
+    createEmptyFinanceState()
+  );
 
   // Toast
   const [toastMessage, setToastMessage] = useState<string | null>(null);
@@ -572,6 +595,12 @@ export function SoulmarProvider({ children }: { children: React.ReactNode }) {
         raw.financeTitheStatus && typeof raw.financeTitheStatus === 'object'
           ? (raw.financeTitheStatus as FinanceTitheStatusMap)
           : {};
+      const nextFinanceState: FinanceModuleState = hydrateFinanceStateFromLegacy(
+        raw.financeState,
+        nextFinanceVasijas,
+        nextFinanceExpenses,
+        nextFinanceTitheStatus
+      );
 
       const normalized: CloudWorkspacePayload = {
         fichas: reconciled.fichas,
@@ -585,6 +614,7 @@ export function SoulmarProvider({ children }: { children: React.ReactNode }) {
         financeVasijas: nextFinanceVasijas,
         financeExpenses: nextFinanceExpenses,
         financeTitheStatus: nextFinanceTitheStatus,
+        financeState: nextFinanceState,
       };
 
       // Update fingerprint BEFORE setting React state so auto-save effect recognizes this snapshot
@@ -601,6 +631,7 @@ export function SoulmarProvider({ children }: { children: React.ReactNode }) {
       setFinanceVasijas(nextFinanceVasijas);
       setFinanceExpenses(nextFinanceExpenses);
       setFinanceTitheStatus(nextFinanceTitheStatus);
+      setFinanceState(nextFinanceState);
 
       // Refresh currentUser details if profile name/avatar changed remotely, without switching who is logged in
       setCurrentUser((prev) => {
@@ -716,6 +747,7 @@ export function SoulmarProvider({ children }: { children: React.ReactNode }) {
         financeVasijas: (parsed.financeVasijas as FinanceVasija[]) || [],
         financeExpenses: (parsed.financeExpenses as FinanceExpense[]) || [],
         financeTitheStatus: parsed.financeTitheStatus || {},
+        financeState: parsed.financeState as FinanceModuleState | undefined,
       });
 
       const parsedProfiles = Array.isArray(parsed.profiles) ? (parsed.profiles as UserProfile[]) : [];
@@ -799,6 +831,7 @@ export function SoulmarProvider({ children }: { children: React.ReactNode }) {
               ? (localPersisted.financeExpenses as FinanceExpense[])
               : [],
             financeTitheStatus: localPersisted?.financeTitheStatus || {},
+            financeState: localPersisted?.financeState as FinanceModuleState | undefined,
           };
 
           let alreadyMigrated = false;
@@ -1000,6 +1033,7 @@ export function SoulmarProvider({ children }: { children: React.ReactNode }) {
       financeVasijas,
       financeExpenses,
       financeTitheStatus,
+      financeState,
       currentUserId: currentUser?.id || null,
     };
     saveDualLayerState(STORAGE_KEY, payload);
@@ -1019,6 +1053,7 @@ export function SoulmarProvider({ children }: { children: React.ReactNode }) {
         financeVasijas,
         financeExpenses,
         financeTitheStatus,
+        financeState,
       };
       const fp = computeWorkspaceFingerprint(sharedPayload);
       if (fp !== lastSyncedFingerprintRef.current) {
@@ -1049,6 +1084,7 @@ export function SoulmarProvider({ children }: { children: React.ReactNode }) {
     financeVasijas,
     financeExpenses,
     financeTitheStatus,
+    financeState,
     currentUser,
     isHydrated,
     enqueueCloudPush,
@@ -2321,6 +2357,7 @@ export function SoulmarProvider({ children }: { children: React.ReactNode }) {
     setFinanceVasijas([]);
     setFinanceExpenses([]);
     setFinanceTitheStatus({});
+    setFinanceState(createEmptyFinanceState());
     setCurrentUser(OFFICIAL_PROFILES[0]);
     localStorage.removeItem(STORAGE_KEY);
     localStorage.removeItem(COMMENT_SEEN_LS_KEY);
@@ -2499,6 +2536,42 @@ export function SoulmarProvider({ children }: { children: React.ReactNode }) {
     [currentUser, showToast]
   );
 
+  const mutateFinanceState = useCallback(
+    (
+      updater: (prev: FinanceModuleState) => FinanceModuleState,
+      audit?: {
+        action: string;
+        entityType: FinanceAuditLog['entityType'];
+        entityId: string;
+        reason?: string;
+        previousValue?: unknown;
+        newValue?: unknown;
+      }
+    ) => {
+      setFinanceState((prev) => {
+        const next = updater(prev);
+        if (!audit) return next;
+        const logEntry: FinanceAuditLog = {
+          id: `faudit-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
+          timestamp: new Date().toISOString(),
+          actorId: currentUser?.id || 'sistema',
+          actorName: currentUser?.name || 'Sistema',
+          action: audit.action,
+          entityType: audit.entityType,
+          entityId: audit.entityId,
+          reason: audit.reason,
+          previousValue: audit.previousValue,
+          nextValue: audit.newValue,
+        };
+        return {
+          ...next,
+          auditLogs: [logEntry, ...(next.auditLogs || [])].slice(0, 500),
+        };
+      });
+    },
+    [currentUser]
+  );
+
   const value = useMemo(
     () => ({
       currentUser,
@@ -2590,6 +2663,8 @@ export function SoulmarProvider({ children }: { children: React.ReactNode }) {
       updateFinanceExpense,
       deleteFinanceExpense,
       toggleFinanceTithePaid,
+      financeState,
+      mutateFinanceState,
 
       resetToSeedData,
 
@@ -2676,6 +2751,8 @@ export function SoulmarProvider({ children }: { children: React.ReactNode }) {
       updateFinanceExpense,
       deleteFinanceExpense,
       toggleFinanceTithePaid,
+      financeState,
+      mutateFinanceState,
       resetToSeedData,
       toastMessage,
       showToast,

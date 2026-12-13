@@ -11,6 +11,7 @@ import {
   UserProfile,
   WeeklyTask,
 } from '@/types/soulmar';
+import type { FinanceModuleState } from '@/types/finance';
 
 export interface CloudWorkspacePayload {
   fichas: EditorialFicha[];
@@ -24,6 +25,7 @@ export interface CloudWorkspacePayload {
   financeVasijas?: FinanceVasija[];
   financeExpenses?: FinanceExpense[];
   financeTitheStatus?: FinanceTitheStatusMap;
+  financeState?: FinanceModuleState;
 }
 
 export interface CloudSyncFetchResponse {
@@ -198,7 +200,14 @@ export function hasRealWorkspaceContent(payload: Partial<CloudWorkspacePayload> 
       (Array.isArray(payload.interventions) && payload.interventions.length > 0) ||
       (Array.isArray(payload.comments) && payload.comments.length > 0) ||
       (Array.isArray(payload.financeVasijas) && payload.financeVasijas.length > 0) ||
-      (Array.isArray(payload.financeExpenses) && payload.financeExpenses.length > 0)
+      (Array.isArray(payload.financeExpenses) && payload.financeExpenses.length > 0) ||
+      Boolean(
+        payload.financeState &&
+          ((payload.financeState.incomes?.length || 0) > 0 ||
+            (payload.financeState.expenses?.length || 0) > 0 ||
+            (payload.financeState.maaserDeliveries?.length || 0) > 0 ||
+            (payload.financeState.vessels?.length || 0) > 0)
+      )
   );
 }
 
@@ -259,5 +268,6 @@ export function mergeCloudAndLocalOnFirstMigration(
       ...(local.financeTitheStatus || {}),
       ...(cloud.financeTitheStatus || {}),
     },
+    financeState: cloud.financeState || local.financeState,
   };
 }

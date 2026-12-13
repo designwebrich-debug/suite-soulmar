@@ -20,6 +20,7 @@ export interface PersistedPayload {
   financeVasijas?: unknown[];
   financeExpenses?: unknown[];
   financeTitheStatus?: Record<string, { paid: boolean; paidAt?: string; paidBy?: string }>;
+  financeState?: unknown;
   currentUserId?: string | null;
   savedAt?: number;
   __mediaInIdb?: boolean;

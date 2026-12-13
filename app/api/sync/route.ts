@@ -15,6 +15,7 @@ interface SyncPayloadBody {
   financeVasijas?: unknown[];
   financeExpenses?: unknown[];
   financeTitheStatus?: Record<string, { paid: boolean; paidAt?: string; paidBy?: string }>;
+  financeState?: Record<string, unknown>;
 }
 
 function hasAnyWorkspaceItems(payload: SyncPayloadBody | null | undefined): boolean {
@@ -27,7 +28,8 @@ function hasAnyWorkspaceItems(payload: SyncPayloadBody | null | undefined): bool
       (Array.isArray(payload.comments) && payload.comments.length > 0) ||
       (Array.isArray(payload.history) && payload.history.length > 0) ||
       (Array.isArray(payload.financeVasijas) && payload.financeVasijas.length > 0) ||
-      (Array.isArray(payload.financeExpenses) && payload.financeExpenses.length > 0)
+      (Array.isArray(payload.financeExpenses) && payload.financeExpenses.length > 0) ||
+      Boolean(payload.financeState && typeof payload.financeState === 'object')
   );
 }
 
@@ -125,6 +127,10 @@ export async function PUT(request: NextRequest) {
         rawPayload.financeTitheStatus && typeof rawPayload.financeTitheStatus === 'object'
           ? rawPayload.financeTitheStatus
           : {},
+      financeState:
+        rawPayload.financeState && typeof rawPayload.financeState === 'object'
+          ? rawPayload.financeState
+          : undefined,
     };
 
     await ensureCloudSchema();
