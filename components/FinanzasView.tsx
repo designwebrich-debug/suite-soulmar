@@ -848,7 +848,17 @@ export function FinanzasView() {
     [vasijasComputed]
   );
 
-  const unallocatedAmount = Math.max(0, netIncome - titheAmount - customVasijasTotalCOP);
+  // Flujo contable 100% unificado al peso exacto COP:
+  // Ingresos − Gastos = Base operativa (rawNetIncome)
+  // Base operativa − (Diezmo + Vasijas) = Valor neto real disponible (finalNetAvailable)
+  const totalVasijasAllocatedCOP = titheAmount + customVasijasTotalCOP;
+  const totalOutflowsAndVasijas = totalExpenses + totalVasijasAllocatedCOP;
+  const finalNetAvailable = rawNetIncome - totalVasijasAllocatedCOP;
+  const finalNetMarginPct =
+    grossIncome > 0 ? Math.round((finalNetAvailable / grossIncome) * 100) : 0;
+  const totalOutflowsRatioPct =
+    grossIncome > 0 ? Math.round((totalOutflowsAndVasijas / grossIncome) * 100) : 0;
+  const unallocatedAmount = Math.max(0, finalNetAvailable);
 
   const pendingRecurringTemplates = useMemo(() => {
     const existingKeys = new Set(
@@ -1079,8 +1089,10 @@ export function FinanzasView() {
       '',
       ['RESUMEN GENERAL', 'VALOR (COP)', 'DETALLE'].map(esc).join(','),
       ['Ingresos brutos confirmados', grossIncome, `${sessionsCount} sesiones x ${formatCOP(sessionPrice)}`].map(esc).join(','),
-      ['Gastos operativos del mes', totalExpenses, `${monthExpenses.length} movimientos`].map(esc).join(','),
-      ['Ganancia neta mensual', rawNetIncome, `${netMarginPct}% margen neto`].map(esc).join(','),
+      ['Gastos operativos del mes', totalExpenses, `${monthExpenses.length} movimientos (${expenseRatioPct}% de ingresos)`].map(esc).join(','),
+      ['Utilidad operativa (Ingresos - Gastos)', rawNetIncome, `Base de cálculo para Diezmo y Vasijas (${netMarginPct}%)`].map(esc).join(','),
+      ['Total apartado en Diezmo y Vasijas', totalVasijasAllocatedCOP, `${totalAllocatedPct}% de la utilidad operativa`].map(esc).join(','),
+      ['Valor neto real disponible (Ingresos - Gastos - Vasijas)', finalNetAvailable, `${finalNetMarginPct}% neto libre final`].map(esc).join(','),
       '',
       ['DISTRIBUCIÓN EN VASIJAS', 'PORCENTAJE', 'ASIGNACIÓN MENSUAL (COP)', 'ACUMULADO 12M (COP)', 'ESTADO'].map(esc).join(','),
       ['Diezmo (Automático)', '10%', titheAmount, tithe12MTotal, isTithePaid ? 'Entregado' : 'Pendiente'].map(esc).join(','),
@@ -1124,7 +1136,7 @@ export function FinanzasView() {
     }
     if (hoveredAllocationId === 'free') {
       return {
-        name: 'Saldo libre disponible',
+        name: 'Valor neto libre',
         pct: unallocatedPct,
         amount: unallocatedAmount,
         color: SOULMAR_PALETTE.perla,
@@ -1439,59 +1451,23 @@ export function FinanzasView() {
           </div>
         </article>
 
-        {/* KPI 3: Ganancia Neta Mensual (Lima #C1FF38 + Grafito #131314) */}
-        <article className="card-perla bg-white dark:bg-[#16161B] p-5 grid grid-rows-[36px_auto_24px] gap-3.5 h-full">
-          <div className="h-9 flex items-center justify-between gap-2 min-w-0">
-            <div className="flex items-center gap-2 min-w-0">
-              <span
-                className="w-2 h-2 rounded-full bg-[#C1FF38] ring-1 ring-[#131314]/15 dark:ring-[#C1FF38]/40 shrink-0"
-                aria-hidden="true"
-              />
-              <h2 className="text-xs font-semibold text-neutral-500 dark:text-neutral-400 truncate leading-none">
-                Ganancia neta mensual
-              </h2>
-            </div>
-            <div className="w-9 h-9 rounded-2xl bg-[#C1FF38]/35 dark:bg-[#C1FF38]/16 border border-[#C1FF38]/70 dark:border-[#C1FF38]/30 flex items-center justify-center text-[#131314] dark:text-[#C1FF38] shrink-0">
-              <Wallet className="w-4 h-4" aria-hidden="true" />
-            </div>
-          </div>
-
-          <div className="flex items-center">
-            <p className="text-[22px] sm:text-[24px] xl:text-[25px] font-bold text-[#131314] dark:text-white font-title tabular-nums tracking-tight leading-none whitespace-nowrap">
-              {formatCOP(rawNetIncome)}
-            </p>
-          </div>
-
-          <div className="h-6 flex items-center min-w-0">
-            <span
-              className={`h-6 inline-flex items-center px-2.5 rounded-full text-[10px] font-bold tabular-nums leading-none whitespace-nowrap ${
-                rawNetIncome < 0
-                  ? 'bg-[#FFC876] text-[#131314]'
-                  : 'bg-[#C1FF38] text-[#131314]'
-              }`}
-            >
-              {rawNetIncome < 0 ? 'Déficit mensual' : `${netMarginPct}% margen neto`}
-            </span>
-          </div>
-        </article>
-
-        {/* KPI 4: Diezmo Automático 10% (Lavanda #A78BF7) */}
+        {/* KPI 3: Diezmo y Vasijas Apartadas (Lavanda #A78BF7) */}
         <article className="card-perla bg-white dark:bg-[#16161B] p-5 grid grid-rows-[36px_auto_24px] gap-3.5 h-full">
           <div className="h-9 flex items-center justify-between gap-2 min-w-0">
             <div className="flex items-center gap-2 min-w-0">
               <span className="w-2 h-2 rounded-full bg-[#A78BF7] shrink-0" aria-hidden="true" />
               <h2 className="text-xs font-semibold text-neutral-500 dark:text-neutral-400 truncate leading-none">
-                Diezmo automático
+                Diezmo y Vasijas
               </h2>
             </div>
             <span className="h-8 inline-flex items-center px-3 rounded-full text-[11px] font-bold bg-[#A78BF7]/20 text-[#131314] dark:text-[#D5C6FF] tabular-nums leading-none shrink-0">
-              10% fijo
+              {totalAllocatedPct}% apartado
             </span>
           </div>
 
           <div className="flex items-center">
             <p className="text-[22px] sm:text-[24px] xl:text-[25px] font-bold text-[#131314] dark:text-white font-title tabular-nums tracking-tight leading-none whitespace-nowrap">
-              {formatCOP(titheAmount)}
+              {formatCOP(totalVasijasAllocatedCOP)}
             </p>
           </div>
 
@@ -1504,18 +1480,90 @@ export function FinanzasView() {
                   ? 'bg-[#C1FF38] text-[#131314]'
                   : 'bg-[#FFC876]/40 hover:bg-[#FFC876]/70 text-[#131314] dark:bg-[#FFC876]/25 dark:text-[#FFC876]'
               }`}
+              title={`Diezmo 10% (${formatCOP(titheAmount)}) · Clic para marcar como entregado o pendiente`}
             >
               {isTithePaid ? (
                 <>
                   <CheckCircle2 className="w-3 h-3 stroke-[2.5]" aria-hidden="true" />
-                  <span>Entregado</span>
+                  <span>Diezmo OK</span>
                 </>
               ) : (
-                <span>Pendiente</span>
+                <span>Diezmo: {formatCOP(titheAmount)}</span>
               )}
             </button>
             <span className="text-[10px] text-neutral-400 tabular-nums font-medium whitespace-nowrap truncate leading-none">
-              12M: {formatCOP(tithe12MTotal)}
+              Vasijas: {formatCOP(customVasijasTotalCOP)}
+            </span>
+          </div>
+        </article>
+
+        {/* KPI 4: Valor Neto Real Disponible (Ingresos − Gastos − Diezmo y Vasijas) */}
+        <article className="card-perla bg-white dark:bg-[#16161B] p-5 grid grid-rows-[36px_auto_24px] gap-3.5 h-full">
+          <div className="h-9 flex items-center justify-between gap-2 min-w-0">
+            <div className="flex items-center gap-2 min-w-0">
+              <span
+                className={`w-2 h-2 rounded-full shrink-0 ${
+                  finalNetAvailable < 0
+                    ? 'bg-[#DC2626] dark:bg-[#FF453A]'
+                    : finalNetAvailable > 0
+                    ? 'bg-[#16A34A] dark:bg-[#30D158]'
+                    : 'bg-neutral-400'
+                }`}
+                aria-hidden="true"
+              />
+              <h2 className="text-xs font-semibold text-neutral-500 dark:text-neutral-400 truncate leading-none">
+                Valor neto real
+              </h2>
+            </div>
+            <div
+              className={`w-9 h-9 rounded-2xl flex items-center justify-center shrink-0 border ${
+                finalNetAvailable < 0
+                  ? 'bg-red-500/12 border-red-500/25 text-[#DC2626] dark:text-[#FF453A]'
+                  : finalNetAvailable > 0
+                  ? 'bg-emerald-500/12 border-emerald-500/25 text-[#16A34A] dark:text-[#30D158]'
+                  : 'bg-[#C1FF38]/35 dark:bg-[#C1FF38]/16 border-[#C1FF38]/70 dark:border-[#C1FF38]/30 text-[#131314] dark:text-[#C1FF38]'
+              }`}
+            >
+              <Wallet className="w-4 h-4" aria-hidden="true" />
+            </div>
+          </div>
+
+          <div className="flex items-center">
+            <p
+              className={`text-[22px] sm:text-[24px] xl:text-[25px] font-bold font-title tabular-nums tracking-tight leading-none whitespace-nowrap ${
+                finalNetAvailable < 0
+                  ? 'text-[#DC2626] dark:text-[#FF453A]'
+                  : finalNetAvailable > 0
+                  ? 'text-[#16A34A] dark:text-[#30D158]'
+                  : 'text-[#131314] dark:text-white'
+              }`}
+            >
+              {finalNetAvailable < 0
+                ? `-${formatCOP(Math.abs(finalNetAvailable))}`
+                : finalNetAvailable > 0
+                ? `+${formatCOP(finalNetAvailable)}`
+                : '$0 COP'}
+            </p>
+          </div>
+
+          <div className="h-6 flex items-center justify-between gap-2 min-w-0">
+            <span
+              className={`h-6 inline-flex items-center px-2.5 rounded-full text-[10px] font-bold tabular-nums leading-none whitespace-nowrap ${
+                finalNetAvailable < 0
+                  ? 'bg-red-500/12 text-[#DC2626] dark:bg-[#FF453A]/15 dark:text-[#FF453A]'
+                  : finalNetAvailable > 0
+                  ? 'bg-emerald-500/12 text-[#16A34A] dark:bg-[#30D158]/15 dark:text-[#30D158]'
+                  : 'bg-neutral-200/70 text-neutral-600 dark:bg-white/10 dark:text-neutral-300'
+              }`}
+            >
+              {finalNetAvailable < 0
+                ? 'En déficit'
+                : finalNetAvailable > 0
+                ? `${finalNetMarginPct}% neto libre`
+                : 'Equilibrio'}
+            </span>
+            <span className="text-[10px] text-neutral-400 tabular-nums font-medium whitespace-nowrap truncate leading-none">
+              Tras gastos + vasijas
             </span>
           </div>
         </article>
@@ -1654,13 +1702,15 @@ export function FinanzasView() {
                   {/* Centro dinámico del anillo */}
                   <div className="absolute inset-0 flex flex-col items-center justify-center pointer-events-none text-center px-12">
                     <span className="text-xs uppercase font-bold tracking-[0.16em] text-neutral-400 dark:text-neutral-500 truncate max-w-[210px]">
-                      {hoveredSummary ? hoveredSummary.name : 'Distribuido'}
+                      {hoveredSummary ? hoveredSummary.name : 'Apartado en Vasijas'}
                     </span>
                     <span className="text-5xl sm:text-[54px] font-bold text-[#131314] dark:text-white font-title tabular-nums tracking-tight leading-none mt-2">
                       {hoveredSummary ? `${hoveredSummary.pct}%` : `${totalAllocatedPct}%`}
                     </span>
                     <span className="text-xs sm:text-sm font-medium text-neutral-400 dark:text-neutral-500 tabular-nums mt-2.5">
-                      {hoveredSummary ? formatCOP(hoveredSummary.amount) : formatCOP(netIncome)}
+                      {hoveredSummary
+                        ? formatCOP(hoveredSummary.amount)
+                        : formatCOP(totalVasijasAllocatedCOP)}
                     </span>
                   </div>
                 </div>
@@ -1672,14 +1722,14 @@ export function FinanzasView() {
                 <div className="flex flex-wrap items-center justify-between gap-3 pb-4 border-b border-[#DFDEDE]/70 dark:border-white/10">
                   <div className="min-w-0">
                     <h2 className="text-base sm:text-lg font-bold text-[#131314] dark:text-white font-title tracking-tight">
-                      Distribución de Ganancia Neta
+                      Distribución de Utilidad Operativa
                     </h2>
-                    <p className="text-xs text-neutral-500 dark:text-neutral-400 mt-0.5">
-                      Comparativa de {activeMonth.label}
+                    <p className="text-xs text-neutral-500 dark:text-neutral-400 mt-0.5 tabular-nums">
+                      Ingresos ({formatCOP(grossIncome)}) − Gastos ({formatCOP(totalExpenses)}) · {activeMonth.label}
                     </p>
                   </div>
                   <div className="inline-flex items-center gap-2 px-3 py-1.5 rounded-full bg-[#F5F5F7] dark:bg-white/[0.06] border border-[#DFDEDE]/60 dark:border-white/10 text-xs tabular-nums shrink-0">
-                    <span className="text-neutral-400 font-medium">Base neta</span>
+                    <span className="text-neutral-400 font-medium">Base operativa</span>
                     <span className="font-bold text-[#131314] dark:text-white">
                       {formatCOP(netIncome)}
                     </span>
@@ -1775,7 +1825,7 @@ export function FinanzasView() {
                             <Wallet className="w-3.5 h-3.5" />
                           </span>
                           <span className="text-xs sm:text-sm font-semibold text-neutral-600 dark:text-neutral-300 truncate">
-                            Saldo libre sin asignar
+                            Valor neto libre (sin asignar)
                           </span>
                         </div>
 
@@ -1783,7 +1833,7 @@ export function FinanzasView() {
                           {unallocatedPct}%
                         </span>
 
-                        <span className="text-xs font-medium text-neutral-500 dark:text-neutral-400 tabular-nums text-right">
+                        <span className="text-xs font-bold text-[#16A34A] dark:text-[#30D158] tabular-nums text-right">
                           {formatCOP(unallocatedAmount)}
                         </span>
                       </button>
@@ -1805,14 +1855,14 @@ export function FinanzasView() {
             <h2 className="text-base sm:text-lg font-bold text-[#131314] dark:text-white font-title">
               Vasijas de Distribución
             </h2>
-            <p className="text-xs text-neutral-500 dark:text-neutral-400">
-              Cada porcentaje se calcula en vivo sobre tu ganancia neta de {activeMonth.label}.
+            <p className="text-xs text-neutral-500 dark:text-neutral-400 tabular-nums">
+              Cada porcentaje se calcula sobre tu base operativa ({formatCOP(netIncome)}) de {activeMonth.label}.
             </p>
           </div>
           <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-[#F5F5F7] dark:bg-white/[0.06] border border-[#DFDEDE]/80 dark:border-white/10 text-xs tabular-nums w-fit">
-            <span className="text-neutral-500 dark:text-neutral-400">Disponible</span>
-            <strong className="text-[#131314] dark:text-white font-bold">{unallocatedPct}%</strong>
-            <span className="text-neutral-400">({formatCOP(unallocatedAmount)})</span>
+            <span className="text-neutral-500 dark:text-neutral-400">Neto libre</span>
+            <strong className="text-[#16A34A] dark:text-[#30D158] font-bold">{unallocatedPct}%</strong>
+            <span className="text-neutral-500 dark:text-neutral-400 font-semibold">({formatCOP(unallocatedAmount)})</span>
           </div>
         </div>
 
@@ -2012,8 +2062,8 @@ export function FinanzasView() {
             ? expenseRingArcs.find((c) => c.id === hoveredExpenseCategoryId) || null
             : null;
 
-          const isProfit = rawNetIncome > 0;
-          const isLoss = rawNetIncome < 0;
+          const isProfit = finalNetAvailable > 0;
+          const isLoss = finalNetAvailable < 0;
 
           return (
             <>
@@ -2539,38 +2589,36 @@ export function FinanzasView() {
                     }`}
                   >
                     {isLoss
-                      ? `-${formatCOP(Math.abs(rawNetIncome))}`
+                      ? `-${formatCOP(Math.abs(finalNetAvailable))}`
                       : isProfit
-                      ? `+${formatCOP(rawNetIncome)}`
+                      ? `+${formatCOP(finalNetAvailable)}`
                       : '$0 COP'}
                   </div>
                   <p className="text-[11px] text-neutral-400 dark:text-neutral-500 tabular-nums">
                     {isLoss
-                      ? `Los gastos superan los ingresos (${netMarginPct}%)`
+                      ? `Los gastos superan los ingresos (${finalNetMarginPct}%)`
                       : isProfit
-                      ? `Margen neto positivo del ${netMarginPct}%`
-                      : 'Ingresos y gastos en punto de equilibrio'}
+                      ? `Neto real tras gastos y vasijas (${finalNetMarginPct}%)`
+                      : 'Ingresos, gastos y vasijas en equilibrio exacto'}
                   </p>
                 </div>
 
-                {/* 3. DERECHA: GASTOS */}
+                {/* 3. DERECHA: GASTOS + VASIJAS (TOTAL SALIDAS Y APARTADOS) */}
                 <div className="card-perla bg-white dark:bg-[#16161B] p-5 sm:p-6 flex flex-col justify-between gap-3">
                   <div className="flex items-center justify-between gap-2">
                     <span className="text-xs font-semibold text-neutral-500 dark:text-neutral-400 flex items-center gap-2">
                       <span className="w-2 h-2 rounded-full bg-[#FFC876]" aria-hidden="true" />
-                      Gastos
+                      Gastos + Vasijas
                     </span>
                     <span className="px-2.5 py-0.5 rounded-full text-[10px] font-semibold bg-[#FFC876]/22 text-[#131314] dark:bg-[#FFC876]/15 dark:text-[#FFC876] tabular-nums">
-                      {monthExpenses.length} {monthExpenses.length === 1 ? 'movimiento' : 'movimientos'}
+                      {grossIncome > 0 ? `${totalOutflowsRatioPct}% de ingresos` : `${monthExpenses.length} mov.`}
                     </span>
                   </div>
                   <div className="text-2xl sm:text-[28px] font-bold text-[#131314] dark:text-white font-title tabular-nums tracking-tight leading-none">
-                    {totalExpenses > 0 ? `-${formatCOP(totalExpenses)}` : '$0 COP'}
+                    {totalOutflowsAndVasijas > 0 ? `-${formatCOP(totalOutflowsAndVasijas)}` : '$0 COP'}
                   </div>
                   <p className="text-[11px] text-neutral-400 dark:text-neutral-500 tabular-nums">
-                    {grossIncome > 0
-                      ? `Equivale al ${expenseRatioPct}% de los ingresos`
-                      : `Egresos registrados · ${activeMonth.label}`}
+                    Gastos {formatCOP(totalExpenses)} · Vasijas {formatCOP(totalVasijasAllocatedCOP)}
                   </p>
                 </div>
               </div>
