@@ -165,6 +165,16 @@ export type FinanceVasijaIcon =
   | 'trending'
   | 'landmark';
 
+export interface FinanceVasijaDeposit {
+  id: string;
+  monthKey: string; // 'YYYY-MM'
+  amount: number; // COP entero positivo abonado a esta vasija
+  date: string; // 'YYYY-MM-DD' (America/Bogota)
+  note?: string;
+  createdBy: string;
+  createdAt: string;
+}
+
 export interface FinanceVasija {
   id: string;
   name: string;
@@ -172,6 +182,11 @@ export interface FinanceVasija {
   color: string; // Color hex personalizado
   icon: FinanceVasijaIcon;
   description?: string;
+  /** Meta inteligente de ahorro opcional (COP) y plazo en meses */
+  goalAmount?: number;
+  goalMonths?: number;
+  goalStartMonth?: string; // 'YYYY-MM'
+  deposits?: FinanceVasijaDeposit[];
   createdBy: string;
   createdAt: string;
   updatedAt: string;

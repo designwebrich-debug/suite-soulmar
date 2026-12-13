@@ -15,6 +15,7 @@ import {
   TaskStatus,
   ChannelDistribution,
   FinanceVasija,
+  FinanceVasijaDeposit,
   FinanceExpense,
   FinanceTitheStatusMap,
 } from '@/types/soulmar';
@@ -331,6 +332,11 @@ interface SoulmarContextType {
     updates: Partial<Omit<FinanceVasija, 'id' | 'createdBy' | 'createdAt'>>
   ) => { success: boolean; error?: string };
   deleteFinanceVasija: (id: string) => void;
+  addVasijaDeposit: (
+    vasijaId: string,
+    data: { monthKey: string; amount: number; date?: string; note?: string }
+  ) => FinanceVasijaDeposit | null;
+  deleteVasijaDeposit: (vasijaId: string, depositId: string) => void;
   addFinanceExpense: (
     data: Omit<FinanceExpense, 'id' | 'createdBy' | 'createdAt'>
   ) => FinanceExpense;
@@ -2347,6 +2353,14 @@ export function SoulmarProvider({ children }: { children: React.ReactNode }) {
           error: `Excede el 100% total (10% Diezmo reservado). Disponible: ${available}%.`,
         };
       }
+      const cleanGoalAmount =
+        data.goalAmount !== undefined && Number(data.goalAmount) > 0
+          ? Math.round(Number(data.goalAmount))
+          : undefined;
+      const cleanGoalMonths =
+        cleanGoalAmount && data.goalMonths !== undefined && Number(data.goalMonths) > 0
+          ? Math.max(1, Math.min(120, Math.round(Number(data.goalMonths))))
+          : undefined;
       const now = new Date().toISOString();
       const newVasija: FinanceVasija = {
         id: `vasija-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
@@ -2355,12 +2369,22 @@ export function SoulmarProvider({ children }: { children: React.ReactNode }) {
         color: data.color || '#067EFC',
         icon: data.icon || 'piggy',
         description: data.description?.trim() || '',
+        goalAmount: cleanGoalAmount,
+        goalMonths: cleanGoalMonths,
+        goalStartMonth: cleanGoalAmount
+          ? data.goalStartMonth || getBogotaDateString().slice(0, 7)
+          : undefined,
+        deposits: Array.isArray(data.deposits) ? data.deposits : [],
         createdBy: currentUser?.id || 'mariana-caicedo',
         createdAt: now,
         updatedAt: now,
       };
       setFinanceVasijas((prev) => [...prev, newVasija]);
-      showToast(`Vasija "${cleanName}" creada (${pct}%)`);
+      showToast(
+        cleanGoalAmount && cleanGoalMonths
+          ? `Vasija "${cleanName}" creada (${pct}% · meta en ${cleanGoalMonths} ${cleanGoalMonths === 1 ? 'mes' : 'meses'})`
+          : `Vasija "${cleanName}" creada (${pct}%)`
+      );
       return { success: true, vasija: newVasija };
     },
     [financeVasijas, currentUser, showToast]
@@ -2395,19 +2419,35 @@ export function SoulmarProvider({ children }: { children: React.ReactNode }) {
       }
 
       setFinanceVasijas((prev) =>
-        prev.map((v) =>
-          v.id === id
-            ? {
-                ...v,
-                ...updates,
-                name: nextName,
-                percentage: nextPct,
-                description:
-                  updates.description !== undefined ? updates.description.trim() : v.description,
-                updatedAt: new Date().toISOString(),
-              }
-            : v
-        )
+        prev.map((v) => {
+          if (v.id !== id) return v;
+          const nextGoalAmount =
+            'goalAmount' in updates
+              ? updates.goalAmount && Number(updates.goalAmount) > 0
+                ? Math.round(Number(updates.goalAmount))
+                : undefined
+              : v.goalAmount;
+          const nextGoalMonths = nextGoalAmount
+            ? 'goalMonths' in updates && updates.goalMonths
+              ? Math.max(1, Math.min(120, Math.round(Number(updates.goalMonths))))
+              : v.goalMonths || 6
+            : undefined;
+          const nextGoalStartMonth = nextGoalAmount
+            ? updates.goalStartMonth || v.goalStartMonth || getBogotaDateString().slice(0, 7)
+            : undefined;
+          return {
+            ...v,
+            ...updates,
+            name: nextName,
+            percentage: nextPct,
+            description:
+              updates.description !== undefined ? updates.description.trim() : v.description,
+            goalAmount: nextGoalAmount,
+            goalMonths: nextGoalMonths,
+            goalStartMonth: nextGoalStartMonth,
+            updatedAt: new Date().toISOString(),
+          };
+        })
       );
       showToast(`Vasija "${nextName}" actualizada`);
       return { success: true };
@@ -2422,6 +2462,69 @@ export function SoulmarProvider({ children }: { children: React.ReactNode }) {
       if (target) showToast(`Vasija "${target.name}" eliminada`);
     },
     [financeVasijas, showToast]
+  );
+
+  const addVasijaDeposit = useCallback(
+    (
+      vasijaId: string,
+      data: { monthKey: string; amount: number; date?: string; note?: string }
+    ): FinanceVasijaDeposit | null => {
+      const cleanAmount = Math.max(0, Math.round(Number(data.amount) || 0));
+      if (cleanAmount <= 0) return null;
+      const target = financeVasijas.find((v) => v.id === vasijaId);
+      if (!target) return null;
+
+      const deposit: FinanceVasijaDeposit = {
+        id: `vdep-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+        monthKey: data.monthKey,
+        amount: cleanAmount,
+        date: data.date || getBogotaDateString(),
+        note: data.note?.trim() || undefined,
+        createdBy: currentUser?.id || 'mariana-caicedo',
+        createdAt: new Date().toISOString(),
+      };
+
+      const prevSaved = (target.deposits || []).reduce((sum, d) => sum + d.amount, 0);
+      const nextSaved = prevSaved + cleanAmount;
+      const pctText =
+        target.goalAmount && target.goalAmount > 0
+          ? ` · ${Math.min(100, Math.round((nextSaved / target.goalAmount) * 100))}% de tu meta`
+          : '';
+
+      setFinanceVasijas((prev) =>
+        prev.map((v) =>
+          v.id === vasijaId
+            ? {
+                ...v,
+                deposits: [deposit, ...(v.deposits || [])],
+                updatedAt: new Date().toISOString(),
+              }
+            : v
+        )
+      );
+      const formatted = cleanAmount.toString().replace(/\B(?=(\d{3})+(?!\d))/g, '.');
+      showToast(`+$${formatted} COP agregados a "${target.name}"${pctText}`);
+      return deposit;
+    },
+    [financeVasijas, currentUser, showToast]
+  );
+
+  const deleteVasijaDeposit = useCallback(
+    (vasijaId: string, depositId: string) => {
+      setFinanceVasijas((prev) =>
+        prev.map((v) =>
+          v.id === vasijaId
+            ? {
+                ...v,
+                deposits: (v.deposits || []).filter((d) => d.id !== depositId),
+                updatedAt: new Date().toISOString(),
+              }
+            : v
+        )
+      );
+      showToast('Abono retirado de la vasija');
+    },
+    [showToast]
   );
 
   const addFinanceExpense = useCallback(
@@ -2586,6 +2689,8 @@ export function SoulmarProvider({ children }: { children: React.ReactNode }) {
       addFinanceVasija,
       updateFinanceVasija,
       deleteFinanceVasija,
+      addVasijaDeposit,
+      deleteVasijaDeposit,
       addFinanceExpense,
       updateFinanceExpense,
       deleteFinanceExpense,
@@ -2672,6 +2777,8 @@ export function SoulmarProvider({ children }: { children: React.ReactNode }) {
       addFinanceVasija,
       updateFinanceVasija,
       deleteFinanceVasija,
+      addVasijaDeposit,
+      deleteVasijaDeposit,
       addFinanceExpense,
       updateFinanceExpense,
       deleteFinanceExpense,

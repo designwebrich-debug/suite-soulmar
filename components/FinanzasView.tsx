@@ -43,6 +43,9 @@ import {
   Calendar as CalendarIcon,
   SlidersHorizontal,
   Tag,
+  Target,
+  Clock,
+  ArrowDownToLine,
 } from 'lucide-react';
 
 const TITHE_PERCENT = 10;
@@ -218,6 +221,31 @@ function isLightHex(hex: string): boolean {
   return luminance > 0.58;
 }
 
+function formatGoalDuration(months: number): string {
+  const safe = Math.max(1, Math.round(months));
+  if (safe < 12) return `${safe} ${safe === 1 ? 'mes' : 'meses'}`;
+  const years = Math.floor(safe / 12);
+  const rem = safe % 12;
+  const yearsLabel = `${years} ${years === 1 ? 'año' : 'años'}`;
+  if (rem === 0) return yearsLabel;
+  return `${yearsLabel} y ${rem} ${rem === 1 ? 'mes' : 'meses'}`;
+}
+
+const GOAL_DURATION_PRESETS: Array<{ months: number; label: string }> = [
+  { months: 3, label: '3 meses' },
+  { months: 6, label: '6 meses' },
+  { months: 12, label: '1 año' },
+  { months: 24, label: '2 años' },
+  { months: 36, label: '3 años' },
+];
+
+const GOAL_AMOUNT_PRESETS: Array<{ amount: number; label: string }> = [
+  { amount: 500000, label: '$500k' },
+  { amount: 1000000, label: '$1M' },
+  { amount: 2000000, label: '$2M' },
+  { amount: 5000000, label: '$5M' },
+];
+
 /** Anillo SVG minimalista estilo Apple Activity / Wallet */
 function VasijaProgressRing({
   percentage,
@@ -225,12 +253,14 @@ function VasijaProgressRing({
   trackClass = 'stroke-black/[0.07] dark:stroke-white/[0.12]',
   textClass = 'text-[#131314] dark:text-white',
   size = 52,
+  ariaLabel,
 }: {
   percentage: number;
   color: string;
   trackClass?: string;
   textClass?: string;
   size?: number;
+  ariaLabel?: string;
 }) {
   const strokeWidth = 4.5;
   const radius = (size - strokeWidth) / 2;
@@ -242,7 +272,7 @@ function VasijaProgressRing({
     <div
       className="relative inline-flex items-center justify-center shrink-0 select-none"
       style={{ width: size, height: size }}
-      aria-label={`${percentage}% asignado`}
+      aria-label={ariaLabel || `${percentage}%`}
     >
       <svg width={size} height={size} className="-rotate-90" aria-hidden="true">
         <circle
@@ -508,6 +538,8 @@ export function FinanzasView() {
     addFinanceVasija,
     updateFinanceVasija,
     deleteFinanceVasija,
+    addVasijaDeposit,
+    deleteVasijaDeposit,
     addFinanceExpense,
     updateFinanceExpense,
     deleteFinanceExpense,
@@ -550,7 +582,16 @@ export function FinanzasView() {
   const [vColor, setVColor] = useState<string>(SOULMAR_PALETTE.azulNiebla);
   const [vIcon, setVIcon] = useState<FinanceVasijaIcon>('piggy');
   const [vDescription, setVDescription] = useState('');
+  const [vGoalEnabled, setVGoalEnabled] = useState(false);
+  const [vGoalAmount, setVGoalAmount] = useState('1000000');
+  const [vGoalMonths, setVGoalMonths] = useState<number>(6);
   const [vError, setVError] = useState<string | null>(null);
+
+  // Vasija Deposit / Caja de Ahorro Modal State
+  const [depositModalVasijaId, setDepositModalVasijaId] = useState<string | null>(null);
+  const [depositAmountInput, setDepositAmountInput] = useState('');
+  const [depositNoteInput, setDepositNoteInput] = useState('');
+  const [depositError, setDepositError] = useState<string | null>(null);
 
   // Expense Modal State
   const [isExpenseModalOpen, setIsExpenseModalOpen] = useState(false);
@@ -835,13 +876,40 @@ export function FinanzasView() {
         (sum, net) => sum + Math.round(net * (v.percentage / 100)),
         0
       );
+      const deposits = Array.isArray(v.deposits) ? v.deposits : [];
+      const savedTotal = deposits.reduce((sum, d) => sum + (Number(d.amount) || 0), 0);
+      const depositedThisMonth = deposits
+        .filter((d) => d.monthKey === activeMonthKey)
+        .reduce((sum, d) => sum + (Number(d.amount) || 0), 0);
+      const hasGoal = Boolean(v.goalAmount && v.goalAmount > 0);
+      const goalAmount = hasGoal ? Math.round(v.goalAmount!) : 0;
+      const goalMonths = hasGoal ? Math.max(1, Math.round(v.goalMonths || 6)) : 0;
+      const goalProgressPct =
+        hasGoal && goalAmount > 0
+          ? Math.min(100, Math.round((savedTotal / goalAmount) * 100))
+          : v.percentage;
+      const remainingToGoal = hasGoal ? Math.max(0, goalAmount - savedTotal) : 0;
+      const monthlySuggestedCOP =
+        hasGoal && goalMonths > 0 ? Math.ceil(goalAmount / goalMonths) : 0;
+      const goalCompleted = hasGoal && savedTotal >= goalAmount;
       return {
         ...v,
         monthAmount,
         total12M,
+        deposits,
+        savedTotal,
+        depositedThisMonth,
+        hasDepositedThisMonth: depositedThisMonth > 0,
+        hasGoal,
+        goalAmount,
+        goalMonths,
+        goalProgressPct,
+        remainingToGoal,
+        monthlySuggestedCOP,
+        goalCompleted,
       };
     });
-  }, [financeVasijas, netIncome, monthlyNetByKey]);
+  }, [financeVasijas, netIncome, monthlyNetByKey, activeMonthKey]);
 
   const customVasijasTotalCOP = useMemo(
     () => vasijasComputed.reduce((sum, v) => sum + v.monthAmount, 0),
@@ -925,6 +993,9 @@ export function FinanzasView() {
       setVIcon(VASIJA_ICON_LIST[financeVasijas.length % VASIJA_ICON_LIST.length].id);
       setVDescription('');
     }
+    setVGoalEnabled(false);
+    setVGoalAmount('1000000');
+    setVGoalMonths(6);
     setVError(null);
     setIsVasijaModalOpen(true);
   };
@@ -936,8 +1007,49 @@ export function FinanzasView() {
     setVColor(v.color);
     setVIcon(v.icon);
     setVDescription(v.description || '');
+    const hasExistingGoal = Boolean(v.goalAmount && v.goalAmount > 0);
+    setVGoalEnabled(hasExistingGoal);
+    setVGoalAmount(hasExistingGoal ? String(v.goalAmount) : '1000000');
+    setVGoalMonths(v.goalMonths || 6);
     setVError(null);
     setIsVasijaModalOpen(true);
+  };
+
+  const openDepositModal = (v: (typeof vasijasComputed)[number]) => {
+    setDepositModalVasijaId(v.id);
+    setDepositAmountInput(v.monthAmount > 0 ? String(v.monthAmount) : '');
+    setDepositNoteInput(
+      v.monthAmount > 0 ? `Aporte ${v.percentage}% · ${activeMonth.label}` : ''
+    );
+    setDepositError(null);
+  };
+
+  const handleQuickDepositMonth = (v: (typeof vasijasComputed)[number]) => {
+    if (v.monthAmount <= 0) {
+      openDepositModal(v);
+      return;
+    }
+    addVasijaDeposit(v.id, {
+      monthKey: activeMonthKey,
+      amount: v.monthAmount,
+      note: `Aporte ${v.percentage}% · ${activeMonth.label}`,
+    });
+  };
+
+  const handleSaveCustomDeposit = (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!depositModalVasijaId) return;
+    const numeric = parseInt(depositAmountInput.replace(/\D/g, ''), 10);
+    if (!Number.isFinite(numeric) || numeric <= 0) {
+      setDepositError('Ingresa un valor mayor a $0 COP.');
+      return;
+    }
+    addVasijaDeposit(depositModalVasijaId, {
+      monthKey: activeMonthKey,
+      amount: numeric,
+      note: depositNoteInput.trim() || `Abono manual · ${activeMonth.label}`,
+    });
+    setDepositModalVasijaId(null);
   };
 
   const adjustModalPercent = (next: number) => {
@@ -948,6 +1060,24 @@ export function FinanzasView() {
   const handleSaveVasija = (e: React.FormEvent) => {
     e.preventDefault();
     setVError(null);
+    const parsedGoal = vGoalEnabled ? parseInt(vGoalAmount.replace(/\D/g, ''), 10) : 0;
+    if (vGoalEnabled && (!Number.isFinite(parsedGoal) || parsedGoal <= 0)) {
+      setVError('Ingresa un monto objetivo mayor a $0 COP para tu meta.');
+      return;
+    }
+    const cleanMonths = Math.max(1, Math.min(120, Math.round(Number(vGoalMonths) || 6)));
+    const goalPayload = vGoalEnabled
+      ? {
+          goalAmount: parsedGoal,
+          goalMonths: cleanMonths,
+          goalStartMonth: editingVasija?.goalStartMonth || activeMonthKey,
+        }
+      : {
+          goalAmount: undefined,
+          goalMonths: undefined,
+          goalStartMonth: undefined,
+        };
+
     const result = editingVasija
       ? updateFinanceVasija(editingVasija.id, {
           name: vName,
@@ -955,6 +1085,7 @@ export function FinanzasView() {
           color: vColor,
           icon: vIcon,
           description: vDescription,
+          ...goalPayload,
         })
       : addFinanceVasija({
           name: vName,
@@ -962,6 +1093,7 @@ export function FinanzasView() {
           color: vColor,
           icon: vIcon,
           description: vDescription,
+          ...goalPayload,
         });
 
     if (!result.success) {
@@ -1154,6 +1286,24 @@ export function FinanzasView() {
 
   const previewAmountCOP = Math.round(netIncome * ((vPercentage || 0) / 100));
   const previewIsLight = isLightHex(vColor);
+  const previewGoalAmountNum = vGoalEnabled ? parseInt(vGoalAmount.replace(/\D/g, ''), 10) || 0 : 0;
+  const previewGoalMonthsSafe = Math.max(1, Math.min(120, Math.round(Number(vGoalMonths) || 6)));
+  const previewMonthlySuggested =
+    vGoalEnabled && previewGoalAmountNum > 0
+      ? Math.ceil(previewGoalAmountNum / previewGoalMonthsSafe)
+      : 0;
+  const editingSavedTotal = editingVasija
+    ? (editingVasija.deposits || []).reduce((s, d) => s + (Number(d.amount) || 0), 0)
+    : 0;
+  const previewRingPct =
+    vGoalEnabled && previewGoalAmountNum > 0
+      ? Math.min(100, Math.round((editingSavedTotal / previewGoalAmountNum) * 100))
+      : Number.isFinite(vPercentage)
+      ? vPercentage
+      : 0;
+  const activeDepositVasija = depositModalVasijaId
+    ? vasijasComputed.find((v) => v.id === depositModalVasijaId) || null
+    : null;
 
   return (
     <>
@@ -1940,9 +2090,15 @@ export function FinanzasView() {
             </div>
           </article>
 
-          {/* VASIJAS PERSONALIZADAS — Superficie Apple Perla + Anillo SVG + Halo Orgánico */}
+          {/* VASIJAS PERSONALIZADAS — Superficie Apple Perla + Anillo SVG de Progreso Real + Meta Inteligente */}
           {vasijasComputed.map((v) => {
             const light = isLightHex(v.color);
+            const ringColor = v.goalCompleted
+              ? '#16A34A'
+              : v.color === SOULMAR_PALETTE.perla
+              ? SOULMAR_PALETTE.azulNiebla
+              : v.color;
+
             return (
               <article
                 key={v.id}
@@ -1967,39 +2123,130 @@ export function FinanzasView() {
                       {renderVasijaIcon(v.icon, 'w-5 h-5')}
                     </div>
                     <div className="min-w-0">
-                      <h3 className="text-base font-bold text-[#131314] dark:text-white font-title truncate">
-                        {v.name}
-                      </h3>
+                      <div className="flex items-center gap-1.5 flex-wrap">
+                        <h3 className="text-base font-bold text-[#131314] dark:text-white font-title truncate">
+                          {v.name}
+                        </h3>
+                        {v.hasGoal && (
+                          <span className="inline-flex items-center px-2 py-0.5 rounded-full bg-[#F5F5F7] dark:bg-white/10 text-[10px] font-bold text-neutral-600 dark:text-neutral-300 tabular-nums shrink-0">
+                            {v.percentage}%/mes
+                          </span>
+                        )}
+                      </div>
                       <p className="text-[11px] text-neutral-500 dark:text-neutral-400 truncate mt-0.5">
-                        {v.description || 'Vasija personalizada'}
+                        {v.hasGoal
+                          ? `Meta ${formatGoalDuration(v.goalMonths)}${v.description ? ` · ${v.description}` : ''}`
+                          : v.description || 'Vasija personalizada'}
                       </p>
                     </div>
                   </div>
 
+                  {/* Círculo de progreso: si tiene meta muestra % real ahorrado (0–100%), si no su % mensual */}
                   <VasijaProgressRing
-                    percentage={v.percentage}
-                    color={v.color === SOULMAR_PALETTE.perla ? SOULMAR_PALETTE.azulNiebla : v.color}
+                    percentage={v.hasGoal ? v.goalProgressPct : v.percentage}
+                    color={ringColor}
+                    ariaLabel={
+                      v.hasGoal
+                        ? `${v.goalProgressPct}% de la meta de ${formatCOP(v.goalAmount)} ahorrado`
+                        : `${v.percentage}% mensual asignado`
+                    }
                   />
                 </div>
 
-                <div className="relative space-y-1">
-                  <span className="text-[11px] text-neutral-400 dark:text-neutral-500 block font-medium">
-                    Asignado en {activeMonth.label}
-                  </span>
-                  <p className="text-3xl font-bold text-[#131314] dark:text-white font-title tabular-nums tracking-tight">
-                    {formatCOP(v.monthAmount)}
-                  </p>
-                </div>
+                {v.hasGoal ? (
+                  <div className="relative space-y-2">
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="text-[11px] text-neutral-400 dark:text-neutral-500 font-medium">
+                        {v.goalCompleted ? 'Meta alcanzada' : 'Ahorrado en esta caja'}
+                      </span>
+                      <span className="text-[11px] font-semibold text-neutral-500 dark:text-neutral-400 tabular-nums">
+                        Meta: {formatCOP(v.goalAmount)}
+                      </span>
+                    </div>
+                    <p
+                      className={`text-3xl font-bold font-title tabular-nums tracking-tight ${
+                        v.goalCompleted
+                          ? 'text-[#16A34A] dark:text-[#30D158]'
+                          : 'text-[#131314] dark:text-white'
+                      }`}
+                    >
+                      {formatCOP(v.savedTotal)}
+                    </p>
+                    <div className="flex flex-wrap items-center justify-between gap-x-2 gap-y-1 text-[11px] text-neutral-500 dark:text-neutral-400 tabular-nums">
+                      <span>
+                        {v.goalCompleted
+                          ? '100% completado'
+                          : `Faltan ${formatCOP(v.remainingToGoal)}`}
+                      </span>
+                      <span>
+                        {activeMonth.label} ({v.percentage}%):{' '}
+                        <strong className="text-[#131314] dark:text-white font-semibold">
+                          {formatCOP(v.monthAmount)}
+                        </strong>
+                      </span>
+                    </div>
+                  </div>
+                ) : (
+                  <div className="relative space-y-1">
+                    <span className="text-[11px] text-neutral-400 dark:text-neutral-500 block font-medium">
+                      Asignado en {activeMonth.label}
+                    </span>
+                    <p className="text-3xl font-bold text-[#131314] dark:text-white font-title tabular-nums tracking-tight">
+                      {formatCOP(v.monthAmount)}
+                    </p>
+                    {v.savedTotal > 0 && (
+                      <p className="text-[11px] text-neutral-500 dark:text-neutral-400 tabular-nums">
+                        En caja: <strong className="text-[#131314] dark:text-white">{formatCOP(v.savedTotal)}</strong>
+                      </p>
+                    )}
+                  </div>
+                )}
 
-                <div className="relative pt-3.5 border-t border-[#DFDEDE]/60 dark:border-white/10 flex items-center justify-between gap-2">
-                  <span className="text-[11px] text-neutral-500 dark:text-neutral-400 tabular-nums">
-                    12 meses:{' '}
-                    <strong className="text-[#131314] dark:text-white font-semibold">
-                      {formatCOP(v.total12M)}
-                    </strong>
-                  </span>
+                <div className="relative pt-3.5 border-t border-[#DFDEDE]/60 dark:border-white/10 flex items-center justify-between gap-2 flex-wrap">
+                  {v.hasGoal ? (
+                    <div className="flex items-center gap-1.5">
+                      {!v.hasDepositedThisMonth && v.monthAmount > 0 ? (
+                        <button
+                          type="button"
+                          onClick={() => handleQuickDepositMonth(v)}
+                          className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-[11px] font-bold bg-[#131314] text-white hover:bg-[#262629] dark:bg-[#FFFFFF] dark:text-[#131314] dark:hover:bg-[#EAEAEA] transition-all active:scale-95 cursor-pointer shadow-xs"
+                          title={`Agregar ${formatCOP(v.monthAmount)} (${v.percentage}% de ${activeMonth.label}) a "${v.name}"`}
+                        >
+                          <ArrowDownToLine className="w-3 h-3 stroke-[2.5]" aria-hidden="true" />
+                          <span>Agregar mes</span>
+                        </button>
+                      ) : v.hasDepositedThisMonth ? (
+                        <button
+                          type="button"
+                          onClick={() => openDepositModal(v)}
+                          className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-full text-[11px] font-bold bg-[#C1FF38] text-[#131314] hover:brightness-95 transition-all active:scale-95 cursor-pointer"
+                          title="Ver historial o agregar otro abono"
+                        >
+                          <Check className="w-3 h-3 stroke-[2.6]" aria-hidden="true" />
+                          <span>Mes abonado</span>
+                        </button>
+                      ) : null}
 
-                  <div className="flex items-center gap-1">
+                      <button
+                        type="button"
+                        onClick={() => openDepositModal(v)}
+                        className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-full text-[11px] font-semibold text-[#131314] dark:text-neutral-200 bg-[#F5F5F7] hover:bg-[#DFDEDE]/70 dark:bg-white/[0.07] dark:hover:bg-white/[0.14] transition-all active:scale-95 cursor-pointer"
+                        title="Registrar abono o ver historial de caja"
+                      >
+                        <Plus className="w-3 h-3 stroke-[2.5]" aria-hidden="true" />
+                        <span>Abono</span>
+                      </button>
+                    </div>
+                  ) : (
+                    <span className="text-[11px] text-neutral-500 dark:text-neutral-400 tabular-nums">
+                      12 meses:{' '}
+                      <strong className="text-[#131314] dark:text-white font-semibold">
+                        {formatCOP(v.total12M)}
+                      </strong>
+                    </span>
+                  )}
+
+                  <div className="flex items-center gap-1 ml-auto">
                     <button
                       type="button"
                       onClick={() => openEditVasija(v)}
@@ -2688,15 +2935,27 @@ export function FinanzasView() {
                       {vName.trim() || 'Nombre de tu Vasija'}
                     </div>
                     <div className="text-[11px] text-neutral-500 dark:text-neutral-400 tabular-nums">
-                      {activeMonth.label}:{' '}
-                      <strong className="text-[#131314] dark:text-white">
-                        {formatCOP(previewAmountCOP)}
-                      </strong>
+                      {vGoalEnabled && previewGoalAmountNum > 0 ? (
+                        <>
+                          Meta:{' '}
+                          <strong className="text-[#131314] dark:text-white">
+                            {formatCOP(previewGoalAmountNum)}
+                          </strong>{' '}
+                          en {formatGoalDuration(previewGoalMonthsSafe)}
+                        </>
+                      ) : (
+                        <>
+                          {activeMonth.label}:{' '}
+                          <strong className="text-[#131314] dark:text-white">
+                            {formatCOP(previewAmountCOP)}
+                          </strong>
+                        </>
+                      )}
                     </div>
                   </div>
                 </div>
                 <VasijaProgressRing
-                  percentage={Number.isFinite(vPercentage) ? vPercentage : 0}
+                  percentage={previewRingPct}
                   color={vColor === SOULMAR_PALETTE.perla ? SOULMAR_PALETTE.azulNiebla : vColor}
                   size={48}
                 />
@@ -2865,6 +3124,164 @@ export function FinanzasView() {
                 </div>
               </div>
 
+              {/* Meta Inteligente de Ahorro y Plazo (Estilo Apple Wallet) */}
+              <div className="p-4 rounded-[22px] bg-[#F5F5F7] dark:bg-white/[0.04] border border-[#DFDEDE]/70 dark:border-white/10 space-y-3.5">
+                <div className="flex items-center justify-between gap-3">
+                  <div className="flex items-center gap-2 min-w-0">
+                    <div className="w-7 h-7 rounded-xl bg-[#8DA9C3]/20 flex items-center justify-center text-[#131314] dark:text-[#8DA9C3] shrink-0">
+                      <Target className="w-3.5 h-3.5" aria-hidden="true" />
+                    </div>
+                    <div className="min-w-0">
+                      <span className="text-xs font-semibold text-[#131314] dark:text-neutral-100 block">
+                        Programar meta de ahorro
+                      </span>
+                      <span className="text-[10px] text-neutral-500 dark:text-neutral-400 block truncate">
+                        El círculo de la card mostrará tu % real hacia el 100%
+                      </span>
+                    </div>
+                  </div>
+
+                  <button
+                    type="button"
+                    role="switch"
+                    aria-checked={vGoalEnabled}
+                    onClick={() => setVGoalEnabled((prev) => !prev)}
+                    className={`w-11 h-6 rounded-full transition-colors p-0.5 shrink-0 cursor-pointer ${
+                      vGoalEnabled ? 'bg-[#16A34A] dark:bg-[#30D158]' : 'bg-[#D1D1D6] dark:bg-white/20'
+                    }`}
+                    aria-label="Activar meta de ahorro programada"
+                  >
+                    <span
+                      className={`block w-5 h-5 rounded-full bg-white shadow-sm transition-transform ${
+                        vGoalEnabled ? 'translate-x-5' : 'translate-x-0'
+                      }`}
+                    />
+                  </button>
+                </div>
+
+                {vGoalEnabled && (
+                  <div className="space-y-3.5 pt-1 border-t border-[#DFDEDE]/60 dark:border-white/10">
+                    {/* Monto objetivo COP */}
+                    <div className="space-y-2">
+                      <label
+                        htmlFor="vasija-goal-amount"
+                        className="text-[11px] font-semibold text-[#131314] dark:text-neutral-200 block"
+                      >
+                        ¿Cuánto quieres alcanzar? (COP)
+                      </label>
+                      <div className="flex items-center gap-2 px-3.5 py-2 rounded-2xl bg-white dark:bg-[#14141A] border border-[#DFDEDE] dark:border-white/12 focus-within:ring-2 focus-within:ring-[#8DA9C3]/50">
+                        <span className="text-sm font-bold text-neutral-400">$</span>
+                        <input
+                          id="vasija-goal-amount"
+                          type="text"
+                          inputMode="numeric"
+                          value={
+                            previewGoalAmountNum > 0
+                              ? previewGoalAmountNum.toLocaleString('es-CO')
+                              : vGoalAmount
+                          }
+                          onChange={(e) => setVGoalAmount(e.target.value.replace(/\D/g, ''))}
+                          placeholder="1.000.000"
+                          className="w-full bg-transparent text-sm font-bold tabular-nums text-[#131314] dark:text-white outline-none"
+                        />
+                        <span className="text-[10px] font-bold text-neutral-400">COP</span>
+                      </div>
+
+                      <div className="flex flex-wrap gap-1.5">
+                        {GOAL_AMOUNT_PRESETS.map((preset) => {
+                          const active = previewGoalAmountNum === preset.amount;
+                          return (
+                            <button
+                              key={preset.amount}
+                              type="button"
+                              onClick={() => setVGoalAmount(String(preset.amount))}
+                              className={`px-2.5 py-1 rounded-full text-[11px] font-bold tabular-nums transition-all cursor-pointer ${
+                                active
+                                  ? 'bg-[#131314] text-white dark:bg-[#FFFFFF] dark:text-[#131314]'
+                                  : 'bg-white dark:bg-white/[0.08] text-[#131314] dark:text-neutral-200 border border-[#DFDEDE]/80 dark:border-white/10 hover:bg-[#DFDEDE]/40'
+                              }`}
+                            >
+                              {preset.label}
+                            </button>
+                          );
+                        })}
+                      </div>
+                    </div>
+
+                    {/* Plazo en meses */}
+                    <div className="space-y-2">
+                      <div className="flex items-center justify-between gap-2">
+                        <span className="text-[11px] font-semibold text-[#131314] dark:text-neutral-200 flex items-center gap-1.5">
+                          <Clock className="w-3.5 h-3.5 text-neutral-400" aria-hidden="true" />
+                          ¿En cuánto tiempo?
+                        </span>
+                        <div className="inline-flex items-center p-0.5 rounded-full bg-white dark:bg-[#16161B] border border-[#DFDEDE] dark:border-white/15">
+                          <button
+                            type="button"
+                            onClick={() => setVGoalMonths((m) => Math.max(1, m - 1))}
+                            className="w-6 h-6 rounded-full flex items-center justify-center text-[#131314] dark:text-white hover:bg-[#F5F5F7] dark:hover:bg-white/10 cursor-pointer"
+                            aria-label="Restar 1 mes"
+                          >
+                            <Minus className="w-3 h-3" />
+                          </button>
+                          <span className="px-2.5 text-[11px] font-bold tabular-nums text-[#131314] dark:text-white">
+                            {formatGoalDuration(previewGoalMonthsSafe)}
+                          </span>
+                          <button
+                            type="button"
+                            onClick={() => setVGoalMonths((m) => Math.min(120, m + 1))}
+                            className="w-6 h-6 rounded-full flex items-center justify-center text-[#131314] dark:text-white hover:bg-[#F5F5F7] dark:hover:bg-white/10 cursor-pointer"
+                            aria-label="Sumar 1 mes"
+                          >
+                            <Plus className="w-3 h-3" />
+                          </button>
+                        </div>
+                      </div>
+
+                      <div className="flex flex-wrap gap-1.5">
+                        {GOAL_DURATION_PRESETS.map((preset) => {
+                          const active = previewGoalMonthsSafe === preset.months;
+                          return (
+                            <button
+                              key={preset.months}
+                              type="button"
+                              onClick={() => setVGoalMonths(preset.months)}
+                              className={`px-3 py-1 rounded-full text-[11px] font-bold transition-all cursor-pointer ${
+                                active
+                                  ? 'bg-[#131314] text-white dark:bg-[#FFFFFF] dark:text-[#131314]'
+                                  : 'bg-white dark:bg-white/[0.08] text-[#131314] dark:text-neutral-200 border border-[#DFDEDE]/80 dark:border-white/10 hover:bg-[#DFDEDE]/40'
+                              }`}
+                            >
+                              {preset.label}
+                            </button>
+                          );
+                        })}
+                      </div>
+                    </div>
+
+                    {/* Resumen inteligente de ritmo mensual */}
+                    {previewGoalAmountNum > 0 && (
+                      <div className="rounded-2xl bg-white/80 dark:bg-[#14141A]/90 border border-[#DFDEDE]/70 dark:border-white/10 px-3.5 py-2.5 text-[11px] space-y-1 tabular-nums">
+                        <div className="flex items-center justify-between gap-2">
+                          <span className="text-neutral-500 dark:text-neutral-400">
+                            Ritmo sugerido ({formatGoalDuration(previewGoalMonthsSafe)})
+                          </span>
+                          <strong className="text-[#131314] dark:text-white font-bold">
+                            {formatCOP(previewMonthlySuggested)}/mes
+                          </strong>
+                        </div>
+                        <div className="flex items-center justify-between gap-2 text-[10px] text-neutral-400">
+                          <span>Tu {vPercentage}% en {activeMonth.label} aporta</span>
+                          <span className="font-semibold text-neutral-600 dark:text-neutral-300">
+                            {formatCOP(previewAmountCOP)}
+                          </span>
+                        </div>
+                      </div>
+                    )}
+                  </div>
+                )}
+              </div>
+
               {/* Paleta 100% Oficial Soulmar (Primarios + Secundarios + Libre) */}
               <div className="space-y-3">
                 <div className="flex items-center justify-between">
@@ -3009,6 +3426,205 @@ export function FinanzasView() {
                 </button>
               </div>
             </form>
+          </div>
+        </div>
+      )}
+
+      {/* ======================================================================
+          MODAL 1B: CAJA DE AHORRO Y ABONOS DE LA VASIJA (Progreso en tiempo real)
+          ====================================================================== */}
+      {activeDepositVasija && (
+        <div
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="vasija-deposit-title"
+          className="fixed inset-0 m-0 z-[80] flex items-center justify-center p-4 bg-[#131314]/55 dark:bg-black/75 backdrop-blur-md animate-in fade-in duration-150"
+          onClick={(e) => {
+            if (e.target === e.currentTarget) setDepositModalVasijaId(null);
+          }}
+        >
+          <div className="w-full max-w-md bg-white/95 dark:bg-[#1C1C22]/95 backdrop-blur-2xl rounded-[30px] border border-[#DFDEDE] dark:border-white/15 shadow-[0_32px_80px_rgba(19,19,20,0.28)] overflow-hidden max-h-[90vh] flex flex-col animate-in zoom-in-95 duration-150">
+            <div className="px-6 py-4 border-b border-[#DFDEDE]/60 dark:border-white/10 flex items-center justify-between gap-3">
+              <div className="min-w-0">
+                <h3
+                  id="vasija-deposit-title"
+                  className="text-base font-bold text-[#131314] dark:text-white font-title truncate"
+                >
+                  Caja de {activeDepositVasija.name}
+                </h3>
+                <p className="text-[11px] text-neutral-500 dark:text-neutral-400 tabular-nums">
+                  {activeDepositVasija.hasGoal
+                    ? `${formatCOP(activeDepositVasija.savedTotal)} de ${formatCOP(activeDepositVasija.goalAmount)} · ${activeDepositVasija.goalProgressPct}%`
+                    : `Total en caja: ${formatCOP(activeDepositVasija.savedTotal)}`}
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setDepositModalVasijaId(null)}
+                className="w-8 h-8 rounded-full bg-[#F5F5F7] dark:bg-white/10 flex items-center justify-center text-neutral-500 hover:text-[#131314] dark:hover:text-white transition-colors cursor-pointer shrink-0"
+                aria-label="Cerrar modal de abonos"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+
+            <div className="p-6 space-y-5 overflow-y-auto">
+              {/* Estado visual del progreso hacia la meta */}
+              {activeDepositVasija.hasGoal && (
+                <div className="rounded-[22px] p-4 bg-[#F5F5F7] dark:bg-[#14141A] border border-[#DFDEDE]/80 dark:border-white/10 flex items-center justify-between gap-4">
+                  <div className="space-y-1 min-w-0 tabular-nums">
+                    <span className="text-[10px] font-bold uppercase tracking-wider text-neutral-400">
+                      Progreso de tu meta ({formatGoalDuration(activeDepositVasija.goalMonths)})
+                    </span>
+                    <p className="text-xl font-bold text-[#131314] dark:text-white font-title">
+                      {formatCOP(activeDepositVasija.savedTotal)}
+                    </p>
+                    <p className="text-[11px] text-neutral-500 dark:text-neutral-400">
+                      {activeDepositVasija.goalCompleted
+                        ? '¡Meta alcanzada al 100%!'
+                        : `Te faltan ${formatCOP(activeDepositVasija.remainingToGoal)} para el 100%`}
+                    </p>
+                  </div>
+                  <VasijaProgressRing
+                    percentage={activeDepositVasija.goalProgressPct}
+                    color={
+                      activeDepositVasija.goalCompleted
+                        ? '#16A34A'
+                        : activeDepositVasija.color === SOULMAR_PALETTE.perla
+                        ? SOULMAR_PALETTE.azulNiebla
+                        : activeDepositVasija.color
+                    }
+                    size={58}
+                  />
+                </div>
+              )}
+
+              {/* Formulario de nuevo abono */}
+              <form onSubmit={handleSaveCustomDeposit} className="space-y-3">
+                <div className="flex items-center justify-between gap-2">
+                  <label
+                    htmlFor="deposit-amount-input"
+                    className="text-xs font-semibold text-[#131314] dark:text-neutral-200"
+                  >
+                    Agregar ahorro a esta caja (COP)
+                  </label>
+                  {activeDepositVasija.monthAmount > 0 && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setDepositAmountInput(String(activeDepositVasija.monthAmount));
+                        setDepositNoteInput(
+                          `Aporte ${activeDepositVasija.percentage}% · ${activeMonth.label}`
+                        );
+                        setDepositError(null);
+                      }}
+                      className="text-[10px] font-bold text-[#067EFC] dark:text-[#8DA9C3] hover:underline cursor-pointer tabular-nums"
+                    >
+                      Usar {activeDepositVasija.percentage}% del mes ({formatCOP(activeDepositVasija.monthAmount)})
+                    </button>
+                  )}
+                </div>
+
+                <div className="flex items-center gap-2 px-4 py-3 rounded-2xl bg-[#F5F5F7] dark:bg-[#14141A] border border-[#DFDEDE] dark:border-white/12 focus-within:ring-2 focus-within:ring-[#8DA9C3]/50">
+                  <span className="text-lg font-bold text-neutral-400">$</span>
+                  <input
+                    id="deposit-amount-input"
+                    type="text"
+                    inputMode="numeric"
+                    value={
+                      depositAmountInput
+                        ? (parseInt(depositAmountInput.replace(/\D/g, ''), 10) || 0).toLocaleString(
+                            'es-CO'
+                          )
+                        : ''
+                    }
+                    onChange={(e) => {
+                      setDepositAmountInput(e.target.value.replace(/\D/g, ''));
+                      setDepositError(null);
+                    }}
+                    placeholder="500.000"
+                    className="w-full bg-transparent text-lg font-bold tabular-nums text-[#131314] dark:text-white outline-none"
+                  />
+                  <span className="text-xs font-bold text-neutral-400">COP</span>
+                </div>
+
+                <input
+                  type="text"
+                  value={depositNoteInput}
+                  onChange={(e) => setDepositNoteInput(e.target.value)}
+                  placeholder="Nota opcional (Ej: Aporte mensual o extra)"
+                  className="w-full px-4 py-2.5 rounded-2xl bg-[#F5F5F7] dark:bg-[#14141A] border border-[#DFDEDE] dark:border-white/12 text-xs text-[#131314] dark:text-white outline-none focus:ring-2 focus:ring-[#8DA9C3]/50"
+                />
+
+                {depositError && (
+                  <p role="alert" className="text-xs font-semibold text-rose-600 dark:text-rose-400">
+                    {depositError}
+                  </p>
+                )}
+
+                <button
+                  type="submit"
+                  className="w-full py-2.5 rounded-full text-xs font-bold bg-[#131314] hover:bg-[#262629] text-white dark:bg-[#FFFFFF] dark:text-[#131314] dark:hover:bg-[#EAEAEA] shadow-sm active:scale-[0.98] transition-all cursor-pointer"
+                >
+                  Agregar a {activeDepositVasija.name}
+                </button>
+              </form>
+
+              {/* Historial de abonos en esta vasija */}
+              <div className="space-y-2 pt-2 border-t border-[#DFDEDE]/60 dark:border-white/10">
+                <span className="text-[10px] font-bold uppercase tracking-wider text-neutral-400 block">
+                  Historial de aportes ({activeDepositVasija.deposits.length})
+                </span>
+                {activeDepositVasija.deposits.length === 0 ? (
+                  <p className="text-xs text-neutral-400 py-3 text-center">
+                    Aún no has agregado abonos a esta caja.
+                  </p>
+                ) : (
+                  <div className="space-y-1.5 max-h-44 overflow-y-auto pr-1">
+                    {activeDepositVasija.deposits.map((dep) => (
+                      <div
+                        key={dep.id}
+                        className="flex items-center justify-between gap-2 px-3 py-2 rounded-2xl bg-[#F5F5F7]/80 dark:bg-white/[0.04] border border-[#DFDEDE]/50 dark:border-white/8"
+                      >
+                        <div className="min-w-0">
+                          <p className="text-xs font-semibold text-[#131314] dark:text-white truncate">
+                            {dep.note || 'Aporte a vasija'}
+                          </p>
+                          <p className="text-[10px] text-neutral-400 tabular-nums">
+                            {formatShortDate(dep.date)}
+                          </p>
+                        </div>
+                        <div className="flex items-center gap-2 shrink-0">
+                          <span className="text-xs font-bold text-[#16A34A] dark:text-[#30D158] tabular-nums">
+                            +{formatCOP(dep.amount)}
+                          </span>
+                          <button
+                            type="button"
+                            onClick={() =>
+                              requestConfirm({
+                                title: 'Retirar abono',
+                                itemName: `${formatCOP(dep.amount)} de ${activeDepositVasija.name}`,
+                                description:
+                                  'Se descontará este abono del ahorro acumulado y se recalculará el % de progreso de tu meta.',
+                                confirmLabel: 'Retirar abono',
+                                cancelLabel: 'Cancelar',
+                                tone: 'danger',
+                                onConfirm: () =>
+                                  deleteVasijaDeposit(activeDepositVasija.id, dep.id),
+                              })
+                            }
+                            aria-label="Eliminar abono"
+                            className="w-6 h-6 rounded-full flex items-center justify-center text-neutral-400 hover:text-rose-500 hover:bg-rose-500/10 cursor-pointer"
+                          >
+                            <Trash2 className="w-3 h-3" />
+                          </button>
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                )}
+              </div>
+            </div>
           </div>
         </div>
       )}
