@@ -515,6 +515,7 @@ export function FinanzasView() {
     requestConfirm,
     showToast,
     profiles,
+    currentUser,
   } = useSoulmar();
 
   // Live Analytics Feed (misma fuente SSE en milisegundos que la pestaña Analytics)
@@ -560,6 +561,7 @@ export function FinanzasView() {
   const [eDate, setEDate] = useState(getBogotaDateString());
   const [eNotes, setENotes] = useState('');
   const [eRecurring, setERecurring] = useState(false);
+  const [ePaidBy, setEPaidBy] = useState<string>(currentUser?.id || 'rich-moshe');
   const [eError, setEError] = useState<string | null>(null);
 
   const revisionRef = useRef<number>(0);
@@ -775,12 +777,14 @@ export function FinanzasView() {
       if (expenseTypeFilter === 'recurring' && !e.isRecurring) return false;
       if (expenseTypeFilter === 'oneoff' && e.isRecurring) return false;
       if (q) {
-        const hay = `${e.title} ${e.notes || ''}`.toLowerCase();
+        const payerName =
+          profiles.find((p) => p.id === (e.paidBy || e.createdBy))?.name || '';
+        const hay = `${e.title} ${e.notes || ''} ${payerName}`.toLowerCase();
         if (!hay.includes(q)) return false;
       }
       return true;
     });
-  }, [monthExpenses, expenseCategoryFilter, expenseTypeFilter, expenseSearch]);
+  }, [monthExpenses, expenseCategoryFilter, expenseTypeFilter, expenseSearch, profiles]);
 
   const grossIncome = activeMonth.revenue;
   const sessionsCount = activeMonth.count;
@@ -978,6 +982,7 @@ export function FinanzasView() {
     setEDate(today.startsWith(activeMonthKey) ? today : `${activeMonthKey}-01`);
     setENotes('');
     setERecurring(false);
+    setEPaidBy(currentUser?.id || profiles[0]?.id || 'rich-moshe');
     setEError(null);
     setOpenPopover(null);
     setIsExpenseModalOpen(true);
@@ -991,6 +996,7 @@ export function FinanzasView() {
     setEDate(exp.date);
     setENotes(exp.notes || '');
     setERecurring(Boolean(exp.isRecurring));
+    setEPaidBy(exp.paidBy || exp.createdBy || currentUser?.id || 'rich-moshe');
     setEError(null);
     setOpenPopover(null);
     setIsExpenseModalOpen(true);
@@ -1017,6 +1023,7 @@ export function FinanzasView() {
         date: eDate,
         notes: eNotes,
         isRecurring: eRecurring,
+        paidBy: ePaidBy,
       });
     } else {
       addFinanceExpense({
@@ -1026,6 +1033,7 @@ export function FinanzasView() {
         date: eDate,
         notes: eNotes,
         isRecurring: eRecurring,
+        paidBy: ePaidBy,
       });
     }
     setIsExpenseModalOpen(false);
@@ -1054,6 +1062,7 @@ export function FinanzasView() {
         date: defaultDate,
         notes: tpl.notes,
         isRecurring: true,
+        paidBy: tpl.paidBy || tpl.createdBy,
       });
     });
     showToast(
@@ -1082,10 +1091,11 @@ export function FinanzasView() {
       ),
       ['Saldo libre sin asignar', `${unallocatedPct}%`, unallocatedAmount, '', 'Disponible'].map(esc).join(','),
       '',
-      ['LIBRO DE GASTOS DEL MES', 'FECHA', 'CATEGORÍA', 'VALOR (COP)', 'NOTAS'].map(esc).join(','),
+      ['LIBRO DE GASTOS DEL MES', 'FECHA', 'CATEGORÍA', 'RESPONSABLE DE PAGO', 'VALOR (COP)', 'NOTAS'].map(esc).join(','),
       ...monthExpenses.map((exp) => {
         const cat = EXPENSE_CATEGORIES.find((c) => c.id === exp.category)?.label || exp.category;
-        return [exp.title, exp.date, cat, exp.amount, exp.notes || ''].map(esc).join(',');
+        const payer = profiles.find((p) => p.id === (exp.paidBy || exp.createdBy))?.name || '';
+        return [exp.title, exp.date, cat, payer, exp.amount, exp.notes || ''].map(esc).join(',');
       }),
     ];
 
@@ -2233,7 +2243,7 @@ export function FinanzasView() {
                       {filteredMonthExpenses.map((exp) => {
                         const catMeta =
                           EXPENSE_CATEGORIES.find((c) => c.id === exp.category) || EXPENSE_CATEGORIES[5];
-                        const author = profiles.find((p) => p.id === exp.createdBy);
+                        const payer = profiles.find((p) => p.id === (exp.paidBy || exp.createdBy));
                         const isCatHighlighted = hoveredExpenseCategoryId === exp.category;
                         return (
                           <div
@@ -2266,11 +2276,28 @@ export function FinanzasView() {
                                     </span>
                                   )}
                                 </div>
-                                <p className="text-[11px] text-neutral-400 dark:text-neutral-500 mt-0.5 truncate">
-                                  {formatShortDate(exp.date)}
-                                  {author ? ` · ${author.name}` : ''}
-                                  {exp.notes ? ` · ${exp.notes}` : ''}
-                                </p>
+                                <div className="flex items-center gap-1.5 text-[11px] text-neutral-400 dark:text-neutral-500 mt-1 min-w-0">
+                                  <span className="shrink-0">{formatShortDate(exp.date)}</span>
+                                  {payer && (
+                                    <>
+                                      <span aria-hidden="true">·</span>
+                                      <span className="inline-flex items-center gap-1 font-medium text-neutral-600 dark:text-neutral-300 shrink-0">
+                                        <img
+                                          src={payer.avatarUrl}
+                                          alt={payer.name}
+                                          className="w-4 h-4 rounded-full object-cover border border-black/10 dark:border-white/15 shrink-0 bg-white"
+                                        />
+                                        <span>Paga: {payer.name}</span>
+                                      </span>
+                                    </>
+                                  )}
+                                  {exp.notes && (
+                                    <>
+                                      <span aria-hidden="true">·</span>
+                                      <span className="truncate">{exp.notes}</span>
+                                    </>
+                                  )}
+                                </div>
                               </div>
                             </div>
 
@@ -2953,7 +2980,7 @@ export function FinanzasView() {
             if (e.target === e.currentTarget) setIsExpenseModalOpen(false);
           }}
         >
-          <div className="w-full max-w-md bg-white/95 dark:bg-[#1C1C22]/95 backdrop-blur-2xl rounded-[30px] border border-[#DFDEDE] dark:border-white/15 shadow-[0_32px_80px_rgba(19,19,20,0.28)] overflow-visible max-h-[92vh] flex flex-col animate-in zoom-in-95 duration-150">
+          <div className="w-full max-w-lg bg-white/95 dark:bg-[#1C1C22]/95 backdrop-blur-2xl rounded-[30px] border border-[#DFDEDE] dark:border-white/15 shadow-[0_32px_80px_rgba(19,19,20,0.28)] overflow-visible max-h-[92vh] flex flex-col animate-in zoom-in-95 duration-150">
             <div className="px-6 py-4 border-b border-[#DFDEDE]/60 dark:border-white/10 flex items-center justify-between">
               <div>
                 <h3
@@ -3106,6 +3133,50 @@ export function FinanzasView() {
                   placeholder="Ej: Factura #1042 · Tarjeta Soulmar"
                   className="w-full px-4 py-2.5 rounded-2xl bg-[#F5F5F7] dark:bg-[#14141A] border border-[#DFDEDE] dark:border-white/12 text-xs text-[#131314] dark:text-white outline-none focus:ring-2 focus:ring-[#8DA9C3]/50"
                 />
+              </div>
+
+              {/* Responsable del pago (estilo idéntico a Responsable de Producción) */}
+              <div className="space-y-1.5">
+                <span className="text-[11px] font-semibold tracking-wider uppercase text-neutral-400 dark:text-neutral-500 px-1 block">
+                  Responsable del pago
+                </span>
+
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                  {profiles.map((p) => {
+                    const isSelected = ePaidBy === p.id;
+                    return (
+                      <button
+                        key={p.id}
+                        type="button"
+                        onClick={() => setEPaidBy(p.id)}
+                        className={`p-2.5 rounded-2xl border flex items-center gap-3 transition-all cursor-pointer text-left ${
+                          isSelected
+                            ? 'border-[#131314] dark:border-white bg-white dark:bg-[#2C2C2E] shadow-sm font-semibold'
+                            : 'border-black/[0.06] dark:border-white/[0.08] bg-[#F5F5F7]/80 dark:bg-white/[0.03] hover:bg-white dark:hover:bg-white/[0.06]'
+                        }`}
+                      >
+                        <img
+                          src={p.avatarUrl}
+                          alt={p.name}
+                          className="w-8 h-8 rounded-full object-cover border border-black/10 dark:border-white/10 shrink-0 bg-white"
+                        />
+                        <div className="min-w-0 flex-1">
+                          <div className="text-[13px] font-semibold text-[#131314] dark:text-white truncate">
+                            {p.name}
+                          </div>
+                          <div className="text-[10px] text-neutral-400 dark:text-neutral-500 truncate">
+                            {p.id === 'rich-moshe' ? 'Admin / Productor' : 'Doctora / Clínica'}
+                          </div>
+                        </div>
+                        {isSelected && (
+                          <div className="w-5 h-5 rounded-full bg-[#131314] dark:bg-white text-white dark:text-[#131314] flex items-center justify-center shrink-0 shadow-2xs">
+                            <Check className="w-3 h-3 stroke-[2.5]" />
+                          </div>
+                        )}
+                      </button>
+                    );
+                  })}
+                </div>
               </div>
 
               {/* Switch iOS: Gasto fijo mensual */}

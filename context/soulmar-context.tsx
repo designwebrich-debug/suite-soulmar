@@ -2434,6 +2434,7 @@ export function SoulmarProvider({ children }: { children: React.ReactNode }) {
         date: data.date || getBogotaDateString(),
         notes: data.notes?.trim() || '',
         isRecurring: Boolean(data.isRecurring),
+        paidBy: data.paidBy || currentUser?.id || 'mariana-caicedo',
         createdBy: currentUser?.id || 'mariana-caicedo',
         createdAt: new Date().toISOString(),
       };
