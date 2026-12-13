@@ -1,9 +1,10 @@
 'use client';
 
-import React, { useState, useRef, useEffect } from 'react';
+import React, { useState, useRef, useEffect, useCallback, useMemo } from 'react';
 import { useSoulmar } from '@/context/soulmar-context';
 import { STAGES, INITIAL_CHANNELS } from '@/lib/constants';
 import { StageId } from '@/types/soulmar';
+import { SoulmarAnalyticsPayload } from '@/lib/analytics-types';
 import { SocialChannelCards } from './SocialChannelCards';
 import {
   ChevronLeft,
@@ -45,12 +46,21 @@ interface CalendarEntry {
   assigneeId: string;
 }
 
+interface WebAppointmentEntry {
+  id: string;
+  dateStr: string;
+  time: string;
+  reason: string;
+  patientName: string;
+}
+
 export function CalendarView() {
   const {
     currentUser,
     fichas,
     profiles,
     openFicha,
+    setActiveTab,
     filterStage,
     setFilterStage,
     filterChannel,
@@ -64,6 +74,122 @@ export function CalendarView() {
     openCreateEventModal,
     requestConfirm,
   } = useSoulmar();
+
+  // Live Confirmed Patient Appointments from soulmar.org (/api/analytics + SSE)
+  const [analytics, setAnalytics] = useState<SoulmarAnalyticsPayload | null>(null);
+  const [webStreamConnected, setWebStreamConnected] = useState<boolean>(false);
+  const analyticsRevisionRef = useRef<number>(0);
+
+  const fetchWebAppointments = useCallback(async () => {
+    try {
+      const res = await fetch('/api/analytics', { method: 'GET', cache: 'no-store' });
+      const json = await res.json();
+      if (res.ok && json?.ok) {
+        const payload = json as SoulmarAnalyticsPayload;
+        setAnalytics(payload);
+        if (typeof payload.revision === 'number' && payload.revision > analyticsRevisionRef.current) {
+          analyticsRevisionRef.current = payload.revision;
+        }
+      }
+    } catch {
+      // Non-fatal; editorial calendar continues normally
+    }
+  }, []);
+
+  useEffect(() => {
+    let active = true;
+    let eventSource: EventSource | null = null;
+    let reconnectTimer: number | null = null;
+
+    const closeStream = () => {
+      if (reconnectTimer) {
+        window.clearTimeout(reconnectTimer);
+        reconnectTimer = null;
+      }
+      if (eventSource) {
+        eventSource.close();
+        eventSource = null;
+      }
+      setWebStreamConnected(false);
+    };
+
+    const connectStream = () => {
+      if (!active || document.visibilityState !== 'visible') return;
+      closeStream();
+
+      const es = new EventSource(`/api/analytics/stream?since=${analyticsRevisionRef.current}`);
+      eventSource = es;
+
+      es.onopen = () => {
+        if (active) setWebStreamConnected(true);
+      };
+
+      es.addEventListener('analytics', (evt) => {
+        if (!active) return;
+        try {
+          const payload = JSON.parse((evt as MessageEvent).data) as SoulmarAnalyticsPayload;
+          if (payload && payload.ok) {
+            if (typeof payload.revision === 'number') {
+              analyticsRevisionRef.current = Math.max(analyticsRevisionRef.current, payload.revision);
+            }
+            setAnalytics(payload);
+          }
+        } catch {
+          // ignore malformed event
+        }
+      });
+
+      es.onerror = () => {
+        if (!active) return;
+        closeStream();
+        reconnectTimer = window.setTimeout(() => {
+          if (active && document.visibilityState === 'visible') {
+            connectStream();
+          }
+        }, 3000);
+      };
+    };
+
+    fetchWebAppointments();
+    connectStream();
+
+    const handleVisibility = () => {
+      if (document.visibilityState === 'visible') {
+        fetchWebAppointments();
+        connectStream();
+      } else {
+        closeStream();
+      }
+    };
+
+    const fallbackInterval = window.setInterval(() => {
+      if (document.visibilityState === 'visible') {
+        fetchWebAppointments();
+      }
+    }, 30000);
+
+    document.addEventListener('visibilitychange', handleVisibility);
+    return () => {
+      active = false;
+      closeStream();
+      window.clearInterval(fallbackInterval);
+      document.removeEventListener('visibilitychange', handleVisibility);
+    };
+  }, [fetchWebAppointments]);
+
+  const confirmedWebAppointments = useMemo<WebAppointmentEntry[]>(() => {
+    const items = analytics?.timelineItems || [];
+    return items
+      .filter((item) => item.status === 'confirmed' && Boolean(item.date))
+      .map((item, idx) => ({
+        id: `web-appt-${item.date}-${item.time}-${idx}`,
+        dateStr: item.date,
+        time: item.time || '',
+        reason: item.reason?.trim() || 'Sesión psicológica',
+        patientName: item.patientName?.trim() || 'Paciente web',
+      }))
+      .sort((a, b) => a.dateStr.localeCompare(b.dateStr) || a.time.localeCompare(b.time));
+  }, [analytics]);
 
   // Calendar Mode: 'mes' | 'agenda' | 'ano'
   const [calendarMode, setCalendarMode] = useState<'mes' | 'agenda' | 'ano'>('mes');
@@ -211,9 +337,18 @@ export function CalendarView() {
 
   const monthNameCapitalized = monthName.charAt(0).toUpperCase() + monthName.slice(1);
 
-  // Group entries for the selected day (if a day is selected)
+  // Group entries & confirmed web appointments for active month / selected day
+  const currentMonthPrefix = `${currentYear}-${String(currentMonth + 1).padStart(2, '0')}`;
+  const currentMonthAppointments = useMemo(
+    () => confirmedWebAppointments.filter((a) => a.dateStr.startsWith(currentMonthPrefix)),
+    [confirmedWebAppointments, currentMonthPrefix]
+  );
+
   const selectedDayEntries = selectedDateStr
     ? filteredEntries.filter((e) => e.dateStr === selectedDateStr)
+    : [];
+  const selectedDayAppointments = selectedDateStr
+    ? confirmedWebAppointments.filter((a) => a.dateStr === selectedDateStr)
     : [];
 
   return (
@@ -221,11 +356,29 @@ export function CalendarView() {
       {/* Top Header: Title, View Switcher & Navigation */}
       <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 pb-2 border-b border-black/5">
         <div>
-          <h2 className="text-2xl font-bold tracking-tight text-black">
-            Calendario Editorial
-          </h2>
+          <div className="flex items-center gap-2.5 flex-wrap">
+            <h2 className="text-2xl font-bold tracking-tight text-black">
+              Calendario Editorial
+            </h2>
+            <button
+              type="button"
+              onClick={() => setActiveTab('analytics')}
+              className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-bold bg-[#FFC876] text-[#131314] border border-[#EAB25E]/80 shadow-2xs hover:brightness-95 transition-all cursor-pointer"
+              title="Citas confirmadas desde soulmar.org sincronizadas en tiempo real · Clic para abrir Analytics"
+            >
+              <span
+                className={`w-1.5 h-1.5 rounded-full bg-[#131314] ${
+                  webStreamConnected ? 'animate-pulse' : 'opacity-60'
+                }`}
+              />
+              <span>
+                {currentMonthAppointments.length}{' '}
+                {currentMonthAppointments.length === 1 ? 'cita web' : 'citas web'}
+              </span>
+            </button>
+          </div>
           <p className="text-xs text-neutral-500 mt-0.5">
-            Programación y publicaciones reales en tiempo operativo (America/Bogota)
+            Programación editorial y citas confirmadas de pacientes desde soulmar.org en tiempo real
           </p>
         </div>
 
@@ -644,8 +797,20 @@ export function CalendarView() {
               const isToday = cellDateStr === todayStr;
               const isSelected = cellDateStr === selectedDateStr;
 
-              // Entries for this cell
+              // Entries & confirmed web appointments for this cell
               const dayEntries = filteredEntries.filter((e) => e.dateStr === cellDateStr);
+              const dayAppointments = confirmedWebAppointments.filter((a) => a.dateStr === cellDateStr);
+              const totalDayItems = dayEntries.length + dayAppointments.length;
+
+              // Prioritize showing at least 1 confirmed web appointment (Soulmar Yellow) + 1 editorial entry when both exist
+              const visibleAppointments =
+                dayEntries.length > 0 ? dayAppointments.slice(0, 1) : dayAppointments.slice(0, 2);
+              const remainingSlots = Math.max(0, 2 - visibleAppointments.length);
+              const visibleEntries = dayEntries.slice(0, remainingSlots);
+              const hiddenCount = Math.max(
+                0,
+                totalDayItems - (visibleAppointments.length + visibleEntries.length)
+              );
 
               return (
                 <div
@@ -654,6 +819,8 @@ export function CalendarView() {
                   className={`h-24 sm:h-28 p-2 rounded-2xl transition-all cursor-pointer flex flex-col justify-between overflow-hidden relative group ${
                     isSelected
                       ? 'bg-white dark:bg-[#202028] border-2 border-neutral-900/80 dark:border-white/80 shadow-xs'
+                      : dayAppointments.length > 0
+                      ? 'bg-[#FFC876]/[0.14] hover:bg-[#FFC876]/[0.22] dark:bg-[#FFC876]/[0.10] dark:hover:bg-[#FFC876]/[0.16] border border-[#FFC876]/60 dark:border-[#FFC876]/45 shadow-[0_1px_3px_rgba(255,200,118,0.12)]'
                       : 'bg-[#F8F9FA] hover:bg-white dark:bg-[#1c1c24] dark:hover:bg-[#22222c] border border-black/[0.07] dark:border-white/[0.08] hover:border-black/25 dark:hover:border-white/25 shadow-[0_1px_3px_rgba(0,0,0,0.02)]'
                   }`}
                 >
@@ -670,16 +837,43 @@ export function CalendarView() {
                     >
                       {dayNum}
                     </span>
-                    {dayEntries.length > 0 && (
-                      <span className="text-[10px] font-bold px-1.5 py-0.5 rounded-full bg-black/[0.05] dark:bg-white/[0.1] text-neutral-600 dark:text-neutral-300">
-                        {dayEntries.length}
-                      </span>
-                    )}
+                    <div className="flex items-center gap-1">
+                      {dayAppointments.length > 0 && (
+                        <span
+                          className="w-2 h-2 rounded-full bg-[#FFC876] ring-2 ring-[#FFC876]/30"
+                          title={`${dayAppointments.length} cita${dayAppointments.length === 1 ? '' : 's'} web confirmada${dayAppointments.length === 1 ? '' : 's'}`}
+                        />
+                      )}
+                      {totalDayItems > 0 && (
+                        <span className="text-[10px] font-bold px-1.5 py-0.5 rounded-full bg-black/[0.05] dark:bg-white/[0.1] text-neutral-600 dark:text-neutral-300">
+                          {totalDayItems}
+                        </span>
+                      )}
+                    </div>
                   </div>
 
-                  {/* Badges for entries in this day */}
+                  {/* Badges for confirmed web appointments (Amarillo Soulmar #FFC876) & editorial entries */}
                   <div className="overflow-y-auto space-y-1 my-1">
-                    {dayEntries.slice(0, 2).map((item, entryIdx) => (
+                    {visibleAppointments.map((appt) => (
+                      <div
+                        key={appt.id}
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          setSelectedDateStr(cellDateStr);
+                        }}
+                        className="px-1.5 py-0.5 rounded text-[10px] truncate font-semibold flex items-center gap-1 cursor-pointer transition-transform hover:scale-102 bg-[#FFC876] text-[#131314] border border-[#EAB25E]/80 shadow-2xs"
+                        title={`Cita web confirmada · ${appt.patientName} · ${appt.time} · ${appt.reason}`}
+                      >
+                        <span className="uppercase text-[8.5px] font-extrabold font-mono shrink-0">
+                          CITA
+                        </span>
+                        <span className="truncate">
+                          {appt.time ? `${appt.time} · ` : ''}
+                          {appt.patientName}
+                        </span>
+                      </div>
+                    ))}
+                    {visibleEntries.map((item, entryIdx) => (
                       <div
                         key={`${item.fichaId}-${item.channelId}-${entryIdx}`}
                         onClick={(e) => {
@@ -699,9 +893,9 @@ export function CalendarView() {
                         <span className="truncate">{item.title}</span>
                       </div>
                     ))}
-                    {dayEntries.length > 2 && (
-                      <span className="text-[10px] text-neutral-400 dark:text-neutral-500 block text-right font-semibold">
-                        +{dayEntries.length - 2} más
+                    {hiddenCount > 0 && (
+                      <span className="text-[10px] text-neutral-500 dark:text-neutral-400 block text-right font-semibold">
+                        +{hiddenCount} más
                       </span>
                     )}
                   </div>
@@ -716,9 +910,20 @@ export function CalendarView() {
               <div className="flex items-center gap-2.5 flex-wrap">
                 <h4 className="text-xs font-bold uppercase tracking-wider text-black dark:text-white">
                   {selectedDateStr ? (
-                    <>Detalle del {formatLongDate(selectedDateStr)} ({selectedDayEntries.length} entrega{selectedDayEntries.length === 1 ? '' : 's'})</>
+                    <>
+                      Detalle del {formatLongDate(selectedDateStr)} (
+                      {selectedDayEntries.length + selectedDayAppointments.length}{' '}
+                      {selectedDayEntries.length + selectedDayAppointments.length === 1
+                        ? 'evento'
+                        : 'eventos'}
+                      )
+                    </>
                   ) : (
-                    <>Próximas entregas de {monthNameCapitalized} ({filteredEntries.length} en total)</>
+                    <>
+                      Actividad de {monthNameCapitalized} ({filteredEntries.length} editoriales ·{' '}
+                      {currentMonthAppointments.length}{' '}
+                      {currentMonthAppointments.length === 1 ? 'cita web' : 'citas web'})
+                    </>
                   )}
                 </h4>
                 {selectedDateStr && (
@@ -744,79 +949,129 @@ export function CalendarView() {
               )}
             </div>
 
-            {(selectedDateStr ? selectedDayEntries : filteredEntries).length === 0 ? (
-              <p className="text-xs text-neutral-400 italic">
-                {selectedDateStr
-                  ? 'No hay publicaciones programadas ni realizadas en esta fecha.'
-                  : 'No hay entregas para este mes.'}
-              </p>
-            ) : (
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                {(selectedDateStr ? selectedDayEntries : filteredEntries.slice(0, 6)).map((item, idx) => (
-                  <div
-                    key={`${item.fichaId}-${item.channelId}-${idx}`}
-                    onClick={() => openFicha(item.fichaId)}
-                    className="p-3.5 rounded-xl bg-white dark:bg-[#1e1e24] border border-neutral-200 dark:border-white/[0.08] flex items-start justify-between gap-3 hover:border-black dark:hover:border-white/30 transition-colors cursor-pointer group shadow-2xs"
-                  >
-                    <div>
-                      <div className="flex items-center gap-2 mb-1">
-                        <span className="text-[10px] font-mono font-bold uppercase tracking-wider px-2 py-0.5 rounded-full bg-neutral-100 text-neutral-800">
-                          {item.channelId}
-                        </span>
-                        {item.isPublished ? (
-                          <span className="text-[10px] font-bold text-purple-700 bg-purple-50 px-2 py-0.5 rounded-full">
-                            Publicado
+            {(() => {
+              const drawerAppointments = selectedDateStr
+                ? selectedDayAppointments
+                : currentMonthAppointments;
+              const drawerEntries = selectedDateStr
+                ? selectedDayEntries
+                : filteredEntries.slice(0, 6);
+
+              if (drawerAppointments.length === 0 && drawerEntries.length === 0) {
+                return (
+                  <p className="text-xs text-neutral-400 italic">
+                    {selectedDateStr
+                      ? 'No hay publicaciones ni citas web confirmadas en esta fecha.'
+                      : 'No hay entregas ni citas web confirmadas para este mes.'}
+                  </p>
+                );
+              }
+
+              return (
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                  {/* Citas Web Confirmadas (Amarillo Soulmar #FFC876) */}
+                  {drawerAppointments.map((appt) => (
+                    <div
+                      key={appt.id}
+                      onClick={() => setActiveTab('analytics')}
+                      className="p-3.5 rounded-xl bg-[#FFC876]/20 dark:bg-[#FFC876]/12 border border-[#FFC876]/80 dark:border-[#FFC876]/45 flex items-start justify-between gap-3 hover:border-[#E5A94E] dark:hover:border-[#FFC876] transition-colors cursor-pointer group shadow-2xs"
+                    >
+                      <div className="min-w-0">
+                        <div className="flex items-center gap-2 mb-1 flex-wrap">
+                          <span className="text-[10px] font-mono font-extrabold uppercase tracking-wider px-2 py-0.5 rounded-full bg-[#FFC876] text-[#131314]">
+                            CITA WEB
                           </span>
-                        ) : (
-                          <span className="text-[10px] font-medium text-blue-700 bg-blue-50 px-2 py-0.5 rounded-full flex items-center gap-1">
+                          <span className="text-[10px] font-semibold text-[#131314] dark:text-[#FFC876] bg-[#FFC876]/30 dark:bg-[#FFC876]/20 px-2 py-0.5 rounded-full inline-flex items-center gap-1">
                             <Clock className="w-3 h-3" />
-                            {item.time || 'Programado'}
+                            {appt.time || 'Confirmada'}
                           </span>
+                          {!selectedDateStr && (
+                            <span className="text-[10px] font-medium text-neutral-500 dark:text-neutral-400">
+                              {formatShortDate(appt.dateStr)}
+                            </span>
+                          )}
+                        </div>
+                        <h5 className="font-bold text-xs text-[#131314] dark:text-white group-hover:underline truncate">
+                          {appt.patientName} · {appt.reason}
+                        </h5>
+                        <span className="text-[10px] text-neutral-500 dark:text-neutral-400 mt-1 block">
+                          Agendada desde soulmar.org · Confirmada
+                        </span>
+                      </div>
+
+                      <span className="px-2 py-0.5 rounded-full text-[10px] font-bold uppercase tracking-wider shrink-0 bg-[#FFC876] text-[#131314]">
+                        Confirmada
+                      </span>
+                    </div>
+                  ))}
+
+                  {/* Entregas Editoriales */}
+                  {drawerEntries.map((item, idx) => (
+                    <div
+                      key={`${item.fichaId}-${item.channelId}-${idx}`}
+                      onClick={() => openFicha(item.fichaId)}
+                      className="p-3.5 rounded-xl bg-white dark:bg-[#1e1e24] border border-neutral-200 dark:border-white/[0.08] flex items-start justify-between gap-3 hover:border-black dark:hover:border-white/30 transition-colors cursor-pointer group shadow-2xs"
+                    >
+                      <div>
+                        <div className="flex items-center gap-2 mb-1">
+                          <span className="text-[10px] font-mono font-bold uppercase tracking-wider px-2 py-0.5 rounded-full bg-neutral-100 text-neutral-800">
+                            {item.channelId}
+                          </span>
+                          {item.isPublished ? (
+                            <span className="text-[10px] font-bold text-purple-700 bg-purple-50 px-2 py-0.5 rounded-full">
+                              Publicado
+                            </span>
+                          ) : (
+                            <span className="text-[10px] font-medium text-blue-700 bg-blue-50 px-2 py-0.5 rounded-full flex items-center gap-1">
+                              <Clock className="w-3 h-3" />
+                              {item.time || 'Programado'}
+                            </span>
+                          )}
+                        </div>
+                        <h5 className="font-semibold text-xs text-black group-hover:underline">
+                          {item.title}
+                        </h5>
+                        <span className="text-[10px] text-neutral-400 mt-1 block">
+                          Ficha #{item.fichaId}
+                        </span>
+                      </div>
+
+                      <div className="flex items-center gap-2 shrink-0">
+                        <span
+                          className="px-2 py-0.5 rounded-full text-[10px] font-bold uppercase tracking-wider shrink-0"
+                          style={{
+                            backgroundColor: STAGES[item.stage].badgeBg,
+                            color: STAGES[item.stage].textColor,
+                          }}
+                        >
+                          {STAGES[item.stage].name}
+                        </span>
+                        {!item.isPublished && (!currentUser || item.assigneeId === currentUser.id) && (
+                          <button
+                            type="button"
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              requestConfirm({
+                                title: '¿Retirar del calendario?',
+                                itemName: item.title,
+                                description: 'Se eliminará esta fecha programada del calendario y la agenda.',
+                                confirmLabel: 'Retirar',
+                                onConfirm: () => removeChannelSchedule(item.fichaId, item.channelId),
+                              });
+                            }}
+                            className="w-7 h-7 rounded-lg bg-black/[0.03] dark:bg-white/[0.05] hover:bg-rose-50 dark:hover:bg-rose-950/40 text-neutral-400 hover:text-rose-600 dark:hover:text-rose-400 flex items-center justify-center transition-all cursor-pointer opacity-70 group-hover:opacity-100"
+                            title="Retirar entrega del calendario"
+                            aria-label={`Retirar entrega de ${item.title}`}
+                          >
+                            <Trash2 className="w-3.5 h-3.5" />
+                          </button>
                         )}
                       </div>
-                      <h5 className="font-semibold text-xs text-black group-hover:underline">
-                        {item.title}
-                      </h5>
-                      <span className="text-[10px] text-neutral-400 mt-1 block">
-                        Ficha #{item.fichaId}
-                      </span>
                     </div>
-
-                    <div className="flex items-center gap-2 shrink-0">
-                      <span
-                        className="px-2 py-0.5 rounded-full text-[10px] font-bold uppercase tracking-wider shrink-0"
-                        style={{
-                          backgroundColor: STAGES[item.stage].badgeBg,
-                          color: STAGES[item.stage].textColor,
-                        }}
-                      >
-                        {STAGES[item.stage].name}
-                      </span>
-                      {!item.isPublished && (!currentUser || item.assigneeId === currentUser.id) && (
-                        <button
-                          type="button"
-                          onClick={(e) => {
-                            e.stopPropagation();
-                            requestConfirm({
-                              title: '¿Retirar del calendario?',
-                              itemName: item.title,
-                              description: 'Se eliminará esta fecha programada del calendario y la agenda.',
-                              confirmLabel: 'Retirar',
-                              onConfirm: () => removeChannelSchedule(item.fichaId, item.channelId),
-                            });
-                          }}
-                          className="w-7 h-7 rounded-lg bg-black/[0.03] dark:bg-white/[0.05] hover:bg-rose-50 dark:hover:bg-rose-950/40 text-neutral-400 hover:text-rose-600 dark:hover:text-rose-400 flex items-center justify-center transition-all cursor-pointer opacity-70 group-hover:opacity-100"
-                          title="Retirar entrega del calendario"
-                          aria-label={`Retirar entrega de ${item.title}`}
-                        >
-                          <Trash2 className="w-3.5 h-3.5" />
-                        </button>
-                      )}
-                    </div>
-                  </div>
-                ))}
-              </div>
-            )}
+                  ))}
+                </div>
+              );
+            })()}
           </div>
         </div>
       )}
@@ -825,67 +1080,118 @@ export function CalendarView() {
       {calendarMode === 'agenda' && (
         <div className="card-perla bg-white p-5 space-y-4">
           <h3 className="text-xs font-semibold uppercase tracking-wider text-neutral-500">
-            Agenda Cronológica
+            Agenda Cronológica (Editorial + Citas Web)
           </h3>
 
-          {filteredEntries.length === 0 ? (
+          {filteredEntries.length === 0 && confirmedWebAppointments.length === 0 ? (
             <div className="py-12 text-center text-xs text-neutral-400">
-              No hay publicaciones registradas en la agenda.
+              No hay publicaciones ni citas confirmadas registradas en la agenda.
             </div>
           ) : (
             <div className="divide-y divide-black/5">
-              {filteredEntries
+              {[
+                ...confirmedWebAppointments.map((appt) => ({
+                  kind: 'appointment' as const,
+                  dateStr: appt.dateStr,
+                  appt,
+                })),
+                ...filteredEntries.map((item, idx) => ({
+                  kind: 'editorial' as const,
+                  dateStr: item.dateStr,
+                  item,
+                  idx,
+                })),
+              ]
                 .sort((a, b) => a.dateStr.localeCompare(b.dateStr))
-                .map((item, idx) => (
-                  <div
-                    key={`${item.fichaId}-${item.channelId}-${idx}`}
-                    onClick={() => openFicha(item.fichaId)}
-                    className="py-3.5 flex flex-col sm:flex-row sm:items-center justify-between gap-3 hover:bg-black/[0.02] px-3 rounded-xl cursor-pointer transition-colors"
-                  >
-                    <div className="flex items-center gap-4">
-                      <div className="text-center min-w-[70px] shrink-0">
-                        <span className="text-xs font-bold text-black block">
-                          {formatShortDate(item.dateStr)}
-                        </span>
-                        <span className="text-[10px] text-neutral-500">
-                          {getDayName(item.dateStr)}
-                        </span>
-                      </div>
-
-                      <div>
-                        <div className="flex items-center gap-2 mb-0.5">
-                          <span className="text-[10px] font-bold uppercase tracking-wider px-2 py-0.5 rounded-full bg-neutral-100 text-black">
-                            {item.channelId}
+                .map((row) =>
+                  row.kind === 'appointment' ? (
+                    <div
+                      key={row.appt.id}
+                      onClick={() => setActiveTab('analytics')}
+                      className="py-3.5 flex flex-col sm:flex-row sm:items-center justify-between gap-3 hover:bg-[#FFC876]/15 px-3 rounded-xl cursor-pointer transition-colors"
+                    >
+                      <div className="flex items-center gap-4">
+                        <div className="text-center min-w-[70px] shrink-0">
+                          <span className="text-xs font-bold text-black block">
+                            {formatShortDate(row.appt.dateStr)}
                           </span>
-                          {item.isPublished ? (
-                            <span className="text-[10px] font-semibold text-purple-700 bg-purple-50 px-2 py-0.5 rounded-full">
-                              Publicado
-                            </span>
-                          ) : (
-                            <span className="text-[10px] text-blue-700 bg-blue-50 px-2 py-0.5 rounded-full">
-                              {item.time ? `Hora: ${item.time}` : 'Programado'}
-                            </span>
-                          )}
+                          <span className="text-[10px] text-neutral-500">
+                            {getDayName(row.appt.dateStr)}
+                          </span>
                         </div>
-                        <h4 className="text-xs font-semibold text-black hover:underline">
-                          {item.title}
-                        </h4>
+
+                        <div>
+                          <div className="flex items-center gap-2 mb-0.5">
+                            <span className="text-[10px] font-extrabold uppercase tracking-wider px-2 py-0.5 rounded-full bg-[#FFC876] text-[#131314]">
+                              CITA WEB
+                            </span>
+                            <span className="text-[10px] font-semibold text-[#131314] dark:text-[#FFC876] bg-[#FFC876]/25 px-2 py-0.5 rounded-full">
+                              {row.appt.time ? `Hora: ${row.appt.time}` : 'Confirmada'}
+                            </span>
+                          </div>
+                          <h4 className="text-xs font-semibold text-black hover:underline">
+                            {row.appt.patientName} · {row.appt.reason}
+                          </h4>
+                        </div>
+                      </div>
+
+                      <div className="flex items-center gap-2 sm:self-center">
+                        <span className="px-2.5 py-0.5 rounded-full text-[10px] font-bold uppercase tracking-wider bg-[#FFC876] text-[#131314]">
+                          Confirmada · Web
+                        </span>
                       </div>
                     </div>
+                  ) : (
+                    <div
+                      key={`${row.item.fichaId}-${row.item.channelId}-${row.idx}`}
+                      onClick={() => openFicha(row.item.fichaId)}
+                      className="py-3.5 flex flex-col sm:flex-row sm:items-center justify-between gap-3 hover:bg-black/[0.02] px-3 rounded-xl cursor-pointer transition-colors"
+                    >
+                      <div className="flex items-center gap-4">
+                        <div className="text-center min-w-[70px] shrink-0">
+                          <span className="text-xs font-bold text-black block">
+                            {formatShortDate(row.item.dateStr)}
+                          </span>
+                          <span className="text-[10px] text-neutral-500">
+                            {getDayName(row.item.dateStr)}
+                          </span>
+                        </div>
 
-                    <div className="flex items-center gap-2 sm:self-center">
-                      <span
-                        className="px-2.5 py-0.5 rounded-full text-[10px] font-bold uppercase tracking-wider"
-                        style={{
-                          backgroundColor: STAGES[item.stage].badgeBg,
-                          color: STAGES[item.stage].textColor,
-                        }}
-                      >
-                        {STAGES[item.stage].name}
-                      </span>
+                        <div>
+                          <div className="flex items-center gap-2 mb-0.5">
+                            <span className="text-[10px] font-bold uppercase tracking-wider px-2 py-0.5 rounded-full bg-neutral-100 text-black">
+                              {row.item.channelId}
+                            </span>
+                            {row.item.isPublished ? (
+                              <span className="text-[10px] font-semibold text-purple-700 bg-purple-50 px-2 py-0.5 rounded-full">
+                                Publicado
+                              </span>
+                            ) : (
+                              <span className="text-[10px] text-blue-700 bg-blue-50 px-2 py-0.5 rounded-full">
+                                {row.item.time ? `Hora: ${row.item.time}` : 'Programado'}
+                              </span>
+                            )}
+                          </div>
+                          <h4 className="text-xs font-semibold text-black hover:underline">
+                            {row.item.title}
+                          </h4>
+                        </div>
+                      </div>
+
+                      <div className="flex items-center gap-2 sm:self-center">
+                        <span
+                          className="px-2.5 py-0.5 rounded-full text-[10px] font-bold uppercase tracking-wider"
+                          style={{
+                            backgroundColor: STAGES[row.item.stage].badgeBg,
+                            color: STAGES[row.item.stage].textColor,
+                          }}
+                        >
+                          {STAGES[row.item.stage].name}
+                        </span>
+                      </div>
                     </div>
-                  </div>
-                ))}
+                  )
+                )}
             </div>
           )}
         </div>
@@ -914,6 +1220,10 @@ export function CalendarView() {
                 const eDate = parseBogotaDate(e.dateStr);
                 return eDate.getUTCFullYear() === currentYear && eDate.getUTCMonth() === mIdx;
               });
+              const monthAppts = confirmedWebAppointments.filter((a) => {
+                const aDate = parseBogotaDate(a.dateStr);
+                return aDate.getUTCFullYear() === currentYear && aDate.getUTCMonth() === mIdx;
+              });
 
               return (
                 <div
@@ -926,28 +1236,41 @@ export function CalendarView() {
                   }}
                   className="p-4 rounded-2xl bg-[#F8F9FA] hover:bg-white dark:bg-[#1c1c24] dark:hover:bg-[#22222c] border border-black/[0.07] dark:border-white/[0.08] hover:border-black/30 dark:hover:border-white/30 transition-all cursor-pointer shadow-[0_1px_2px_rgba(0,0,0,0.02)] group flex flex-col justify-between"
                 >
-                  <div className="flex items-center justify-between pb-2 border-b border-black/5">
+                  <div className="flex items-center justify-between gap-1.5 pb-2 border-b border-black/5">
                     <span className="font-bold text-xs text-black group-hover:underline">
                       {mNameCap}
                     </span>
-                    <span className="text-[10px] font-bold font-mono px-2 py-0.5 rounded-full bg-neutral-100 text-neutral-700">
-                      {monthEntries.length} piezas
-                    </span>
+                    <div className="flex items-center gap-1 shrink-0">
+                      {monthAppts.length > 0 && (
+                        <span className="text-[10px] font-bold font-mono px-2 py-0.5 rounded-full bg-[#FFC876] text-[#131314]">
+                          {monthAppts.length} {monthAppts.length === 1 ? 'cita' : 'citas'}
+                        </span>
+                      )}
+                      <span className="text-[10px] font-bold font-mono px-2 py-0.5 rounded-full bg-neutral-100 text-neutral-700">
+                        {monthEntries.length} piezas
+                      </span>
+                    </div>
                   </div>
 
                   <div className="py-3 space-y-1 max-h-24 overflow-hidden">
-                    {monthEntries.slice(0, 3).map((e, idx) => (
+                    {monthAppts.slice(0, 2).map((a) => (
+                      <div
+                        key={a.id}
+                        className="text-[11px] font-semibold text-[#131314] dark:text-[#FFC876] truncate flex items-center gap-1.5"
+                      >
+                        <span className="w-1.5 h-1.5 rounded-full bg-[#FFC876] shrink-0" />
+                        <span className="truncate">
+                          {formatShortDate(a.dateStr)} · {a.patientName}
+                        </span>
+                      </div>
+                    ))}
+                    {monthEntries.slice(0, Math.max(1, 3 - Math.min(2, monthAppts.length))).map((e, idx) => (
                       <div key={idx} className="text-[11px] text-neutral-600 truncate">
                         • {e.title}
                       </div>
                     ))}
-                    {monthEntries.length > 3 && (
-                      <span className="text-[10px] text-neutral-400 italic">
-                        +{monthEntries.length - 3} más
-                      </span>
-                    )}
-                    {monthEntries.length === 0 && (
-                      <span className="text-[11px] text-neutral-400 italic">Sin publicaciones</span>
+                    {monthEntries.length === 0 && monthAppts.length === 0 && (
+                      <span className="text-[11px] text-neutral-400 italic">Sin actividad</span>
                     )}
                   </div>
                 </div>

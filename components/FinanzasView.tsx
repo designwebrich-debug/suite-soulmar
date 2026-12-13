@@ -2281,14 +2281,12 @@ export function FinanzasView() {
                                   {payer && (
                                     <>
                                       <span aria-hidden="true">·</span>
-                                      <span className="inline-flex items-center gap-1 font-medium text-neutral-600 dark:text-neutral-300 shrink-0">
-                                        <img
-                                          src={payer.avatarUrl}
-                                          alt={payer.name}
-                                          className="w-4 h-4 rounded-full object-cover border border-black/10 dark:border-white/15 shrink-0 bg-white"
-                                        />
-                                        <span>Paga: {payer.name}</span>
-                                      </span>
+                                      <img
+                                        src={payer.avatarUrl}
+                                        alt={payer.name}
+                                        title={`Responsable del pago: ${payer.name}`}
+                                        className="w-5 h-5 rounded-full object-cover border border-black/10 dark:border-white/15 shrink-0 bg-white"
+                                      />
                                     </>
                                   )}
                                   {exp.notes && (
