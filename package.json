@@ -9,7 +9,8 @@
     "lint": "eslint",
     "hash-password": "node scripts/hash-password.mjs",
     "test:security": "node --experimental-strip-types --import ./scripts/ts-alias-loader.mjs --test tests/security-phase1.test.ts",
-    "test:unit": "node --experimental-strip-types --import ./scripts/ts-alias-loader.mjs --test tests/security-phase1.test.ts tests/reliability-phase2.test.ts"
+    "test:unit": "node --experimental-strip-types --import ./scripts/ts-alias-loader.mjs --test tests/security-phase1.test.ts tests/reliability-phase2.test.ts",
+    "test:e2e": "playwright test"
   },
   "dependencies": {
     "@neondatabase/serverless": "^1.2.2",

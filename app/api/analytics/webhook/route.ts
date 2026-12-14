@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { createHash, timingSafeEqual } from 'crypto';
 import { ensureCloudSchema, getSql, isCloudDbConfigured } from '@/lib/cloud-db';
+import { logError } from '@/lib/logger';
 
 const ANALYTICS_CACHE_ID = 'soulmar_web_primary';
 const MIN_SECRET_LENGTH = 32;
@@ -78,7 +79,7 @@ export async function POST(request: NextRequest) {
       { status: 200, headers: { 'Cache-Control': 'no-store, private' } }
     );
   } catch (err) {
-    console.error('[API /api/analytics/webhook POST] Error:', err);
+    logError('api/analytics/webhook', 'Webhook error', err);
     return NextResponse.json(
       { ok: false, error: 'Failed to store analytics update' },
       { status: 500, headers: { 'Cache-Control': 'no-store, private' } }

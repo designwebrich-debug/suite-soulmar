@@ -3,6 +3,7 @@ import { getServerSession } from '@/lib/auth';
 import { isCloudDbConfigured } from '@/lib/cloud-db';
 import { detectSafeImageMimeFromBytes } from '@/lib/magic-bytes';
 import { storeVerifiedMediaAsset } from '@/lib/media-store';
+import { logError } from '@/lib/logger';
 import { checkRateLimit } from '@/lib/rate-limit';
 
 const MAX_MEDIA_BYTES = 4 * 1024 * 1024; // 4 MB decoded safety cap
@@ -82,7 +83,7 @@ export async function POST(request: NextRequest) {
       headers: { 'Cache-Control': 'no-store, private' },
     });
   } catch (err) {
-    console.error('[API /api/media POST] Error:', err);
+    logError('api/media', 'Failed to store media asset', err);
     return NextResponse.json(
       { error: 'Failed to store media asset' },
       { status: 500, headers: { 'Cache-Control': 'no-store, private' } }

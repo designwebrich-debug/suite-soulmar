@@ -4,6 +4,8 @@
 // ALWAYS persist across page refreshes, browser restarts, and logout/login.
 // ==============================================================================
 
+import { logWarn } from '@/lib/logger';
+
 const IDB_NAME = 'suite_soulmar_persistence_v1';
 const IDB_VERSION = 1;
 const IDB_STORE = 'app_state';
@@ -55,12 +57,12 @@ function openDatabase(): Promise<IDBDatabase | null> {
       };
 
       request.onerror = () => {
-        console.warn('[Soulmar Storage] IndexedDB open error:', request.error);
+        logWarn('media-storage', 'IndexedDB open error', request.error);
         dbPromise = null;
         resolve(null);
       };
     } catch (err) {
-      console.warn('[Soulmar Storage] IndexedDB unavailable:', err);
+      logWarn('media-storage', 'IndexedDB unavailable', err);
       dbPromise = null;
       resolve(null);
     }
@@ -98,11 +100,11 @@ export async function readStateFromIDB(key: string): Promise<PersistedPayload | 
         resolve((req.result as PersistedPayload) || null);
       };
       req.onerror = () => {
-        console.warn('[Soulmar Storage] IndexedDB read error:', req.error);
+        logWarn('media-storage', 'IndexedDB read error', req.error);
         resolve(null);
       };
     } catch (err) {
-      console.warn('[Soulmar Storage] IndexedDB read failed:', err);
+      logWarn('media-storage', 'IndexedDB read failed', err);
       resolve(null);
     }
   });
@@ -125,15 +127,15 @@ export function writeStateToIDB(key: string, payload: PersistedPayload): Promise
 
         tx.oncomplete = () => resolve();
         tx.onerror = () => {
-          console.warn('[Soulmar Storage] IndexedDB write error:', tx.error);
+          logWarn('media-storage', 'IndexedDB write error', tx.error);
           resolve();
         };
         tx.onabort = () => {
-          console.warn('[Soulmar Storage] IndexedDB write aborted:', tx.error);
+          logWarn('media-storage', 'IndexedDB write aborted', tx.error);
           resolve();
         };
       } catch (err) {
-        console.warn('[Soulmar Storage] IndexedDB write failed:', err);
+        logWarn('media-storage', 'IndexedDB write failed', err);
         resolve();
       }
     });
@@ -172,7 +174,7 @@ export function readStateFromLocalStorage(key: string): PersistedPayload | null 
     if (!raw) return null;
     return JSON.parse(raw) as PersistedPayload;
   } catch (err) {
-    console.warn('[Soulmar Storage] Could not parse localStorage:', err);
+    logWarn('media-storage', 'Could not parse localStorage', err);
     return null;
   }
 }
@@ -228,7 +230,7 @@ export function saveDualLayerState(key: string, payload: PersistedPayload): Prom
         };
         localStorage.setItem(key, JSON.stringify(lightweight));
       } catch (innerErr) {
-        console.warn('[Soulmar Storage] localStorage fallback skipped (data is safe in IndexedDB):', innerErr);
+        logWarn('media-storage', 'localStorage fallback skipped (data is safe in IndexedDB)', innerErr);
       }
     }
   }
@@ -446,7 +448,7 @@ export async function optimizeImageFile(
       height: targetH,
     };
   } catch (err) {
-    console.warn('[Soulmar Media] Falling back to raw FileReader:', err);
+    logWarn('media-storage', 'Falling back to raw FileReader', err);
     const fallbackUrl = await readFileAsDataUrl(file);
     return {
       dataUrl: fallbackUrl,

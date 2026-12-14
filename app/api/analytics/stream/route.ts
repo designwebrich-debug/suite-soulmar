@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { getServerSession } from '@/lib/auth';
 import { ensureCloudSchema, getSql, isCloudDbConfigured } from '@/lib/cloud-db';
+import { logWarn } from '@/lib/logger';
 import { checkRateLimit } from '@/lib/rate-limit';
 
 const ANALYTICS_CACHE_ID = 'soulmar_web_primary';
@@ -108,7 +109,7 @@ export async function GET(request: NextRequest) {
               }
             }
           } catch (queryErr) {
-            console.warn('[API /api/analytics/stream] Poll warning:', queryErr);
+            logWarn('api/analytics/stream', 'Poll warning', queryErr);
           }
 
           tick++;

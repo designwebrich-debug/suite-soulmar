@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { getServerSession } from '@/lib/auth';
 import { ensureCloudSchema, getSql, isCloudDbConfigured } from '@/lib/cloud-db';
+import { logError, logWarn } from '@/lib/logger';
 import { checkRateLimit } from '@/lib/rate-limit';
 
 const DEFAULT_SOULMAR_WEB_URL = 'https://www.soulmar.org';
@@ -108,7 +109,7 @@ export async function GET(request: NextRequest) {
         `;
         revision = Number((rows[0] as { revision: string | number })?.revision) || 1;
       } catch (cacheErr) {
-        console.warn('[API /api/analytics GET] Cache sync warning:', cacheErr);
+        logWarn('api/analytics', 'Cache sync warning', cacheErr);
       }
     }
 
@@ -121,7 +122,7 @@ export async function GET(request: NextRequest) {
     );
   } catch (err) {
     const isTimeout = err instanceof Error && err.name === 'TimeoutError';
-    console.error('[API /api/analytics GET] Bridge error:', err instanceof Error ? err.message : err);
+    logError('api/analytics', 'Bridge error', err);
     return NextResponse.json(
       {
         ok: false,

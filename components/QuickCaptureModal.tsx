@@ -5,6 +5,7 @@ import { useSoulmar } from '@/context/soulmar-context';
 import { CONTENT_FORMATS } from '@/lib/constants';
 import { getBogotaDateString } from '@/lib/date-utils';
 import { optimizeImageFile } from '@/lib/media-storage';
+import { logWarn } from '@/lib/logger';
 import { X, Clipboard, Camera, Upload, Sparkles, Image as ImageIcon, Check } from 'lucide-react';
 
 export function QuickCaptureModal() {
@@ -44,7 +45,7 @@ export function QuickCaptureModal() {
         }
       }
     } catch (e) {
-      console.warn('Clipboard access denied or unsupported:', e);
+      logWarn('QuickCaptureModal', 'Clipboard access denied or unsupported', e);
     }
   };
 

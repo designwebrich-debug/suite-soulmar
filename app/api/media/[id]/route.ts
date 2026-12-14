@@ -3,6 +3,7 @@ import { getServerSession } from '@/lib/auth';
 import { isCloudDbConfigured } from '@/lib/cloud-db';
 import { detectSafeImageMimeFromBytes } from '@/lib/magic-bytes';
 import { readStoredMediaAsset } from '@/lib/media-store';
+import { logError } from '@/lib/logger';
 import { checkRateLimit } from '@/lib/rate-limit';
 
 export async function GET(
@@ -64,7 +65,7 @@ export async function GET(
       },
     });
   } catch (err) {
-    console.error('[API /api/media/[id] GET] Error:', err);
+    logError('api/media/[id]', 'Failed to fetch media asset', err);
     return new NextResponse('Failed to fetch media asset', { status: 500 });
   }
 }

@@ -6,6 +6,7 @@ import { Asset, EditorialFicha } from '@/types/soulmar';
 import { STAGES } from '@/lib/constants';
 import { optimizeImageFile } from '@/lib/media-storage';
 import { SoulmarImage } from '@/components/SoulmarImage';
+import { logError } from '@/lib/logger';
 import {
   Image as ImageIcon,
   Upload,
@@ -350,7 +351,7 @@ export function BibliotecaView() {
       setUploadFileName(file.name);
       setUploadFileMeta({ fileSize: optimized.fileSize, mimeType: optimized.mimeType });
     } catch (err) {
-      console.error('Error al optimizar imagen:', err);
+      logError('BibliotecaView', 'Error al optimizar imagen', err);
       showToast('No se pudo procesar la imagen seleccionada.');
     } finally {
       setIsProcessingUpload(false);

@@ -6,6 +6,7 @@ import {
   type WorkspaceSyncPayload,
 } from '@/lib/server-permissions';
 import { notifyWorkspaceRevision } from '@/lib/sync-events';
+import { logError } from '@/lib/logger';
 
 const WORKSPACE_ID = 'primary';
 
@@ -110,7 +111,7 @@ export async function GET(request: NextRequest) {
       { status: 200, headers: { 'Cache-Control': 'no-store, private' } }
     );
   } catch (err) {
-    console.error('[API /api/sync GET] Error:', err);
+    logError('api/sync', 'GET read failed', err);
     return NextResponse.json(
       { configured: false, error: 'Database read failed' },
       { status: 500, headers: { 'Cache-Control': 'no-store, private' } }
@@ -300,7 +301,7 @@ export async function PUT(request: NextRequest) {
       { status: 200, headers: { 'Cache-Control': 'no-store, private' } }
     );
   } catch (err) {
-    console.error('[API /api/sync PUT] Error:', err);
+    logError('api/sync', 'PUT write failed', err);
     return NextResponse.json(
       { configured: false, error: 'Database write failed' },
       { status: 500, headers: { 'Cache-Control': 'no-store, private' } }

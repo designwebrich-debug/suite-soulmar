@@ -44,145 +44,19 @@ import {
   mergeCloudAndLocalOnFirstMigration,
 } from '@/lib/cloud-sync';
 import { mergeConflictWorkspacePayloads } from '@/lib/sync-events';
-
-const STORAGE_KEY = 'suite_soulmar_v6_clean';
-const COMMENT_SEEN_LS_KEY = 'suite_soulmar_comment_seen_v1';
-const CLOUD_MIGRATED_LS_KEY = 'suite_soulmar_cloud_migrated_v1';
-
-function computeWorkspaceFingerprint(payload: CloudWorkspacePayload): string {
-  try {
-    return JSON.stringify({
-      fichas: payload.fichas,
-      assets: payload.assets,
-      tasks: payload.tasks,
-      interventions: payload.interventions,
-      history: payload.history,
-      comments: payload.comments,
-      commentSeenMap: payload.commentSeenMap,
-      profiles: payload.profiles,
-      financeVasijas: payload.financeVasijas || [],
-      financeExpenses: payload.financeExpenses || [],
-      financeTitheStatus: payload.financeTitheStatus || {},
-    });
-  } catch {
-    return String(Date.now());
-  }
-}
-
-function readSeenMapFromLS(): CommentSeenMap {
-  if (typeof window === 'undefined') return {};
-  try {
-    const raw = localStorage.getItem(COMMENT_SEEN_LS_KEY);
-    if (!raw) return {};
-    const parsed = JSON.parse(raw);
-    return parsed && typeof parsed === 'object' ? (parsed as CommentSeenMap) : {};
-  } catch {
-    return {};
-  }
-}
-
-function writeSeenMapToLS(map: CommentSeenMap): void {
-  if (typeof window === 'undefined') return;
-  try {
-    localStorage.setItem(COMMENT_SEEN_LS_KEY, JSON.stringify(map));
-  } catch {
-    // Non-fatal; primary copy also persists in IndexedDB
-  }
-}
-
-function mergeCommentSeenMaps(a?: CommentSeenMap, b?: CommentSeenMap): CommentSeenMap {
-  const result: CommentSeenMap = {};
-  for (const source of [a, b]) {
-    if (!source || typeof source !== 'object') continue;
-    for (const [userId, fichaMap] of Object.entries(source)) {
-      if (!fichaMap || typeof fichaMap !== 'object') continue;
-      if (!result[userId]) result[userId] = {};
-      for (const [fichaId, ids] of Object.entries(fichaMap)) {
-        if (!Array.isArray(ids)) continue;
-        const existing = result[userId][fichaId] || [];
-        result[userId][fichaId] = Array.from(new Set([...existing, ...ids]));
-      }
-    }
-  }
-  return result;
-}
-
-/**
- * Reconciles fichas and biblioteca assets bidirectionally:
- * 1. Recovers ficha.mainCoverUrl from matching asset if missing.
- * 2. Ensures every ficha with a mainCoverUrl has a corresponding linked portada_principal asset in Biblioteca.
- * 3. Cleans orphaned referencedFichaIds pointing to deleted fichas and adds missing links.
- */
-function reconcileFichasAndAssets(
-  rawFichas: EditorialFicha[],
-  rawAssets: Asset[]
-): { fichas: EditorialFicha[]; assets: Asset[] } {
-  const validFichaIds = new Set(rawFichas.map((f) => f.id));
-  const assetsList: Asset[] = rawAssets.map((a) => ({
-    ...a,
-    referencedFichaIds: Array.from(
-      new Set((a.referencedFichaIds || []).filter((fid) => validFichaIds.has(fid)))
-    ),
-  }));
-
-  const assetById = new Map<string, Asset>();
-  const assetByUrl = new Map<string, Asset>();
-  assetsList.forEach((a) => {
-    assetById.set(a.id, a);
-    if (a.url) assetByUrl.set(a.url, a);
-  });
-
-  const syncedFichas: EditorialFicha[] = rawFichas.map((f) => {
-    let coverUrl = f.mainCoverUrl;
-    let coverAssetId = f.mainCoverAssetId;
-
-    // Recover coverUrl from asset if mainCoverAssetId exists
-    if (!coverUrl && coverAssetId && assetById.has(coverAssetId)) {
-      coverUrl = assetById.get(coverAssetId)!.url;
-    }
-
-    if (coverUrl) {
-      let matchedAsset =
-        (coverAssetId ? assetById.get(coverAssetId) : undefined) ||
-        assetByUrl.get(coverUrl);
-
-      if (!matchedAsset) {
-        matchedAsset = {
-          id: `asset-cover-${f.id}`,
-          name: `Portada · ${f.title}`,
-          url: coverUrl,
-          type: 'portada_principal',
-          createdAt: f.updatedAt || f.createdAt || new Date().toISOString(),
-          referencedFichaIds: [f.id],
-        };
-        assetsList.unshift(matchedAsset);
-        assetById.set(matchedAsset.id, matchedAsset);
-        assetByUrl.set(matchedAsset.url, matchedAsset);
-      } else if (!matchedAsset.referencedFichaIds.includes(f.id)) {
-        matchedAsset.referencedFichaIds = [...matchedAsset.referencedFichaIds, f.id];
-      }
-
-      coverAssetId = matchedAsset.id;
-    }
-
-    // Ensure variant & attached asset IDs are also reflected in referencedFichaIds
-    const extraIds = [...(f.variantAssetIds || []), ...(f.attachedAssetIds || [])];
-    extraIds.forEach((aid) => {
-      const matched = assetById.get(aid);
-      if (matched && !matched.referencedFichaIds.includes(f.id)) {
-        matched.referencedFichaIds = [...matched.referencedFichaIds, f.id];
-      }
-    });
-
-    return {
-      ...f,
-      mainCoverUrl: coverUrl,
-      mainCoverAssetId: coverAssetId,
-    };
-  });
-
-  return { fichas: syncedFichas, assets: assetsList };
-}
+import { logWarn } from '@/lib/logger';
+import {
+  STORAGE_KEY,
+  COMMENT_SEEN_LS_KEY,
+  CLOUD_MIGRATED_LS_KEY,
+  computeWorkspaceFingerprint,
+  readSeenMapFromLS,
+  writeSeenMapToLS,
+  mergeCommentSeenMaps,
+  reconcileFichasAndAssets,
+} from '@/context/domains/workspace-helpers';
+import { useSoulmarTheme } from '@/context/domains/use-theme';
+import { useFinanceStore } from '@/context/domains/use-finance-store';
 
 export interface SyncConflictState {
   baseRevision: number;
@@ -416,9 +290,6 @@ export function SoulmarProvider({ children }: { children: React.ReactNode }) {
   const [comments, setComments] = useState<FichaComment[]>([]);
   const [commentSeenMap, setCommentSeenMap] = useState<CommentSeenMap>({});
   const [channelsCatalog] = useState<ChannelItem[]>(INITIAL_CHANNELS);
-  const [financeVasijas, setFinanceVasijas] = useState<FinanceVasija[]>([]);
-  const [financeExpenses, setFinanceExpenses] = useState<FinanceExpense[]>([]);
-  const [financeTitheStatus, setFinanceTitheStatus] = useState<FinanceTitheStatusMap>({});
 
   // Toast
   const [toastMessage, setToastMessage] = useState<string | null>(null);
@@ -432,6 +303,27 @@ export function SoulmarProvider({ children }: { children: React.ReactNode }) {
     }, 3200);
   }, []);
 
+  // Domain Stores: Finanzas y Tema
+  const {
+    financeVasijas,
+    setFinanceVasijas,
+    financeExpenses,
+    setFinanceExpenses,
+    financeTitheStatus,
+    setFinanceTitheStatus,
+    addFinanceVasija,
+    updateFinanceVasija,
+    deleteFinanceVasija,
+    addVasijaDeposit,
+    deleteVasijaDeposit,
+    addFinanceExpense,
+    updateFinanceExpense,
+    deleteFinanceExpense,
+    toggleFinanceTithePaid,
+  } = useFinanceStore({ currentUser, showToast });
+
+  const { theme, setTheme, toggleTheme } = useSoulmarTheme();
+
   // Global Apple Confirmation Dialog
   const [confirmDialog, setConfirmDialog] = useState<ConfirmDialogOptions | null>(null);
 
@@ -442,77 +334,6 @@ export function SoulmarProvider({ children }: { children: React.ReactNode }) {
   const closeConfirmDialog = useCallback(() => {
     setConfirmDialog(null);
   }, []);
-
-  // Theme (Modo Claro / Modo Oscuro)
-  const [theme, setThemeState] = useState<'light' | 'dark'>(() => {
-    if (typeof window === 'undefined') return 'light';
-    try {
-      return localStorage.getItem('suite_soulmar_theme') === 'dark' ? 'dark' : 'light';
-    } catch {
-      return 'light';
-    }
-  });
-
-  const applyThemeDom = useCallback((newTheme: 'light' | 'dark', disableTransitions: boolean) => {
-    if (typeof document === 'undefined') return;
-    let css: HTMLStyleElement | null = null;
-    if (disableTransitions) {
-      css = document.createElement('style');
-      css.appendChild(
-        document.createTextNode(
-          `*, *::before, *::after {
-            -webkit-transition: none !important;
-            -moz-transition: none !important;
-            -o-transition: none !important;
-            -ms-transition: none !important;
-            transition: none !important;
-          }`
-        )
-      );
-      document.head.appendChild(css);
-    }
-
-    if (newTheme === 'dark') {
-      document.documentElement.classList.add('dark');
-      document.documentElement.setAttribute('data-theme', 'dark');
-    } else {
-      document.documentElement.classList.remove('dark');
-      document.documentElement.setAttribute('data-theme', 'light');
-    }
-
-    if (css) {
-      void window.getComputedStyle(css).opacity;
-      requestAnimationFrame(() => {
-        requestAnimationFrame(() => {
-          if (css && css.parentNode) {
-            css.parentNode.removeChild(css);
-          }
-        });
-      });
-    }
-  }, []);
-
-  const setTheme = useCallback(
-    (newTheme: 'light' | 'dark') => {
-      setThemeState(newTheme);
-      try {
-        localStorage.setItem('suite_soulmar_theme', newTheme);
-        applyThemeDom(newTheme, true);
-      } catch (e) {
-        console.warn('Theme storage failed:', e);
-      }
-    },
-    [applyThemeDom]
-  );
-
-  const toggleTheme = useCallback(() => {
-    setTheme(theme === 'light' ? 'dark' : 'light');
-  }, [theme, setTheme]);
-
-  // Sync DOM class on mount without triggering redundant setState inside effect
-  useEffect(() => {
-    applyThemeDom(theme, false);
-  }, [applyThemeDom, theme]);
 
   // Check active server-verified httpOnly session cookie on startup
   useEffect(() => {
@@ -898,7 +719,7 @@ export function SoulmarProvider({ children }: { children: React.ReactNode }) {
           }
         }
       } catch (err) {
-        console.warn('[Soulmar Storage] Hydration warning:', err);
+        logWarn('soulmar-context', 'Hydration warning', err);
       } finally {
         if (!cancelled) setIsHydrated(true);
       }
@@ -1003,7 +824,7 @@ export function SoulmarProvider({ children }: { children: React.ReactNode }) {
           }
         }
       } catch (err) {
-        console.warn('[Cloud Sync] Initial sync warning:', err);
+        logWarn('soulmar-context', 'Initial cloud sync warning', err);
         if (!cancelled) {
           setCloudSyncStatus('local');
         }
@@ -2555,275 +2376,7 @@ export function SoulmarProvider({ children }: { children: React.ReactNode }) {
     localStorage.removeItem(COMMENT_SEEN_LS_KEY);
     clearStateFromIDB(STORAGE_KEY);
     showToast('Datos reiniciados al estado base de Soulmar');
-  }, [showToast]);
-
-  // Finanzas CRUD (Diezmo 10% automático + Vasijas ilimitadas + Gastos)
-  const addFinanceVasija = useCallback(
-    (data: Omit<FinanceVasija, 'id' | 'createdBy' | 'createdAt' | 'updatedAt'>) => {
-      const cleanName = data.name.trim();
-      if (!cleanName) {
-        return { success: false, error: 'Escribe un nombre para la vasija.' };
-      }
-      const pct = Math.round(Number(data.percentage) * 10) / 10;
-      if (!Number.isFinite(pct) || pct <= 0 || pct > 90) {
-        return { success: false, error: 'El porcentaje debe estar entre 0.5% y 90%.' };
-      }
-      const currentUsed = financeVasijas.reduce((sum, v) => sum + v.percentage, 0);
-      if (currentUsed + pct > 90 + 0.001) {
-        const available = Math.max(0, Math.round((90 - currentUsed) * 10) / 10);
-        return {
-          success: false,
-          error: `Excede el 100% total (10% Diezmo reservado). Disponible: ${available}%.`,
-        };
-      }
-      const cleanGoalAmount =
-        data.goalAmount !== undefined && Number(data.goalAmount) > 0
-          ? Math.round(Number(data.goalAmount))
-          : undefined;
-      const cleanGoalMonths =
-        cleanGoalAmount && data.goalMonths !== undefined && Number(data.goalMonths) > 0
-          ? Math.max(1, Math.min(120, Math.round(Number(data.goalMonths))))
-          : undefined;
-      const now = new Date().toISOString();
-      const newVasija: FinanceVasija = {
-        id: `vasija-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
-        name: cleanName,
-        percentage: pct,
-        color: data.color || '#067EFC',
-        icon: data.icon || 'piggy',
-        description: data.description?.trim() || '',
-        goalAmount: cleanGoalAmount,
-        goalMonths: cleanGoalMonths,
-        goalStartMonth: cleanGoalAmount
-          ? data.goalStartMonth || getBogotaDateString().slice(0, 7)
-          : undefined,
-        deposits: Array.isArray(data.deposits) ? data.deposits : [],
-        createdBy: currentUser?.id || 'mariana-caicedo',
-        createdAt: now,
-        updatedAt: now,
-      };
-      setFinanceVasijas((prev) => [...prev, newVasija]);
-      showToast(
-        cleanGoalAmount && cleanGoalMonths
-          ? `Vasija "${cleanName}" creada (${pct}% · meta en ${cleanGoalMonths} ${cleanGoalMonths === 1 ? 'mes' : 'meses'})`
-          : `Vasija "${cleanName}" creada (${pct}%)`
-      );
-      return { success: true, vasija: newVasija };
-    },
-    [financeVasijas, currentUser, showToast]
-  );
-
-  const updateFinanceVasija = useCallback(
-    (id: string, updates: Partial<Omit<FinanceVasija, 'id' | 'createdBy' | 'createdAt'>>) => {
-      const target = financeVasijas.find((v) => v.id === id);
-      if (!target) return { success: false, error: 'Vasija no encontrada.' };
-
-      const nextName = updates.name !== undefined ? updates.name.trim() : target.name;
-      if (!nextName) return { success: false, error: 'Escribe un nombre para la vasija.' };
-
-      const nextPct =
-        updates.percentage !== undefined
-          ? Math.round(Number(updates.percentage) * 10) / 10
-          : target.percentage;
-
-      if (!Number.isFinite(nextPct) || nextPct <= 0 || nextPct > 90) {
-        return { success: false, error: 'El porcentaje debe estar entre 0.5% y 90%.' };
-      }
-
-      const otherUsed = financeVasijas
-        .filter((v) => v.id !== id)
-        .reduce((sum, v) => sum + v.percentage, 0);
-      if (otherUsed + nextPct > 90 + 0.001) {
-        const available = Math.max(0, Math.round((90 - otherUsed) * 10) / 10);
-        return {
-          success: false,
-          error: `Excede el 100% total (10% Diezmo reservado). Máximo para esta vasija: ${available}%.`,
-        };
-      }
-
-      setFinanceVasijas((prev) =>
-        prev.map((v) => {
-          if (v.id !== id) return v;
-          const nextGoalAmount =
-            'goalAmount' in updates
-              ? updates.goalAmount && Number(updates.goalAmount) > 0
-                ? Math.round(Number(updates.goalAmount))
-                : undefined
-              : v.goalAmount;
-          const nextGoalMonths = nextGoalAmount
-            ? 'goalMonths' in updates && updates.goalMonths
-              ? Math.max(1, Math.min(120, Math.round(Number(updates.goalMonths))))
-              : v.goalMonths || 6
-            : undefined;
-          const nextGoalStartMonth = nextGoalAmount
-            ? updates.goalStartMonth || v.goalStartMonth || getBogotaDateString().slice(0, 7)
-            : undefined;
-          return {
-            ...v,
-            ...updates,
-            name: nextName,
-            percentage: nextPct,
-            description:
-              updates.description !== undefined ? updates.description.trim() : v.description,
-            goalAmount: nextGoalAmount,
-            goalMonths: nextGoalMonths,
-            goalStartMonth: nextGoalStartMonth,
-            updatedAt: new Date().toISOString(),
-          };
-        })
-      );
-      showToast(`Vasija "${nextName}" actualizada`);
-      return { success: true };
-    },
-    [financeVasijas, showToast]
-  );
-
-  const deleteFinanceVasija = useCallback(
-    (id: string) => {
-      const target = financeVasijas.find((v) => v.id === id);
-      setFinanceVasijas((prev) => prev.filter((v) => v.id !== id));
-      if (target) showToast(`Vasija "${target.name}" eliminada`);
-    },
-    [financeVasijas, showToast]
-  );
-
-  const addVasijaDeposit = useCallback(
-    (
-      vasijaId: string,
-      data: { monthKey: string; amount: number; date?: string; note?: string }
-    ): FinanceVasijaDeposit | null => {
-      const cleanAmount = Math.max(0, Math.round(Number(data.amount) || 0));
-      if (cleanAmount <= 0) return null;
-      const target = financeVasijas.find((v) => v.id === vasijaId);
-      if (!target) return null;
-
-      const deposit: FinanceVasijaDeposit = {
-        id: `vdep-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
-        monthKey: data.monthKey,
-        amount: cleanAmount,
-        date: data.date || getBogotaDateString(),
-        note: data.note?.trim() || undefined,
-        createdBy: currentUser?.id || 'mariana-caicedo',
-        createdAt: new Date().toISOString(),
-      };
-
-      const prevSaved = (target.deposits || []).reduce((sum, d) => sum + d.amount, 0);
-      const nextSaved = prevSaved + cleanAmount;
-      const pctText =
-        target.goalAmount && target.goalAmount > 0
-          ? ` · ${Math.min(100, Math.round((nextSaved / target.goalAmount) * 100))}% de tu meta`
-          : '';
-
-      setFinanceVasijas((prev) =>
-        prev.map((v) =>
-          v.id === vasijaId
-            ? {
-                ...v,
-                deposits: [deposit, ...(v.deposits || [])],
-                updatedAt: new Date().toISOString(),
-              }
-            : v
-        )
-      );
-      const formatted = cleanAmount.toString().replace(/\B(?=(\d{3})+(?!\d))/g, '.');
-      showToast(`+$${formatted} COP agregados a "${target.name}"${pctText}`);
-      return deposit;
-    },
-    [financeVasijas, currentUser, showToast]
-  );
-
-  const deleteVasijaDeposit = useCallback(
-    (vasijaId: string, depositId: string) => {
-      setFinanceVasijas((prev) =>
-        prev.map((v) =>
-          v.id === vasijaId
-            ? {
-                ...v,
-                deposits: (v.deposits || []).filter((d) => d.id !== depositId),
-                updatedAt: new Date().toISOString(),
-              }
-            : v
-        )
-      );
-      showToast('Abono retirado de la vasija');
-    },
-    [showToast]
-  );
-
-  const addFinanceExpense = useCallback(
-    (data: Omit<FinanceExpense, 'id' | 'createdBy' | 'createdAt'>) => {
-      const newExpense: FinanceExpense = {
-        id: `gasto-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
-        title: data.title.trim(),
-        amount: Math.max(0, Math.round(Number(data.amount) || 0)),
-        category: data.category || 'operacion',
-        date: data.date || getBogotaDateString(),
-        notes: data.notes?.trim() || '',
-        isRecurring: Boolean(data.isRecurring),
-        paidBy: data.paidBy || currentUser?.id || 'mariana-caicedo',
-        createdBy: currentUser?.id || 'mariana-caicedo',
-        createdAt: new Date().toISOString(),
-      };
-      setFinanceExpenses((prev) => [newExpense, ...prev]);
-      showToast(`Gasto "${newExpense.title}" registrado`);
-      return newExpense;
-    },
-    [currentUser, showToast]
-  );
-
-  const updateFinanceExpense = useCallback(
-    (id: string, updates: Partial<Omit<FinanceExpense, 'id' | 'createdBy' | 'createdAt'>>) => {
-      setFinanceExpenses((prev) =>
-        prev.map((e) =>
-          e.id === id
-            ? {
-                ...e,
-                ...updates,
-                title: updates.title !== undefined ? updates.title.trim() : e.title,
-                amount:
-                  updates.amount !== undefined
-                    ? Math.max(0, Math.round(Number(updates.amount) || 0))
-                    : e.amount,
-                notes: updates.notes !== undefined ? updates.notes.trim() : e.notes,
-              }
-            : e
-        )
-      );
-      showToast('Gasto actualizado');
-    },
-    [showToast]
-  );
-
-  const deleteFinanceExpense = useCallback(
-    (id: string) => {
-      setFinanceExpenses((prev) => prev.filter((e) => e.id !== id));
-      showToast('Gasto eliminado');
-    },
-    [showToast]
-  );
-
-  const toggleFinanceTithePaid = useCallback(
-    (monthKey: string) => {
-      setFinanceTitheStatus((prev) => {
-        const current = prev[monthKey];
-        const nextPaid = !current?.paid;
-        showToast(
-          nextPaid
-            ? 'Diezmo del mes marcado como entregado'
-            : 'Diezmo del mes marcado como pendiente'
-        );
-        return {
-          ...prev,
-          [monthKey]: {
-            paid: nextPaid,
-            paidAt: nextPaid ? new Date().toISOString() : undefined,
-            paidBy: nextPaid ? currentUser?.id || 'mariana-caicedo' : undefined,
-          },
-        };
-      });
-    },
-    [currentUser, showToast]
-  );
+  }, [showToast, setFinanceVasijas, setFinanceExpenses, setFinanceTitheStatus]);
 
   const value = useMemo(
     () => ({

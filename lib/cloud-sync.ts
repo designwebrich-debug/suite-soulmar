@@ -11,6 +11,7 @@ import {
   UserProfile,
   WeeklyTask,
 } from '@/types/soulmar';
+import { logWarn } from '@/lib/logger';
 
 export interface CloudWorkspacePayload {
   fichas: EditorialFicha[];
@@ -183,7 +184,7 @@ export async function fetchCloudWorkspace(
     if (!res.ok) return null;
     return (await res.json()) as CloudSyncFetchResponse;
   } catch (err) {
-    console.warn('[Cloud Sync] Fetch failed:', err);
+    logWarn('cloud-sync', 'Fetch failed', err);
     return null;
   }
 }
@@ -269,7 +270,7 @@ export async function pushCloudWorkspace(
     const json = (await res.json()) as CloudSyncPushResponse;
     return { result: json, externalizedPayload: cleanPayload, replacedCount };
   } catch (err) {
-    console.warn('[Cloud Sync] Push failed:', err);
+    logWarn('cloud-sync', 'Push failed', err);
     return { result: null, externalizedPayload: cleanPayload, replacedCount };
   }
 }
