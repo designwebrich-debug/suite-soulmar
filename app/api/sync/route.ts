@@ -5,6 +5,7 @@ import {
   enforceServerWorkspacePermissions,
   type WorkspaceSyncPayload,
 } from '@/lib/server-permissions';
+import { notifyWorkspaceRevision } from '@/lib/sync-events';
 
 const WORKSPACE_ID = 'primary';
 
@@ -44,6 +45,38 @@ export async function GET(request: NextRequest) {
     const sinceParam = request.nextUrl.searchParams.get('since');
     const sinceRevision = sinceParam !== null ? Number(sinceParam) : null;
 
+    // Consulta ligera de metadatos primero si el cliente envía ?since=<rev>
+    if (sinceRevision !== null && !Number.isNaN(sinceRevision)) {
+      const metaRows = await sql`
+        SELECT revision, updated_at
+        FROM soulmar_workspace
+        WHERE id = ${WORKSPACE_ID}
+        LIMIT 1
+      `;
+
+      if (!metaRows || metaRows.length === 0) {
+        return NextResponse.json(
+          { configured: true, revision: 0, empty: true, changed: false, payload: null },
+          { status: 200, headers: { 'Cache-Control': 'no-store, private' } }
+        );
+      }
+
+      const meta = metaRows[0] as { revision: string | number; updated_at: string };
+      const currentRev = Number(meta.revision) || 0;
+      if (sinceRevision === currentRev) {
+        return NextResponse.json(
+          {
+            configured: true,
+            revision: currentRev,
+            empty: false,
+            changed: false,
+            updatedAt: meta.updated_at,
+          },
+          { status: 200, headers: { 'Cache-Control': 'no-store, private' } }
+        );
+      }
+    }
+
     const rows = await sql`
       SELECT revision, payload, updated_at
       FROM soulmar_workspace
@@ -64,13 +97,6 @@ export async function GET(request: NextRequest) {
       updated_at: string;
     };
     const revision = Number(row.revision) || 0;
-
-    if (sinceRevision !== null && !Number.isNaN(sinceRevision) && sinceRevision === revision) {
-      return NextResponse.json(
-        { configured: true, revision, empty: false, changed: false },
-        { status: 200, headers: { 'Cache-Control': 'no-store, private' } }
-      );
-    }
 
     return NextResponse.json(
       {
@@ -112,6 +138,10 @@ export async function PUT(request: NextRequest) {
     const body = await request.json();
     const rawPayload = (body?.payload || {}) as WorkspaceSyncPayload;
     const allowEmpty = Boolean(body?.allowEmpty);
+    const forceOverwrite = Boolean(body?.forceOverwrite);
+    const hasBaseRevision =
+      typeof body?.baseRevision === 'number' && Number.isFinite(body.baseRevision);
+    const baseRevision = hasBaseRevision ? Math.trunc(body.baseRevision) : null;
 
     // Strip any per-browser session fields (active user stays per-device!)
     const candidatePayload: WorkspaceSyncPayload = {
@@ -138,15 +168,20 @@ export async function PUT(request: NextRequest) {
     const sql = getSql();
 
     const existingRows = await sql`
-      SELECT revision, payload
+      SELECT revision, payload, updated_at
       FROM soulmar_workspace
       WHERE id = ${WORKSPACE_ID}
       LIMIT 1
     `;
     const existingRow =
       existingRows.length > 0
-        ? (existingRows[0] as { revision: string | number; payload: WorkspaceSyncPayload })
+        ? (existingRows[0] as {
+            revision: string | number;
+            payload: WorkspaceSyncPayload;
+            updated_at: string;
+          })
         : null;
+    const currentRevision = existingRow ? Number(existingRow.revision) || 0 : 0;
 
     // Safety guard: never accidentally wipe an existing non-empty cloud workspace with an empty startup payload
     if (!allowEmpty && !hasAnyWorkspaceItems(candidatePayload)) {
@@ -155,11 +190,28 @@ export async function PUT(request: NextRequest) {
           {
             configured: true,
             skipped: true,
-            revision: Number(existingRow.revision) || 0,
+            revision: currentRevision,
           },
           { status: 200, headers: { 'Cache-Control': 'no-store, private' } }
         );
       }
+    }
+
+    // Control de concurrencia optimista (baseRevision -> 409 Conflict)
+    if (existingRow && baseRevision !== null && !forceOverwrite && baseRevision !== currentRevision) {
+      return NextResponse.json(
+        {
+          configured: true,
+          conflict: true,
+          code: 'SYNC_CONFLICT',
+          error: 'Otro dispositivo guardó cambios más recientes en la nube.',
+          baseRevision,
+          serverRevision: currentRevision,
+          serverPayload: existingRow.payload,
+          serverUpdatedAt: existingRow.updated_at,
+        },
+        { status: 409, headers: { 'Cache-Control': 'no-store, private' } }
+      );
     }
 
     // Validación estricta de permisos en servidor según el rol e identidad de la sesión
@@ -182,22 +234,67 @@ export async function PUT(request: NextRequest) {
 
     const serialized = JSON.stringify(permCheck.sanitizedPayload);
 
-    const rows = await sql`
-      INSERT INTO soulmar_workspace (id, revision, payload, updated_at)
-      VALUES (${WORKSPACE_ID}, 1, ${serialized}::jsonb, NOW())
-      ON CONFLICT (id) DO UPDATE SET
-        revision = soulmar_workspace.revision + 1,
-        payload = EXCLUDED.payload,
-        updated_at = NOW()
-      RETURNING revision, updated_at
-    `;
+    let saved: { revision: string | number; updated_at: string } | null = null;
 
-    const saved = rows[0] as { revision: string | number; updated_at: string };
+    if (existingRow && baseRevision !== null && !forceOverwrite) {
+      // Actualización condicional atómica para evitar condiciones de carrera entre SELECT y UPDATE
+      const updatedRows = await sql`
+        UPDATE soulmar_workspace
+        SET
+          revision = soulmar_workspace.revision + 1,
+          payload = ${serialized}::jsonb,
+          updated_at = NOW()
+        WHERE id = ${WORKSPACE_ID} AND revision = ${baseRevision}
+        RETURNING revision, updated_at
+      `;
+
+      if (!updatedRows || updatedRows.length === 0) {
+        // Un segundo cliente escribió justo entre SELECT y UPDATE -> devolver 409 con el estado fresco
+        const latestRows = await sql`
+          SELECT revision, payload, updated_at
+          FROM soulmar_workspace
+          WHERE id = ${WORKSPACE_ID}
+          LIMIT 1
+        `;
+        const latest = latestRows[0] as
+          | { revision: string | number; payload: WorkspaceSyncPayload; updated_at: string }
+          | undefined;
+        return NextResponse.json(
+          {
+            configured: true,
+            conflict: true,
+            code: 'SYNC_CONFLICT',
+            error: 'Se detectó una edición simultánea en otro dispositivo.',
+            baseRevision,
+            serverRevision: latest ? Number(latest.revision) || 0 : currentRevision,
+            serverPayload: latest?.payload ?? existingRow.payload,
+            serverUpdatedAt: latest?.updated_at ?? existingRow.updated_at,
+          },
+          { status: 409, headers: { 'Cache-Control': 'no-store, private' } }
+        );
+      }
+
+      saved = updatedRows[0] as { revision: string | number; updated_at: string };
+    } else {
+      const rows = await sql`
+        INSERT INTO soulmar_workspace (id, revision, payload, updated_at)
+        VALUES (${WORKSPACE_ID}, 1, ${serialized}::jsonb, NOW())
+        ON CONFLICT (id) DO UPDATE SET
+          revision = soulmar_workspace.revision + 1,
+          payload = EXCLUDED.payload,
+          updated_at = NOW()
+        RETURNING revision, updated_at
+      `;
+      saved = rows[0] as { revision: string | number; updated_at: string };
+    }
+
+    const nextRevision = Number(saved.revision) || 1;
+    notifyWorkspaceRevision(nextRevision);
 
     return NextResponse.json(
       {
         configured: true,
-        revision: Number(saved.revision) || 1,
+        revision: nextRevision,
         updatedAt: saved.updated_at,
       },
       { status: 200, headers: { 'Cache-Control': 'no-store, private' } }

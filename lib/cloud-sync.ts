@@ -49,6 +49,10 @@ export interface CloudSyncPushResult {
   replacedCount: number;
   unauthorized?: boolean;
   forbidden?: boolean;
+  conflict?: boolean;
+  serverRevision?: number;
+  serverPayload?: Partial<CloudWorkspacePayload> | null;
+  serverUpdatedAt?: string;
   error?: string;
 }
 
@@ -175,7 +179,12 @@ export async function fetchCloudWorkspace(
 
 export async function pushCloudWorkspace(
   payload: CloudWorkspacePayload,
-  options?: { allowEmpty?: boolean; keepalive?: boolean }
+  options?: {
+    allowEmpty?: boolean;
+    keepalive?: boolean;
+    baseRevision?: number;
+    forceOverwrite?: boolean;
+  }
 ): Promise<CloudSyncPushResult> {
   const { payload: cleanPayload, replacedCount } = await externalizeMediaInWorkspace(payload);
 
@@ -189,6 +198,9 @@ export async function pushCloudWorkspace(
       body: JSON.stringify({
         payload: cleanPayload,
         allowEmpty: Boolean(options?.allowEmpty),
+        baseRevision:
+          typeof options?.baseRevision === 'number' ? options.baseRevision : undefined,
+        forceOverwrite: Boolean(options?.forceOverwrite),
       }),
     });
 
@@ -198,6 +210,27 @@ export async function pushCloudWorkspace(
         externalizedPayload: cleanPayload,
         replacedCount,
         unauthorized: true,
+      };
+    }
+
+    if (res.status === 409) {
+      const conflictJson = (await res.json()) as {
+        error?: string;
+        serverRevision?: number;
+        serverPayload?: Partial<CloudWorkspacePayload> | null;
+        serverUpdatedAt?: string;
+      };
+      return {
+        result: null,
+        externalizedPayload: cleanPayload,
+        replacedCount,
+        conflict: true,
+        serverRevision:
+          typeof conflictJson.serverRevision === 'number' ? conflictJson.serverRevision : 0,
+        serverPayload: conflictJson.serverPayload ?? null,
+        serverUpdatedAt: conflictJson.serverUpdatedAt,
+        error:
+          conflictJson.error || 'Se detectó un conflicto de edición con una revisión más reciente.',
       };
     }
 

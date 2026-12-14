@@ -43,6 +43,7 @@ import {
   hasRealWorkspaceContent,
   mergeCloudAndLocalOnFirstMigration,
 } from '@/lib/cloud-sync';
+import { mergeConflictWorkspacePayloads } from '@/lib/sync-events';
 
 const STORAGE_KEY = 'suite_soulmar_v6_clean';
 const COMMENT_SEEN_LS_KEY = 'suite_soulmar_comment_seen_v1';
@@ -183,6 +184,14 @@ function reconcileFichasAndAssets(
   return { fichas: syncedFichas, assets: assetsList };
 }
 
+export interface SyncConflictState {
+  baseRevision: number;
+  serverRevision: number;
+  serverPayload: Partial<CloudWorkspacePayload> | null;
+  serverUpdatedAt?: string;
+  localPayload: CloudWorkspacePayload;
+}
+
 export interface ConfirmDialogOptions {
   title: string;
   itemName?: string;
@@ -273,6 +282,8 @@ interface SoulmarContextType {
   deleteFicha: (fichaId: string) => void;
   isSupabaseConnected: boolean;
   cloudSyncStatus: 'local' | 'syncing' | 'synced';
+  syncConflict: SyncConflictState | null;
+  resolveSyncConflict: (strategy: 'merge' | 'server' | 'local') => Promise<void>;
   syncWithCloudNow: () => Promise<void>;
   
   // Task operations
@@ -543,6 +554,8 @@ export function SoulmarProvider({ children }: { children: React.ReactNode }) {
   const [isHydrated, setIsHydrated] = useState(false);
   const [isSupabaseConnected, setIsSupabaseConnected] = useState(false);
   const [cloudSyncStatus, setCloudSyncStatus] = useState<'local' | 'syncing' | 'synced'>('local');
+  const [syncConflict, setSyncConflict] = useState<SyncConflictState | null>(null);
+  const syncConflictRef = useRef<SyncConflictState | null>(null);
 
   // Cloud sync coordination refs (guarantee zero echo loops, zero race conditions, zero data loss)
   const cloudConfiguredRef = useRef(false);
@@ -649,13 +662,20 @@ export function SoulmarProvider({ children }: { children: React.ReactNode }) {
   );
 
   const enqueueCloudPush = useCallback(
-    (payload: CloudWorkspacePayload, options?: { allowEmpty?: boolean; silent?: boolean }) => {
+    (
+      payload: CloudWorkspacePayload,
+      options?: { allowEmpty?: boolean; silent?: boolean; forceOverwrite?: boolean }
+    ) => {
       if (!cloudConfiguredRef.current) return Promise.resolve();
       const seqAtDispatch = localMutationSeqRef.current;
 
       const runPush = async () => {
+        if (syncConflictRef.current && !options?.forceOverwrite) {
+          return;
+        }
         isCloudWritingRef.current = true;
         setCloudSyncStatus('syncing');
+        const baseRevision = cloudRevisionRef.current;
         try {
           const {
             result,
@@ -663,9 +683,15 @@ export function SoulmarProvider({ children }: { children: React.ReactNode }) {
             replacedCount,
             unauthorized,
             forbidden,
+            conflict,
+            serverRevision,
+            serverPayload,
+            serverUpdatedAt,
             error,
           } = await pushCloudWorkspace(payload, {
             allowEmpty: options?.allowEmpty,
+            baseRevision: baseRevision > 0 ? baseRevision : undefined,
+            forceOverwrite: options?.forceOverwrite,
           });
 
           if (unauthorized) {
@@ -677,9 +703,23 @@ export function SoulmarProvider({ children }: { children: React.ReactNode }) {
             return;
           }
 
+          if (conflict) {
+            const conflictState: SyncConflictState = {
+              baseRevision,
+              serverRevision: serverRevision ?? baseRevision,
+              serverPayload: serverPayload ?? null,
+              serverUpdatedAt,
+              localPayload: externalizedPayload,
+            };
+            syncConflictRef.current = conflictState;
+            setSyncConflict(conflictState);
+            setCloudSyncStatus('local');
+            showToast('Conflicto de sincronización detectado (revisión actualizada en la nube)');
+            return;
+          }
+
           if (forbidden) {
             showToast(error || 'Acción rechazada por los permisos del servidor.');
-            // Re-sincronizar el estado autoritativo del servidor para revertir cambios locales no permitidos
             const authoritative = await fetchCloudWorkspace();
             if (authoritative && authoritative.configured && authoritative.payload) {
               cloudRevisionRef.current = authoritative.revision;
@@ -696,7 +736,6 @@ export function SoulmarProvider({ children }: { children: React.ReactNode }) {
             const cleanFp = computeWorkspaceFingerprint(externalizedPayload);
             lastSyncedFingerprintRef.current = cleanFp;
 
-            // If base64 cover images were uploaded to /api/media/img_..., swap them into local state if no newer edit occurred
             if (replacedCount > 0 && localMutationSeqRef.current === seqAtDispatch) {
               setFichas(externalizedPayload.fichas);
               setAssets(externalizedPayload.assets);
@@ -720,6 +759,42 @@ export function SoulmarProvider({ children }: { children: React.ReactNode }) {
       return cloudWriteChainRef.current;
     },
     [applySharedWorkspaceSnapshot, showToast]
+  );
+
+  const resolveSyncConflict = useCallback(
+    async (strategy: 'merge' | 'server' | 'local') => {
+      const current = syncConflictRef.current;
+      if (!current) return;
+
+      if (strategy === 'server') {
+        syncConflictRef.current = null;
+        setSyncConflict(null);
+        cloudRevisionRef.current = current.serverRevision;
+        if (current.serverPayload) {
+          applySharedWorkspaceSnapshot(current.serverPayload);
+        }
+        setCloudSyncStatus('synced');
+        showToast('Se aplicó la versión más reciente de la nube');
+        return;
+      }
+
+      const payloadToSave =
+        strategy === 'merge' && current.serverPayload
+          ? mergeConflictWorkspacePayloads(current.serverPayload, current.localPayload)
+          : current.localPayload;
+
+      syncConflictRef.current = null;
+      setSyncConflict(null);
+      cloudRevisionRef.current = current.serverRevision;
+      const normalized = applySharedWorkspaceSnapshot(payloadToSave);
+      await enqueueCloudPush(normalized, { allowEmpty: true, forceOverwrite: true });
+      showToast(
+        strategy === 'merge'
+          ? 'Cambios combinados y sincronizados en la nube'
+          : 'Tus cambios locales fueron guardados en la nube'
+      );
+    },
+    [applySharedWorkspaceSnapshot, enqueueCloudPush, showToast]
   );
 
   const syncWithCloudNow = useCallback(async () => {
@@ -935,11 +1010,30 @@ export function SoulmarProvider({ children }: { children: React.ReactNode }) {
       }
     };
 
-    initializeLocalAndCloud();
+    // Sincronización en tiempo real mediante stream SSE único (/api/sync/stream) + ?since= ligero al enfocar
+    let syncEventSource: EventSource | null = null;
+    let sseReconnectTimer: ReturnType<typeof setTimeout> | null = null;
 
-    // Live cross-browser / cross-device polling (every 4s while tab visible + on focus)
-    const pollRemote = async () => {
-      if (cancelled || !cloudConfiguredRef.current || !cloudReadyRef.current) return;
+    const closeSyncStream = () => {
+      if (sseReconnectTimer) {
+        clearTimeout(sseReconnectTimer);
+        sseReconnectTimer = null;
+      }
+      if (syncEventSource) {
+        syncEventSource.close();
+        syncEventSource = null;
+      }
+    };
+
+    const checkRemoteSince = async () => {
+      if (
+        cancelled ||
+        !cloudConfiguredRef.current ||
+        !cloudReadyRef.current ||
+        syncConflictRef.current
+      ) {
+        return;
+      }
       if (isCloudWritingRef.current || cloudSaveTimerRef.current || pendingCloudPayloadRef.current) {
         return;
       }
@@ -950,13 +1044,19 @@ export function SoulmarProvider({ children }: { children: React.ReactNode }) {
       const remote = await fetchCloudWorkspace(cloudRevisionRef.current);
       if (cancelled) return;
       if (remote?.unauthorized) {
+        closeSyncStream();
         cloudReadyRef.current = false;
         setCurrentUser(null);
         showToast('Tu sesión expiró. Inicia sesión nuevamente.');
         return;
       }
       if (!remote || !remote.configured) return;
-      if (isCloudWritingRef.current || cloudSaveTimerRef.current || pendingCloudPayloadRef.current) {
+      if (
+        isCloudWritingRef.current ||
+        cloudSaveTimerRef.current ||
+        pendingCloudPayloadRef.current ||
+        syncConflictRef.current
+      ) {
         return;
       }
 
@@ -966,21 +1066,92 @@ export function SoulmarProvider({ children }: { children: React.ReactNode }) {
       }
     };
 
-    const pollInterval = setInterval(pollRemote, 4000);
+    const connectSyncStream = () => {
+      if (
+        cancelled ||
+        !cloudConfiguredRef.current ||
+        !cloudReadyRef.current ||
+        typeof EventSource === 'undefined'
+      ) {
+        return;
+      }
+      if (typeof document !== 'undefined' && document.visibilityState !== 'visible') {
+        return;
+      }
+
+      closeSyncStream();
+      const es = new EventSource(`/api/sync/stream?since=${cloudRevisionRef.current}`);
+      syncEventSource = es;
+
+      es.addEventListener('workspace', (evt) => {
+        if (cancelled) return;
+        if (
+          isCloudWritingRef.current ||
+          cloudSaveTimerRef.current ||
+          pendingCloudPayloadRef.current ||
+          syncConflictRef.current
+        ) {
+          return;
+        }
+        try {
+          const parsed = JSON.parse((evt as MessageEvent).data) as {
+            revision?: number;
+            payload?: Partial<CloudWorkspacePayload>;
+          };
+          if (
+            typeof parsed.revision === 'number' &&
+            parsed.payload &&
+            parsed.revision > cloudRevisionRef.current
+          ) {
+            cloudRevisionRef.current = parsed.revision;
+            applySharedWorkspaceSnapshot(parsed.payload);
+          }
+        } catch {
+          // Ignore malformed SSE payload
+        }
+      });
+
+      es.addEventListener('disabled', () => {
+        closeSyncStream();
+      });
+
+      es.onerror = () => {
+        closeSyncStream();
+        if (!cancelled && document.visibilityState === 'visible' && cloudConfiguredRef.current) {
+          sseReconnectTimer = setTimeout(() => {
+            if (!cancelled) connectSyncStream();
+          }, 2500);
+        }
+      };
+    };
+
+    initializeLocalAndCloud().then(() => {
+      if (!cancelled && cloudConfiguredRef.current && cloudReadyRef.current) {
+        connectSyncStream();
+      }
+    });
+
     const handleFocus = () => {
-      pollRemote();
+      void checkRemoteSince();
+      if (!syncEventSource && cloudConfiguredRef.current && cloudReadyRef.current) {
+        connectSyncStream();
+      }
     };
     const handleVisibilityChange = () => {
       if (document.visibilityState === 'visible') {
-        pollRemote();
-      } else if (pendingCloudPayloadRef.current && cloudConfiguredRef.current) {
-        if (cloudSaveTimerRef.current) {
-          clearTimeout(cloudSaveTimerRef.current);
-          cloudSaveTimerRef.current = null;
+        void checkRemoteSince();
+        connectSyncStream();
+      } else {
+        closeSyncStream();
+        if (pendingCloudPayloadRef.current && cloudConfiguredRef.current) {
+          if (cloudSaveTimerRef.current) {
+            clearTimeout(cloudSaveTimerRef.current);
+            cloudSaveTimerRef.current = null;
+          }
+          const toFlush = pendingCloudPayloadRef.current;
+          pendingCloudPayloadRef.current = null;
+          enqueueCloudPush(toFlush, { allowEmpty: true });
         }
-        const toFlush = pendingCloudPayloadRef.current;
-        pendingCloudPayloadRef.current = null;
-        enqueueCloudPush(toFlush, { allowEmpty: true });
       }
     };
 
@@ -989,7 +1160,7 @@ export function SoulmarProvider({ children }: { children: React.ReactNode }) {
 
     return () => {
       cancelled = true;
-      clearInterval(pollInterval);
+      closeSyncStream();
       window.removeEventListener('focus', handleFocus);
       document.removeEventListener('visibilitychange', handleVisibilityChange);
       if (cloudSaveTimerRef.current) {
@@ -2713,6 +2884,8 @@ export function SoulmarProvider({ children }: { children: React.ReactNode }) {
       deleteFicha,
       isSupabaseConnected,
       cloudSyncStatus,
+      syncConflict,
+      resolveSyncConflict,
       syncWithCloudNow,
 
       createTask,
@@ -2807,6 +2980,8 @@ export function SoulmarProvider({ children }: { children: React.ReactNode }) {
       deleteFicha,
       isSupabaseConnected,
       cloudSyncStatus,
+      syncConflict,
+      resolveSyncConflict,
       syncWithCloudNow,
       createTask,
       toggleTaskStatus,

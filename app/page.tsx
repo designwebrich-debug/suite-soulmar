@@ -16,6 +16,7 @@ import { ScheduleDeliveryModal } from '@/components/ScheduleDeliveryModal';
 import { InterventionModal } from '@/components/InterventionModal';
 import { ProfileModal } from '@/components/ProfileModal';
 import { ConfirmModal } from '@/components/ConfirmModal';
+import { SyncConflictModal } from '@/components/SyncConflictModal';
 import { Lock, ShieldCheck, Check, Eye, EyeOff, AlertCircle, Loader2, ArrowRight } from 'lucide-react';
 
 const AUTHORIZED_ACCOUNTS_HINTS = [
@@ -291,6 +292,7 @@ function SuiteSoulmarMain() {
       <InterventionModal />
       <ProfileModal />
       <ConfirmModal />
+      <SyncConflictModal />
 
       {/* Apple Dynamic Island Style Toast Notification */}
       {toastMessage && (
