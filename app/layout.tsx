@@ -1,48 +1,17 @@
 import type { Metadata } from "next";
-import localFont from "next/font/local";
-import { Poppins } from "next/font/google";
+import { Inter, Poppins } from "next/font/google";
 import "./globals.css";
 import { SoulmarProvider } from "@/context/soulmar-context";
 
-// SF Pro de Apple for Titles
-const sfPro = localFont({
-  src: [
-    {
-      path: "../public/fonts/SF-Pro-Display-Regular.otf",
-      weight: "400",
-      style: "normal",
-    },
-    {
-      path: "../public/fonts/SF-Pro-Display-Medium.otf",
-      weight: "500",
-      style: "normal",
-    },
-    {
-      path: "../public/fonts/SF-Pro-Display-Semibold.otf",
-      weight: "600",
-      style: "normal",
-    },
-    {
-      path: "../public/fonts/SF-Pro-Display-Bold.otf",
-      weight: "700",
-      style: "normal",
-    },
-    {
-      path: "../public/fonts/SF-Pro-Display-Heavy.otf",
-      weight: "800",
-      style: "normal",
-    },
-    {
-      path: "../public/fonts/SF-Pro-Display-Black.otf",
-      weight: "900",
-      style: "normal",
-    },
-  ],
-  variable: "--font-sf-pro",
+// Inter (SIL OFL, auto-alojada como .woff2 por Next.js) combinada con -apple-system para títulos
+const inter = Inter({
+  subsets: ["latin"],
+  weight: ["400", "500", "600", "700", "800"],
+  variable: "--font-inter",
   display: "swap",
 });
 
-// Poppins family for Body Text
+// Poppins (SIL OFL, auto-alojada como .woff2 por Next.js) para cuerpo de texto
 const poppins = Poppins({
   subsets: ["latin"],
   weight: ["300", "400", "500", "600", "700"],
@@ -53,6 +22,19 @@ const poppins = Poppins({
 export const metadata: Metadata = {
   title: "Suite Soulmar · Centro Operativo Editorial",
   description: "Centro operativo confidencial de Soulmar para capturar ideas, producir y revisar contenido, programar piezas, organizar activos y documentar los resultados semanales.",
+  robots: {
+    index: false,
+    follow: false,
+    nocache: true,
+    googleBot: {
+      index: false,
+      follow: false,
+      noimageindex: true,
+      "max-snippet": -1,
+      "max-image-preview": "none",
+      "max-video-preview": -1,
+    },
+  },
   icons: {
     icon: [
       {
@@ -80,7 +62,7 @@ export default function RootLayout({
   children: React.ReactNode;
 }>) {
   return (
-    <html lang="es" className={`${sfPro.variable} ${poppins.variable} h-full antialiased`} suppressHydrationWarning>
+    <html lang="es" className={`${inter.variable} ${poppins.variable} h-full antialiased`} suppressHydrationWarning>
       <head>
         <script
           dangerouslySetInnerHTML={{

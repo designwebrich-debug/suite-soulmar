@@ -10,6 +10,11 @@ const PUBLIC_API_PATHS = new Set([
 
 const WEBHOOK_API_PATH = '/api/analytics/webhook';
 
+const SCRIPT_SRC =
+  process.env.NODE_ENV === 'production'
+    ? "script-src 'self' 'unsafe-inline'"
+    : "script-src 'self' 'unsafe-inline' 'unsafe-eval'";
+
 const CONTENT_SECURITY_POLICY = [
   "default-src 'self'",
   "base-uri 'self'",
@@ -19,9 +24,9 @@ const CONTENT_SECURITY_POLICY = [
   "img-src 'self' data: blob:",
   "font-src 'self' data:",
   "style-src 'self' 'unsafe-inline'",
-  "script-src 'self' 'unsafe-inline'",
+  SCRIPT_SRC,
   "connect-src 'self'",
-  'upgrade-insecure-requests',
+  ...(process.env.NODE_ENV === 'production' ? ['upgrade-insecure-requests'] : []),
 ].join('; ');
 
 function applySecurityHeaders(response: NextResponse): NextResponse {

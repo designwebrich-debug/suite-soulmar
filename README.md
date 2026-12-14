@@ -1,6 +1,6 @@
-# Suite Soulmar · Centro Operativo Editorial
+# Suite Soulmar · Centro Operativo Privado
 
-Centro operativo y administrativo privado de **Soulmar** para capturar ideas, producir y revisar contenido, programar piezas en canales, organizar la biblioteca de activos y documentar los resultados semanales e intervenciones corporativas.
+Centro operativo, editorial, clínico y financiero privado de **Soulmar** (psicología clínica virtual en Colombia, manejo de datos bajo **Ley 1581 de 2012**), usado exclusivamente por 2 cuentas autorizadas.
 
 ---
 
@@ -10,106 +10,63 @@ Centro operativo y administrativo privado de **Soulmar** para capturar ideas, pr
 - **Idioma de interfaz:** Español de Colombia (`es-CO`).
 - **Zona horaria operativa:** `America/Bogota` (UTC-5).
 - **Semana operativa:** Lunes a domingo.
-- **Paleta oficial aplicada:**
-  - Fondo general: Blanco puro (`#FFFFFF`).
-  - Textos e iconos principales: Negro puro (`#000000`).
-  - Superficies perla (tarjetas y paneles): `#F6F5F2` (y token `#DFDEDE`).
-  - Botones de acción principales: Negro sólido con texto blanco, sin bordes decorativos.
-  - Cabecera *«Estudio editorial»*: Degradado oficial aprobado mediante activo `/assets/DEGRADE.png`.
-  - Etapas editoriales:
-    - **Planificación:** Azul Niebla (`#8DA9C3`) · Icono Bombilla (`Lightbulb`).
-    - **Producción:** Ámbar (`#FFC876`) · Icono Herramienta (`PenTool`).
-    - **Revisión:** Salvia (`#C9CAA4`) · Icono Verificación (`CheckSquare`).
-    - **Publicada:** Lavanda (`#A78BF7`) · Icono Publicación (`Send`).
+- **Tipografía:** `-apple-system, BlinkMacSystemFont` + **Inter** y **Poppins** auto-alojadas como `.woff2` vía `next/font/google` (licencia abierta SIL OFL; sin binarios propietarios de Apple).
+- **Paleta oficial Soulmar:**
+  - **Primarios:** Azul Niebla (`#8DA9C3`), Salvia (`#C9CAA4`), Ámbar (`#FFC876`), Grafito (`#131314`), Perla (`#DFDEDE`).
+  - **Secundarios:** Azul Eléctrico (`#067EFC`), Lavanda (`#A78BF7`), Lima (`#C1FF38`).
 
 ---
 
-## 2. Estructura de Módulos y Rutas
+## 2. Arquitectura de Seguridad (Fase 1)
 
-1. **Tablero (`/` tab `tablero`)**:
-   - Cabecera con degradado oficial de marca (`DEGRADE.png`).
-   - 4 tarjetas clicables con conteo en tiempo real (Planificación, Producción, Revisión, Publicadas) que filtran y enlazan al módulo de Fichas.
-   - Anillos de cumplimiento semanal inspirados en Apple Fitness para **Rich Moshe** y **Dra. Mariana Caicedo**.
-   - Próximas publicaciones programadas y tareas pendientes de la semana.
-2. **Calendario (`/` tab `calendario`)**:
-   - Vistas: **Mes**, **Agenda** y **Año**.
-   - Navegación: Anterior, Siguiente y «Hoy».
-   - Sincronización directa desde las fechas programadas y publicaciones reales de cada canal.
-   - Si una pieza tiene canales en días distintos, se proyecta en cada fecha; al reprogramar un canal, se actualiza automáticamente.
-3. **Fichas (`/` tab `fichas` o URL directa `/fichas/[id]`)**:
-   - Listado con búsqueda reactiva por título, tema, hook o copy, más filtros por etapa, canal y responsable.
-   - Vista de ficha completa con:
-     - Prioridad visual a la portada maestra y selector de variantes desde la Biblioteca.
-     - Botones de **Copia Rápida** con confirmación visual (Título, Gancho, Descripción, Hashtags).
-     - Matriz de distribución por canal (Instagram, TikTok, YouTube, LinkedIn, Facebook, Web) con programación, fecha real, autor, enlace o cancelación con motivo documentado.
-     - Acciones de flujo editorial (Pasar a Producción, Enviar a Revisión, Solicitar ajustes con nota, Aprobar pieza, Cierre automático al publicar todos los canales activos).
-     - Pestañas de Tareas asociadas, Comentarios / Notas de revisión e Historial de auditoría.
-     - Detección de conflictos de edición concurrente (optimistic locking con versionado).
-4. **Biblioteca (`/` tab `biblioteca`)**:
-   - Almacenamiento y catálogo de portadas principales, variantes y fotografías de Soulmar.
-   - Búsqueda por nombre y filtro por tipo.
-   - Previsualizador modal.
-   - Vinculación directa de activos a fichas editoriales.
-   - Protección contra eliminación accidental para activos con referencias activas.
-5. **Publicaciones e Intervenciones (`/` tab `publicaciones`)**:
-   - Selector de semana operativa (por defecto semana actual en `America/Bogota`).
-   - Métricas diferenciadas: **piezas únicas** vs **publicaciones totales por canal**.
-   - 3 secciones: Publicado efectivamente, Trabajo realizado (tareas cerradas e hitos) e Intervenciones de empresa.
-   - Modal para «Registrar intervención» (Web, Redes, Diseño, Corporativo).
-   - Generación y descarga directa del **Informe Semanal en PDF** (`Soulmar_Informe_Semanal_YYYY-MM-DD.pdf`).
+1. **Autenticación real (sin cambio de perfil en cliente):**
+   - Solo existen 2 cuentas autorizadas (`rich@soulmar.org` y `mariana@soulmar.org`). No hay registro público.
+   - Contraseñas verificadas en servidor con `crypto.scrypt` (`N=16384, r=8, p=1`, comparación en tiempo constante `timingSafeEqual` y mitigación contra enumeración de correos).
+   - Cookie de sesión `soulmar_session` firmada con HMAC-SHA256 (`HttpOnly`, `Secure` en producción, `SameSite=Lax`, revocable en `soulmar_sessions` en Neon PostgreSQL).
+   - Rotación de contraseña desde «Mi Perfil → Contraseña» (`POST /api/auth/change-password`) con revocación de sesiones previas.
+2. **Next.js 16 `proxy.ts`:**
+   - Protege todos los endpoints `/api/*` exigiendo sesión firmada vigente, exceptuando `/api/auth/login`, `/api/auth/logout`, `/api/auth/session` y el webhook `POST /api/analytics/webhook` (autenticado con Bearer 256-bit y `timingSafeEqual`).
+   - Sanitiza cabeceras de identidad en cada solicitud para evitar suplantación desde el cliente.
+3. **Permisos aplicados en servidor (`lib/server-permissions.ts`):**
+   - `PUT /api/sync` valida el payload contra la sesión verificada en cookie (`session.uid`, `session.role`): roles de sistema inmutables, bloqueo de edición/completado/eliminación de tareas o fichas ajenas y prevención de suplantación de autoría en comentarios.
+4. **Rate limiting y validación binaria de medios (`lib/rate-limit.ts`, `lib/magic-bytes.ts`):**
+   - Límite de tasa persistente en Neon (con fallback en memoria) en `/api/auth/login`, `/api/auth/change-password`, `/api/media`, `/api/media/[id]`, `/api/analytics` y `/api/analytics/stream`.
+   - `/api/media` inspecciona los **magic bytes** reales (PNG, JPEG, GIF, WebP, AVIF) y rechaza SVG/HTML/scripts o archivos falsificados con `415`.
+5. **Cabeceras de seguridad, CSP y `robots noindex`:**
+   - `Content-Security-Policy`, `Strict-Transport-Security`, `X-Content-Type-Options: nosniff`, `X-Frame-Options: DENY`, `Referrer-Policy`, `Permissions-Policy`, `X-Robots-Tag: noindex, nofollow, noarchive, nosnippet` y `app/robots.ts` con `Disallow: /`.
 
 ---
 
-## 3. Perfiles y Seguridad
+## 3. Pila Tecnológica
 
-La suite contempla exactamente dos cuentas operativas autorizadas:
-1. **Rich Moshe** (`rich@soulmar.org`): Administrador (gestión total).
-2. **Dra. Mariana Caicedo** (`mariana@soulmar.org`): Doctora (trabajo asignado, revisión clínica, solicitud de cambios, aprobaciones y registro corporativo).
-
-- **Principio de rol protegido:** Desde «Mi perfil», cada usuario puede personalizar su foto, nombre visible y la etiqueta de su cargo (ej. «Doctora», «Administrador», «Directora Clínica»). **Modificar la etiqueta de cargo jamás altera los permisos reales ni el rol de seguridad del sistema**, el cual permanece protegido en servidor y en políticas de base de datos.
-- **Acceso privado:** Portal de autenticación cerrado sin registro público.
+- **Framework:** Next.js 16.4.6 (App Router, `proxy.ts`, Turbopack, React 19, TypeScript).
+- **Base de datos en la nube:** Neon PostgreSQL (`@neondatabase/serverless`) — tablas `soulmar_workspace`, `soulmar_media`, `soulmar_analytics_cache`, `soulmar_users`, `soulmar_sessions`, `soulmar_rate_limits`.
+- **Estilos e iconos:** Tailwind CSS v4 + `lucide-react`.
+- **Reportes:** `jspdf` (informes semanales PDF A4 horizontal).
 
 ---
 
-## 4. Pila Tecnológica (Tech Stack)
+## 4. Configuración y Ejecución Local
 
-- **Framework:** Next.js 16 (App Router con Turbopack y TypeScript).
-- **Estilos:** Tailwind CSS v4 con variables CSS nativas para la paleta Soulmar.
-- **Iconografía:** `lucide-react`.
-- **Generación de Reportes:** `jspdf` con maquetación A4 vertical y saltos de página inteligentes.
-- **Persistencia:** LocalStorage reactivo en entorno local y cliente de Supabase (`@supabase/supabase-js`) con esquema relacional versionado y Row Level Security en `supabase/schema.sql`.
-
----
-
-## 5. Instrucciones de Instalación y Ejecución
-
-```bash
-# 1. Instalar dependencias
-npm install
-
-# 2. Iniciar servidor de desarrollo
-npm run dev
-
-# 3. Compilar para producción
-npm run build
-npm run start
-```
-
-Abrir [http://localhost:3000](http://localhost:3000) en el navegador.
-
----
-
-## 6. Variables de Entorno y Conexión Supabase
-
-Revisar el archivo `.env.example`:
-```env
-NEXT_PUBLIC_APP_NAME="Suite Soulmar"
-NEXT_PUBLIC_DEFAULT_TIMEZONE="America/Bogota"
-
-# Supabase (Opcional - la suite funciona autónomamente con persistencia local integrada)
-NEXT_PUBLIC_SUPABASE_URL=https://tu-proyecto.supabase.co
-NEXT_PUBLIC_SUPABASE_ANON_KEY=tu_clave_anonima_publica
-SUPABASE_SERVICE_ROLE_KEY=tu_clave_secreta_de_servicio
-```
-
-Para aplicar las tablas y políticas RLS en Supabase, ejecutar el script SQL ubicado en `supabase/schema.sql`.
+1. **Instalar dependencias:**
+   ```bash
+   npm install
+   ```
+2. **Generar hashes de contraseña (`scrypt`) para las 2 cuentas autorizadas:**
+   ```bash
+   npm run hash-password
+   ```
+3. **Configurar `.env.local`** (toma como referencia `.env.example`):
+   ```env
+   DATABASE_URL=postgresql://...
+   SOULMAR_SESSION_SECRET=<openssl rand -hex 32>
+   SOULMAR_AUTH_HASH_RICH=scrypt$...
+   SOULMAR_AUTH_HASH_MARIANA=scrypt$...
+   SOULMAR_SUITE_ANALYTICS_SECRET=<secreto 256-bit compartido con soulmar.org>
+   ```
+4. **Ejecutar en desarrollo y verificar calidad:**
+   ```bash
+   npm run dev
+   npx tsc --noEmit
+   npm run lint
+   ```

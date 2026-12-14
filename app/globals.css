@@ -45,7 +45,7 @@ html.dark {
   --color-lavanda: var(--soulmar-lavanda);
   --color-lima: var(--soulmar-lima);
 
-  --font-title: var(--font-sf-pro), -apple-system, BlinkMacSystemFont, "SF Pro Display", sans-serif;
+  --font-title: -apple-system, BlinkMacSystemFont, var(--font-inter), "Inter", sans-serif;
   --font-body: var(--font-poppins), sans-serif;
   --font-sans: var(--font-poppins), sans-serif;
 }
@@ -58,9 +58,9 @@ body {
   -moz-osx-font-smoothing: grayscale;
 }
 
-/* Headings apply SF Pro */
+/* Headings apply native Apple system font + Inter woff2 fallback */
 h1, h2, h3, h4, h5, h6, .font-heading, .font-title {
-  font-family: var(--font-sf-pro), -apple-system, BlinkMacSystemFont, "SF Pro Display", sans-serif !important;
+  font-family: -apple-system, BlinkMacSystemFont, var(--font-inter), "Inter", sans-serif !important;
   letter-spacing: -0.025em;
 }
 
