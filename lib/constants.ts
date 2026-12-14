@@ -4,7 +4,7 @@ export const OFFICIAL_PROFILES: UserProfile[] = [
   {
     id: 'rich-moshe',
     name: 'Rich Moshe',
-    email: 'rich@soulmar.org',
+    email: 'soulmar.org@gmail.com',
     roleTitle: 'Administrador',
     systemRole: 'admin',
     avatarUrl: '/assets/avatar-rich-moshe.png',

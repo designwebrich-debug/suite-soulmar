@@ -26,7 +26,7 @@ export interface AuthorizedAccountConfig {
 export const AUTHORIZED_ACCOUNTS: readonly AuthorizedAccountConfig[] = [
   {
     id: 'rich-moshe',
-    email: 'rich@soulmar.org',
+    email: 'soulmar.org@gmail.com',
     systemRole: 'admin',
     envHashKey: 'SOULMAR_AUTH_HASH_RICH',
   },

@@ -22,7 +22,7 @@ const AUTHORIZED_ACCOUNTS_HINTS = [
   {
     id: 'rich-moshe',
     label: 'Rich Moshe',
-    email: 'rich@soulmar.org',
+    email: 'Soulmar.org@gmail.com',
     role: 'Administrador',
   },
   {
@@ -46,7 +46,7 @@ function SuiteSoulmarMain() {
     createEventDefaultDate,
   } = useSoulmar();
 
-  const [email, setEmail] = useState<string>('rich@soulmar.org');
+  const [email, setEmail] = useState<string>('Soulmar.org@gmail.com');
   const [password, setPassword] = useState<string>('');
   const [showPassword, setShowPassword] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
@@ -136,7 +136,7 @@ function SuiteSoulmarMain() {
           {/* Selector rápido que solo rellena el correo (siempre requiere contraseña real) */}
           <div className="grid grid-cols-2 gap-2">
             {AUTHORIZED_ACCOUNTS_HINTS.map((acc) => {
-              const selected = email.trim().toLowerCase() === acc.email;
+              const selected = email.trim().toLowerCase() === acc.email.toLowerCase();
               return (
                 <button
                   key={acc.id}
