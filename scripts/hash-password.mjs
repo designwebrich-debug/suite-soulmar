@@ -32,7 +32,7 @@ rl.question('Escribe la contraseña (mínimo 12 caracteres): ', (password) => {
     r: SCRYPT_R,
     p: SCRYPT_P,
   });
-  const encoded = `scrypt$${SCRYPT_N}$${SCRYPT_R}$${SCRYPT_P}$${salt.toString('hex')}$${derived.toString('hex')}`;
+  const encoded = `scrypt:${SCRYPT_N}:${SCRYPT_R}:${SCRYPT_P}:${salt.toString('hex')}:${derived.toString('hex')}`;
   console.log('\nHash scrypt generado (copia este valor en SOULMAR_AUTH_HASH_RICH o SOULMAR_AUTH_HASH_MARIANA):\n');
   console.log(encoded);
   console.log('');

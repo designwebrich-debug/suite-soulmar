@@ -14,7 +14,12 @@ const SCRYPT_KEYLEN = 64;
 
 // Dummy hash constante para mantener tiempo de respuesta uniforme cuando el correo no existe
 const DUMMY_PASSWORD_HASH =
-  'scrypt$16384$8$1$00112233445566778899aabbccddeeff$' + '00'.repeat(SCRYPT_KEYLEN);
+  'scrypt:16384:8:1:00112233445566778899aabbccddeeff:' + '00'.repeat(SCRYPT_KEYLEN);
+
+function isSupportedScryptHash(value: string | undefined | null): value is string {
+  if (!value) return false;
+  return value.startsWith('scrypt:') || value.startsWith('scrypt$');
+}
 
 export interface AuthorizedAccountConfig {
   id: 'rich-moshe' | 'mariana-caicedo';
@@ -76,6 +81,7 @@ export function isSessionSecretConfigured(): boolean {
 
 /**
  * Deriva un hash memory-hard con Node crypto.scrypt (estándar OWASP/NIST).
+ * Usa separador `:` para evitar expansión de `$` en archivos `.env` / shells.
  */
 export function hashPassword(password: string): Promise<string> {
   return new Promise((resolve, reject) => {
@@ -88,7 +94,7 @@ export function hashPassword(password: string): Promise<string> {
       (err, derivedKey) => {
         if (err) return reject(err);
         resolve(
-          `scrypt$${SCRYPT_N}$${SCRYPT_R}$${SCRYPT_P}$${salt.toString('hex')}$${derivedKey.toString('hex')}`
+          `scrypt:${SCRYPT_N}:${SCRYPT_R}:${SCRYPT_P}:${salt.toString('hex')}:${derivedKey.toString('hex')}`
         );
       }
     );
@@ -97,10 +103,13 @@ export function hashPassword(password: string): Promise<string> {
 
 /**
  * Verifica una contraseña contra un hash scrypt en tiempo constante (timingSafeEqual).
+ * Acepta formato `scrypt:N:r:p:salt:key` y retrocompatibilidad `scrypt$N$r$p$salt$key`.
  */
 export function verifyPassword(password: string, storedHash: string): Promise<boolean> {
   return new Promise((resolve) => {
-    const parts = storedHash.trim().split('$');
+    const trimmed = storedHash.trim();
+    const sep = trimmed.startsWith('scrypt:') ? ':' : '$';
+    const parts = trimmed.split(sep);
     if (parts.length !== 6 || parts[0] !== 'scrypt') {
       resolve(false);
       return;
@@ -156,7 +165,7 @@ export async function getStoredPasswordHash(account: AuthorizedAccountConfig): P
       `;
       if (rows && rows.length > 0) {
         const dbHash = (rows[0] as { password_hash?: string }).password_hash?.trim();
-        if (dbHash && dbHash.startsWith('scrypt$')) {
+        if (isSupportedScryptHash(dbHash)) {
           return dbHash;
         }
       }
@@ -166,7 +175,7 @@ export async function getStoredPasswordHash(account: AuthorizedAccountConfig): P
   }
 
   const envHash = process.env[account.envHashKey]?.trim();
-  if (envHash && envHash.startsWith('scrypt$')) {
+  if (isSupportedScryptHash(envHash)) {
     return envHash;
   }
 

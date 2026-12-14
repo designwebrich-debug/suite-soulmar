@@ -15,12 +15,12 @@ process.env.SOULMAR_SESSION_SECRET = 'test-secret-key-with-more-than-thirty-two-
 
 test('scrypt password hashing verifies valid passwords and rejects wrong or malformed hashes', async () => {
   const hash = await hashPassword('SoulmarClinica#2026');
-  assert.ok(hash.startsWith('scrypt$16384$8$1$'));
+  assert.ok(hash.startsWith('scrypt:16384:8:1:'));
 
   assert.equal(await verifyPassword('SoulmarClinica#2026', hash), true);
   assert.equal(await verifyPassword('WrongPassword#2026', hash), false);
   assert.equal(await verifyPassword('SoulmarClinica#2026', 'invalid-hash'), false);
-  assert.equal(await verifyPassword('SoulmarClinica#2026', 'scrypt$100$8$1$abc$def'), false);
+  assert.equal(await verifyPassword('SoulmarClinica#2026', 'scrypt:100:8:1:abc:def'), false);
 });
 
 test('HMAC-SHA256 session tokens validate, detect tampering, and reject expiry', () => {
