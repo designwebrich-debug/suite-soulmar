@@ -373,11 +373,13 @@ function AppleDatePopover({
 
   const [viewYear, setViewYear] = useState(parsedParts.year);
   const [viewMonth, setViewMonth] = useState(parsedParts.month);
-
-  useEffect(() => {
+  const partsSyncKey = `${parsedParts.year}-${parsedParts.month}`;
+  const [prevPartsSyncKey, setPrevPartsSyncKey] = useState(partsSyncKey);
+  if (partsSyncKey !== prevPartsSyncKey) {
+    setPrevPartsSyncKey(partsSyncKey);
     setViewYear(parsedParts.year);
     setViewMonth(parsedParts.month);
-  }, [parsedParts.year, parsedParts.month]);
+  }
 
   useEffect(() => {
     if (!isOpen) return;
@@ -700,8 +702,11 @@ export function FinanzasView() {
       };
     };
 
-    fetchAnalytics(false).then(() => {
-      if (active) connectStream();
+    void Promise.resolve().then(() => {
+      if (!active) return;
+      return fetchAnalytics(false).then(() => {
+        if (active) connectStream();
+      });
     });
 
     const fallbackPoll = window.setInterval(() => {
@@ -2290,20 +2295,23 @@ export function FinanzasView() {
           const activeExpenseSlices = expenseCategoryBreakdown;
           const gapDeg = activeExpenseSlices.length > 1 ? 1.8 : 0;
 
-          let currentDeg = 0;
-          const expenseRingArcs = activeExpenseSlices.map((cat) => {
+          const expenseRingArcs = activeExpenseSlices.reduce<
+            Array<(typeof activeExpenseSlices)[number] & { exactPct: number; startDeg: number; endDeg: number; nextDeg: number }>
+          >((acc, cat) => {
+            const prevDeg = acc.length > 0 ? acc[acc.length - 1].nextDeg : 0;
             const exactPct = totalExpenses > 0 ? (cat.amount / totalExpenses) * 100 : 0;
             const sweepDeg = (exactPct / 100) * 360;
-            const startDeg = currentDeg + gapDeg / 2;
-            const endDeg = currentDeg + sweepDeg - gapDeg / 2;
-            currentDeg += sweepDeg;
-            return {
+            const startDeg = prevDeg + gapDeg / 2;
+            const endDeg = prevDeg + sweepDeg - gapDeg / 2;
+            acc.push({
               ...cat,
               exactPct,
               startDeg,
               endDeg: Math.max(startDeg + 0.6, endDeg),
-            };
-          });
+              nextDeg: prevDeg + sweepDeg,
+            });
+            return acc;
+          }, []);
 
           const hoveredExpenseCat = hoveredExpenseCategoryId
             ? expenseRingArcs.find((c) => c.id === hoveredExpenseCategoryId) || null

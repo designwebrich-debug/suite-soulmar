@@ -229,23 +229,24 @@ export function FichaDetailView({ fichaId }: Props) {
 
   const unreadCommentsCount = ficha ? getUnreadCommentsCount(ficha.id) : 0;
 
-  // Sync state when ficha changes
-  useEffect(() => {
-    if (ficha) {
-      setTitle(ficha.title || '');
-      setTopic(ficha.topic || '');
-      setOriginalIdea(ficha.originalIdea || '');
-      setHook(ficha.hook || '');
-      setSubtitle(ficha.subtitle || '');
-      setDescription(ficha.description || '');
-      setHashtagsStr(ficha.hashtags?.join(' ') || '');
-      setFormat(ficha.format || 'Reel');
-      setAssigneeId(ficha.assigneeId || 'rich-moshe');
-      setReviewerId(ficha.reviewerId || 'mariana-caicedo');
-      setInternalDueDate(ficha.internalDueDate || '');
-      setMainCoverUrl(ficha.mainCoverUrl || '');
-    }
-  }, [ficha]);
+  // Sync state when ficha changes (id/version/updatedAt)
+  const fichaSyncKey = ficha ? `${ficha.id}:${ficha.version}:${ficha.updatedAt}` : '';
+  const [prevFichaSyncKey, setPrevFichaSyncKey] = useState(fichaSyncKey);
+  if (ficha && fichaSyncKey !== prevFichaSyncKey) {
+    setPrevFichaSyncKey(fichaSyncKey);
+    setTitle(ficha.title || '');
+    setTopic(ficha.topic || '');
+    setOriginalIdea(ficha.originalIdea || '');
+    setHook(ficha.hook || '');
+    setSubtitle(ficha.subtitle || '');
+    setDescription(ficha.description || '');
+    setHashtagsStr(ficha.hashtags?.join(' ') || '');
+    setFormat(ficha.format || 'Reel');
+    setAssigneeId(ficha.assigneeId || 'rich-moshe');
+    setReviewerId(ficha.reviewerId || 'mariana-caicedo');
+    setInternalDueDate(ficha.internalDueDate || '');
+    setMainCoverUrl(ficha.mainCoverUrl || '');
+  }
 
   // Mark comments as seen whenever the user is viewing the Comentarios tab
   useEffect(() => {

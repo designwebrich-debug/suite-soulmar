@@ -151,17 +151,21 @@ export function BoardView() {
   const [selectedTaskProfileId, setSelectedTaskProfileId] = useState<string>(
     currentUser?.id || 'rich-moshe'
   );
-
-  React.useEffect(() => {
-    if (currentUser?.id) {
-      setSelectedTaskProfileId(currentUser.id);
-    }
-  }, [currentUser?.id]);
+  const [prevUserId, setPrevUserId] = useState<string | undefined>(currentUser?.id);
+  if (currentUser?.id && currentUser.id !== prevUserId) {
+    setPrevUserId(currentUser.id);
+    setSelectedTaskProfileId(currentUser.id);
+  }
 
   // Reset to initial 4 tasks view whenever switching profile or filter
-  React.useEffect(() => {
-    setShowAllPendingTasks(false);
-  }, [selectedTaskProfileId, taskFilter]);
+  const resetScopeKey = `${selectedTaskProfileId}:${taskFilter}`;
+  const [prevResetScopeKey, setPrevResetScopeKey] = useState(resetScopeKey);
+  if (resetScopeKey !== prevResetScopeKey) {
+    setPrevResetScopeKey(resetScopeKey);
+    if (showAllPendingTasks) {
+      setShowAllPendingTasks(false);
+    }
+  }
 
   const richProfile = profiles.find((p) => p.id === 'rich-moshe') || profiles[0];
   const marianaProfile = profiles.find((p) => p.id === 'mariana-caicedo') || profiles[1];

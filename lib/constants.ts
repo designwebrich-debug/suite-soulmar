@@ -1,4 +1,4 @@
-import { UserProfile, StageConfig, ChannelItem, StageId } from '@/types/soulmar';
+import type { UserProfile, StageConfig, ChannelItem, StageId } from '@/types/soulmar';
 
 export const OFFICIAL_PROFILES: UserProfile[] = [
   {

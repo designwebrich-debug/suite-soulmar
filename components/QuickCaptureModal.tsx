@@ -22,16 +22,14 @@ export function QuickCaptureModal() {
   const fileInputRef = useRef<HTMLInputElement>(null);
   const cameraInputRef = useRef<HTMLInputElement>(null);
 
-  useEffect(() => {
-    if (isQuickCaptureOpen) {
-      if (currentUser?.id) {
-        setAssigneeId(currentUser.id);
-      } else {
-        setAssigneeId('rich-moshe');
-      }
-      setDueDate(getBogotaDateString());
-    }
-  }, [isQuickCaptureOpen, currentUser]);
+  const [prevWasOpen, setPrevWasOpen] = useState(false);
+  if (isQuickCaptureOpen && !prevWasOpen) {
+    setPrevWasOpen(true);
+    setAssigneeId(currentUser?.id || 'rich-moshe');
+    setDueDate(getBogotaDateString());
+  } else if (!isQuickCaptureOpen && prevWasOpen) {
+    setPrevWasOpen(false);
+  }
 
   if (!isQuickCaptureOpen) return null;
 

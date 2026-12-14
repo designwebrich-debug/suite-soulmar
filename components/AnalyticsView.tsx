@@ -289,8 +289,11 @@ export function AnalyticsView() {
       };
     };
 
-    fetchAnalytics(false).then(() => {
-      if (active) connectStream();
+    void Promise.resolve().then(() => {
+      if (!active) return;
+      return fetchAnalytics(false).then(() => {
+        if (active) connectStream();
+      });
     });
 
     const fallbackPoll = window.setInterval(() => {

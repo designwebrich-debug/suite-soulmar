@@ -205,14 +205,16 @@ export function WeeklyReportExportModal({
   const [isGenerating, setIsGenerating] = useState(false);
 
   // Sync defaults each time modal opens
-  useEffect(() => {
-    if (isOpen) {
-      setChosenMonday(initialMonday);
-      setExportChannel(initialChannel);
-      setExportAssignee(initialAssignee);
-      setIsGenerating(false);
-    }
-  }, [isOpen, initialMonday, initialChannel, initialAssignee]);
+  const [prevWasOpen, setPrevWasOpen] = useState(false);
+  if (isOpen && !prevWasOpen) {
+    setPrevWasOpen(true);
+    setChosenMonday(initialMonday);
+    setExportChannel(initialChannel);
+    setExportAssignee(initialAssignee);
+    setIsGenerating(false);
+  } else if (!isOpen && prevWasOpen) {
+    setPrevWasOpen(false);
+  }
 
   // Escape to close
   useEffect(() => {

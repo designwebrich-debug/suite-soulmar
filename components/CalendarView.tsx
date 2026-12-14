@@ -150,8 +150,11 @@ export function CalendarView() {
       };
     };
 
-    fetchWebAppointments();
-    connectStream();
+    void Promise.resolve().then(() => {
+      if (!active) return;
+      fetchWebAppointments();
+      connectStream();
+    });
 
     const handleVisibility = () => {
       if (document.visibilityState === 'visible') {
@@ -202,11 +205,13 @@ export function CalendarView() {
 
   // Auto-focus calendar when directed from Tablero's Agenda Editorial
   useEffect(() => {
-    if (calendarFocusedDate) {
-      setNavDateStr(calendarFocusedDate);
-      setSelectedDateStr(calendarFocusedDate);
+    if (!calendarFocusedDate) return;
+    const focused = calendarFocusedDate;
+    queueMicrotask(() => {
+      setNavDateStr(focused);
+      setSelectedDateStr(focused);
       setCalendarFocusedDate(null);
-    }
+    });
   }, [calendarFocusedDate, setCalendarFocusedDate]);
 
   // Apple Filter Popovers: 'stage' | 'channel' | 'assignee' | null

@@ -211,7 +211,7 @@ export function ScheduleDeliveryModal({
   const [currentYear, setCurrentYear] = useState(initialDateObj.getUTCFullYear());
   const [currentMonth, setCurrentMonth] = useState(initialDateObj.getUTCMonth());
 
-  const prevIsOpenRef = useRef(false);
+  const [prevWasOpen, setPrevWasOpen] = useState(false);
 
   // Close dropdown when clicking outside
   useEffect(() => {
@@ -225,35 +225,35 @@ export function ScheduleDeliveryModal({
   }, []);
 
   // Sync state ONLY when modal transitions from closed to open
-  useEffect(() => {
-    if (isOpen && !prevIsOpenRef.current) {
-      const activeDate = defaultDate || todayBogota;
-      setScheduledDate(activeDate);
-      const parsed = parseBogotaDate(activeDate);
-      setCurrentYear(parsed.getUTCFullYear());
-      setCurrentMonth(parsed.getUTCMonth());
-      setAssigneeId(currentUser?.id || 'rich-moshe');
-      setIsFichaDropdownOpen(false);
-      setFichaSearchQuery('');
-      setNewTitle('');
-      setNewSubtitle('');
-      setStage('planificacion');
+  if (isOpen && !prevWasOpen) {
+    setPrevWasOpen(true);
+    const activeDate = defaultDate || todayBogota;
+    setScheduledDate(activeDate);
+    const parsed = parseBogotaDate(activeDate);
+    setCurrentYear(parsed.getUTCFullYear());
+    setCurrentMonth(parsed.getUTCMonth());
+    setAssigneeId(currentUser?.id || 'rich-moshe');
+    setIsFichaDropdownOpen(false);
+    setFichaSearchQuery('');
+    setNewTitle('');
+    setNewSubtitle('');
+    setStage('planificacion');
 
-      // Default time: 06:00 PM
-      setTimeHour('06');
-      setTimeMinute('00');
-      setTimePeriod('PM');
-      setScheduledTime('18:00');
+    // Default time: 06:00 PM
+    setTimeHour('06');
+    setTimeMinute('00');
+    setTimePeriod('PM');
+    setScheduledTime('18:00');
 
-      if (defaultFichaId) {
-        setSelectedFichaId(defaultFichaId);
-        setMode('existente');
-      } else if (fichas.length > 0) {
-        setSelectedFichaId(fichas[0].id);
-      }
+    if (defaultFichaId) {
+      setSelectedFichaId(defaultFichaId);
+      setMode('existente');
+    } else if (fichas.length > 0) {
+      setSelectedFichaId(fichas[0].id);
     }
-    prevIsOpenRef.current = isOpen;
-  }, [isOpen, defaultDate, defaultFichaId, currentUser, fichas, todayBogota]);
+  } else if (!isOpen && prevWasOpen) {
+    setPrevWasOpen(false);
+  }
 
   if (!isOpen) return null;
 
