@@ -28,21 +28,6 @@ import {
   SEED_HISTORY,
 } from '@/lib/mock-data';
 import { getBogotaDateString, getWeekMonday, isDateInWeek } from '@/lib/date-utils';
-import { isSupabaseConfigured, supabase } from '@/lib/supabase';
-import {
-  fetchAllSupabaseData,
-  dbUpsertFicha,
-  dbDeleteFicha,
-  dbUpsertTask,
-  dbDeleteTask,
-  dbUpsertIntervention,
-  dbUpsertAsset,
-  dbDeleteAsset,
-  dbUpsertActivity,
-  dbUpsertComment,
-  dbDeleteComment,
-  dbUpsertProfile,
-} from '@/lib/supabase-service';
 import {
   loadBestPersistedState,
   saveDualLayerState,
@@ -211,10 +196,14 @@ export interface ConfirmDialogOptions {
 interface SoulmarContextType {
   // Session & Profiles
   currentUser: UserProfile | null;
+  isAuthChecking: boolean;
   profiles: UserProfile[];
-  switchUser: (profileId: string) => void;
-  loginAs: (profileId: string) => void;
-  logout: () => void;
+  login: (email: string, password: string) => Promise<{ ok: boolean; error?: string; code?: string }>;
+  logout: () => Promise<void>;
+  changePassword: (
+    currentPassword: string,
+    newPassword: string
+  ) => Promise<{ ok: boolean; error?: string; message?: string }>;
   updateProfile: (profileId: string, updates: { name?: string; roleTitle?: string; avatarUrl?: string }) => void;
 
   // Navigation
@@ -368,9 +357,10 @@ interface SoulmarContextType {
 const SoulmarContext = createContext<SoulmarContextType | null>(null);
 
 export function SoulmarProvider({ children }: { children: React.ReactNode }) {
-  // Profiles
+  // Profiles & Real Server Auth Session (starts unauthenticated until /api/auth/session responds)
   const [profiles, setProfiles] = useState<UserProfile[]>(OFFICIAL_PROFILES);
-  const [currentUser, setCurrentUser] = useState<UserProfile | null>(OFFICIAL_PROFILES[0]); // default to Rich Moshe
+  const [currentUser, setCurrentUser] = useState<UserProfile | null>(null);
+  const [isAuthChecking, setIsAuthChecking] = useState(true);
 
   // Navigation
   const [activeTab, setActiveTab] = useState<'tablero' | 'calendario' | 'fichas' | 'biblioteca' | 'publicaciones' | 'analytics' | 'finanzas'>('tablero');
@@ -443,77 +433,116 @@ export function SoulmarProvider({ children }: { children: React.ReactNode }) {
   }, []);
 
   // Theme (Modo Claro / Modo Oscuro)
-  const [theme, setThemeState] = useState<'light' | 'dark'>('light');
-
-  const setTheme = useCallback((newTheme: 'light' | 'dark') => {
-    setThemeState(newTheme);
+  const [theme, setThemeState] = useState<'light' | 'dark'>(() => {
+    if (typeof window === 'undefined') return 'light';
     try {
-      localStorage.setItem('suite_soulmar_theme', newTheme);
-      if (typeof document !== 'undefined') {
-        // Disable transitions across the entire DOM during theme switch for an instant, immediate cut
-        const css = document.createElement('style');
-        css.appendChild(
-          document.createTextNode(
-            `*, *::before, *::after {
-              -webkit-transition: none !important;
-              -moz-transition: none !important;
-              -o-transition: none !important;
-              -ms-transition: none !important;
-              transition: none !important;
-            }`
-          )
-        );
-        document.head.appendChild(css);
+      return localStorage.getItem('suite_soulmar_theme') === 'dark' ? 'dark' : 'light';
+    } catch {
+      return 'light';
+    }
+  });
 
-        if (newTheme === 'dark') {
-          document.documentElement.classList.add('dark');
-          document.documentElement.setAttribute('data-theme', 'dark');
-        } else {
-          document.documentElement.classList.remove('dark');
-          document.documentElement.setAttribute('data-theme', 'light');
-        }
+  const applyThemeDom = useCallback((newTheme: 'light' | 'dark', disableTransitions: boolean) => {
+    if (typeof document === 'undefined') return;
+    let css: HTMLStyleElement | null = null;
+    if (disableTransitions) {
+      css = document.createElement('style');
+      css.appendChild(
+        document.createTextNode(
+          `*, *::before, *::after {
+            -webkit-transition: none !important;
+            -moz-transition: none !important;
+            -o-transition: none !important;
+            -ms-transition: none !important;
+            transition: none !important;
+          }`
+        )
+      );
+      document.head.appendChild(css);
+    }
 
-        // Force synchronous browser layout/style recalculation
-        const _ = window.getComputedStyle(css).opacity;
+    if (newTheme === 'dark') {
+      document.documentElement.classList.add('dark');
+      document.documentElement.setAttribute('data-theme', 'dark');
+    } else {
+      document.documentElement.classList.remove('dark');
+      document.documentElement.setAttribute('data-theme', 'light');
+    }
 
-        // Clean up temporary style on the next frame so interactive hovers/taps resume normally
+    if (css) {
+      void window.getComputedStyle(css).opacity;
+      requestAnimationFrame(() => {
         requestAnimationFrame(() => {
-          requestAnimationFrame(() => {
-            if (css.parentNode) {
-              css.parentNode.removeChild(css);
-            }
-          });
+          if (css && css.parentNode) {
+            css.parentNode.removeChild(css);
+          }
         });
-      }
-    } catch (e) {
-      console.warn('Theme storage failed:', e);
+      });
     }
   }, []);
+
+  const setTheme = useCallback(
+    (newTheme: 'light' | 'dark') => {
+      setThemeState(newTheme);
+      try {
+        localStorage.setItem('suite_soulmar_theme', newTheme);
+        applyThemeDom(newTheme, true);
+      } catch (e) {
+        console.warn('Theme storage failed:', e);
+      }
+    },
+    [applyThemeDom]
+  );
 
   const toggleTheme = useCallback(() => {
     setTheme(theme === 'light' ? 'dark' : 'light');
   }, [theme, setTheme]);
 
-  // Initial theme detection from localStorage (default to light)
+  // Sync DOM class on mount without triggering redundant setState inside effect
   useEffect(() => {
-    try {
-      const savedTheme = localStorage.getItem('suite_soulmar_theme') as 'light' | 'dark' | null;
-      if (savedTheme === 'dark') {
-        setTheme('dark');
-      } else {
-        setTheme('light');
-      }
-    } catch (e) {
-      console.warn('Could not read saved theme:', e);
-    }
-  }, [setTheme]);
+    applyThemeDom(theme, false);
+  }, [applyThemeDom, theme]);
 
-  // Hydration from IndexedDB + LocalStorage & Cloud Sync (Neon Postgres + optional Supabase)
+  // Check active server-verified httpOnly session cookie on startup
+  useEffect(() => {
+    let cancelled = false;
+    const verifySession = async () => {
+      try {
+        const res = await fetch('/api/auth/session', {
+          method: 'GET',
+          cache: 'no-store',
+          credentials: 'same-origin',
+        });
+        if (!cancelled && res.ok) {
+          const data = (await res.json()) as {
+            authenticated?: boolean;
+            user?: UserProfile | null;
+          };
+          if (data.authenticated && data.user) {
+            setCurrentUser(data.user);
+          } else {
+            setCurrentUser(null);
+          }
+        } else if (!cancelled) {
+          setCurrentUser(null);
+        }
+      } catch {
+        if (!cancelled) setCurrentUser(null);
+      } finally {
+        if (!cancelled) setIsAuthChecking(false);
+      }
+    };
+
+    verifySession();
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
+  // Hydration from IndexedDB + LocalStorage & Cloud Sync (Neon PostgreSQL)
   const [isHydrated, setIsHydrated] = useState(false);
-  const [isSupabaseConnected, setIsSupabaseConnected] = useState(isSupabaseConfigured);
-  const [cloudSyncStatus, setCloudSyncStatus] = useState<'local' | 'syncing' | 'synced'>(
-    isSupabaseConfigured ? 'synced' : 'local'
-  );
+  const [isSupabaseConnected, setIsSupabaseConnected] = useState(false);
+  const [cloudSyncStatus, setCloudSyncStatus] = useState<'local' | 'syncing' | 'synced'>('local');
 
   // Cloud sync coordination refs (guarantee zero echo loops, zero race conditions, zero data loss)
   const cloudConfiguredRef = useRef(false);
@@ -628,9 +657,38 @@ export function SoulmarProvider({ children }: { children: React.ReactNode }) {
         isCloudWritingRef.current = true;
         setCloudSyncStatus('syncing');
         try {
-          const { result, externalizedPayload, replacedCount } = await pushCloudWorkspace(payload, {
+          const {
+            result,
+            externalizedPayload,
+            replacedCount,
+            unauthorized,
+            forbidden,
+            error,
+          } = await pushCloudWorkspace(payload, {
             allowEmpty: options?.allowEmpty,
           });
+
+          if (unauthorized) {
+            cloudReadyRef.current = false;
+            setCloudSyncStatus('local');
+            setIsSupabaseConnected(false);
+            setCurrentUser(null);
+            showToast('Tu sesión expiró. Inicia sesión nuevamente.');
+            return;
+          }
+
+          if (forbidden) {
+            showToast(error || 'Acción rechazada por los permisos del servidor.');
+            // Re-sincronizar el estado autoritativo del servidor para revertir cambios locales no permitidos
+            const authoritative = await fetchCloudWorkspace();
+            if (authoritative && authoritative.configured && authoritative.payload) {
+              cloudRevisionRef.current = authoritative.revision;
+              applySharedWorkspaceSnapshot(authoritative.payload);
+            }
+            setCloudSyncStatus('synced');
+            return;
+          }
+
           if (result && result.configured) {
             if (typeof result.revision === 'number' && result.revision >= cloudRevisionRef.current) {
               cloudRevisionRef.current = result.revision;
@@ -661,12 +719,18 @@ export function SoulmarProvider({ children }: { children: React.ReactNode }) {
       cloudWriteChainRef.current = cloudWriteChainRef.current.then(runPush, runPush);
       return cloudWriteChainRef.current;
     },
-    []
+    [applySharedWorkspaceSnapshot, showToast]
   );
 
   const syncWithCloudNow = useCallback(async () => {
+    if (!currentUser) return;
     if (!cloudConfiguredRef.current) {
       const check = await fetchCloudWorkspace();
+      if (check?.unauthorized) {
+        setCurrentUser(null);
+        showToast('Tu sesión expiró. Inicia sesión nuevamente.');
+        return;
+      }
       if (!check || !check.configured) {
         showToast('Modo local activo (sin conexión a la nube)');
         return;
@@ -689,6 +753,11 @@ export function SoulmarProvider({ children }: { children: React.ReactNode }) {
       }
 
       const remote = await fetchCloudWorkspace();
+      if (remote?.unauthorized) {
+        setCurrentUser(null);
+        showToast('Tu sesión expiró. Inicia sesión nuevamente.');
+        return;
+      }
       if (remote && remote.configured) {
         if (remote.revision > 0 && remote.payload && remote.revision >= cloudRevisionRef.current) {
           cloudRevisionRef.current = remote.revision;
@@ -703,13 +772,21 @@ export function SoulmarProvider({ children }: { children: React.ReactNode }) {
     } catch {
       setCloudSyncStatus('local');
     }
-  }, [applySharedWorkspaceSnapshot, enqueueCloudPush, showToast]);
+  }, [currentUser, applySharedWorkspaceSnapshot, enqueueCloudPush, showToast]);
+
+  const authenticatedUserId = currentUser?.id ?? null;
 
   useEffect(() => {
+    if (!authenticatedUserId) {
+      cloudReadyRef.current = false;
+      return;
+    }
+
     let cancelled = false;
     requestDurableStoragePermission();
 
     const applyPersistedSnapshot = (parsed: PersistedPayload) => {
+      // Nunca hidratar currentUser desde almacenamiento local: la sesión viene exclusivamente de /api/auth/session
       applySharedWorkspaceSnapshot({
         fichas: (parsed.fichas as EditorialFicha[]) || [],
         assets: (parsed.assets as Asset[]) || [],
@@ -723,19 +800,6 @@ export function SoulmarProvider({ children }: { children: React.ReactNode }) {
         financeExpenses: (parsed.financeExpenses as FinanceExpense[]) || [],
         financeTitheStatus: parsed.financeTitheStatus || {},
       });
-
-      const parsedProfiles = Array.isArray(parsed.profiles) ? (parsed.profiles as UserProfile[]) : [];
-      if ('currentUserId' in parsed) {
-        if (parsed.currentUserId === null) {
-          setCurrentUser(null);
-        } else if (parsed.currentUserId) {
-          const found =
-            parsedProfiles.find((p) => p.id === parsed.currentUserId) ||
-            OFFICIAL_PROFILES.find((p) => p.id === parsed.currentUserId) ||
-            OFFICIAL_PROFILES[0];
-          setCurrentUser(found);
-        }
-      }
     };
 
     // 1. Instant local preview if localStorage has a complete (non-stripped) snapshot
@@ -771,6 +835,14 @@ export function SoulmarProvider({ children }: { children: React.ReactNode }) {
         setCloudSyncStatus('syncing');
         const remote = await fetchCloudWorkspace();
         if (cancelled) return;
+
+        if (remote?.unauthorized) {
+          cloudReadyRef.current = false;
+          setIsSupabaseConnected(false);
+          setCloudSyncStatus('local');
+          setCurrentUser(null);
+          return;
+        }
 
         if (remote && remote.configured) {
           cloudConfiguredRef.current = true;
@@ -817,7 +889,6 @@ export function SoulmarProvider({ children }: { children: React.ReactNode }) {
           if (remote.revision > 0 && remote.payload) {
             // Cloud already has authoritative data
             if (!alreadyMigrated && hasRealWorkspaceContent(localWorkspace)) {
-              // First time this browser connects to cloud while having local-only data: union-merge so ZERO local data is lost
               const merged = mergeCloudAndLocalOnFirstMigration(remote.payload, localWorkspace);
               const cloudIdsCount =
                 (remote.payload.fichas?.length || 0) +
@@ -846,14 +917,12 @@ export function SoulmarProvider({ children }: { children: React.ReactNode }) {
               applySharedWorkspaceSnapshot(remote.payload);
             }
           } else if (hasRealWorkspaceContent(localWorkspace)) {
-            // Cloud is brand new (revision 0) and this browser holds the user's real local data -> auto-migrate to cloud!
             const normalized = applySharedWorkspaceSnapshot(localWorkspace);
             await enqueueCloudPush(normalized, { allowEmpty: false });
             if (!cancelled) {
               showToast('Datos respaldados y sincronizados automáticamente en la nube');
             }
           } else {
-            // Both cloud and local are empty -> stay clean at revision 0 without pushing empty state
             cloudRevisionRef.current = 0;
             lastSyncedFingerprintRef.current = computeWorkspaceFingerprint(localWorkspace);
           }
@@ -867,13 +936,13 @@ export function SoulmarProvider({ children }: { children: React.ReactNode }) {
           cloudReadyRef.current = true;
           if (!cancelled) setCloudSyncStatus('synced');
         } else {
-          if (!cancelled && !isSupabaseConfigured) {
+          if (!cancelled) {
             setCloudSyncStatus('local');
           }
         }
       } catch (err) {
         console.warn('[Cloud Sync] Initial sync warning:', err);
-        if (!cancelled && !isSupabaseConfigured) {
+        if (!cancelled) {
           setCloudSyncStatus('local');
         }
       }
@@ -892,7 +961,14 @@ export function SoulmarProvider({ children }: { children: React.ReactNode }) {
       }
 
       const remote = await fetchCloudWorkspace(cloudRevisionRef.current);
-      if (cancelled || !remote || !remote.configured) return;
+      if (cancelled) return;
+      if (remote?.unauthorized) {
+        cloudReadyRef.current = false;
+        setCurrentUser(null);
+        showToast('Tu sesión expiró. Inicia sesión nuevamente.');
+        return;
+      }
+      if (!remote || !remote.configured) return;
       if (isCloudWritingRef.current || cloudSaveTimerRef.current || pendingCloudPayloadRef.current) {
         return;
       }
@@ -911,7 +987,6 @@ export function SoulmarProvider({ children }: { children: React.ReactNode }) {
       if (document.visibilityState === 'visible') {
         pollRemote();
       } else if (pendingCloudPayloadRef.current && cloudConfiguredRef.current) {
-        // Flush pending edits immediately when tab is hidden
         if (cloudSaveTimerRef.current) {
           clearTimeout(cloudSaveTimerRef.current);
           cloudSaveTimerRef.current = null;
@@ -925,57 +1000,6 @@ export function SoulmarProvider({ children }: { children: React.ReactNode }) {
     window.addEventListener('focus', handleFocus);
     document.addEventListener('visibilitychange', handleVisibilityChange);
 
-    // 3. Optional Supabase Realtime sync if Supabase credentials are also configured
-    let channel: ReturnType<NonNullable<typeof supabase>['channel']> | null = null;
-    if (isSupabaseConfigured) {
-      fetchAllSupabaseData().then((data) => {
-        if (cancelled || !data) return;
-        setIsSupabaseConnected(true);
-        const reconciled = reconcileFichasAndAssets(data.fichas || [], data.assets || []);
-        setFichas(reconciled.fichas);
-        setAssets(reconciled.assets);
-        if (data.tasks) setTasks(data.tasks);
-        if (data.interventions) setInterventions(data.interventions);
-        if (data.history) setHistory(data.history);
-        if (data.comments) setComments(data.comments);
-        if (data.profiles && data.profiles.length > 0) setProfiles(data.profiles);
-      });
-
-      if (supabase) {
-        channel = supabase
-          .channel('public:suite_soulmar_realtime')
-          .on('postgres_changes', { event: '*', schema: 'public', table: 'editorial_fichas' }, () => {
-            fetchAllSupabaseData().then((d) => {
-              if (!d || cancelled) return;
-              const rec = reconcileFichasAndAssets(d.fichas || [], d.assets || []);
-              setFichas(rec.fichas);
-              setAssets(rec.assets);
-            });
-          })
-          .on('postgres_changes', { event: '*', schema: 'public', table: 'channel_distributions' }, () => {
-            fetchAllSupabaseData().then((d) => d && !cancelled && setFichas(d.fichas));
-          })
-          .on('postgres_changes', { event: '*', schema: 'public', table: 'weekly_tasks' }, () => {
-            fetchAllSupabaseData().then((d) => d && !cancelled && setTasks(d.tasks));
-          })
-          .on('postgres_changes', { event: '*', schema: 'public', table: 'assets' }, () => {
-            fetchAllSupabaseData().then((d) => {
-              if (!d || cancelled) return;
-              const rec = reconcileFichasAndAssets(d.fichas || [], d.assets || []);
-              setFichas(rec.fichas);
-              setAssets(rec.assets);
-            });
-          })
-          .on('postgres_changes', { event: '*', schema: 'public', table: 'company_interventions' }, () => {
-            fetchAllSupabaseData().then((d) => d && !cancelled && setInterventions(d.interventions));
-          })
-          .on('postgres_changes', { event: '*', schema: 'public', table: 'ficha_comments' }, () => {
-            fetchAllSupabaseData().then((d) => d && !cancelled && setComments(d.comments));
-          })
-          .subscribe();
-      }
-    }
-
     return () => {
       cancelled = true;
       clearInterval(pollInterval);
@@ -985,15 +1009,12 @@ export function SoulmarProvider({ children }: { children: React.ReactNode }) {
         clearTimeout(cloudSaveTimerRef.current);
         cloudSaveTimerRef.current = null;
       }
-      if (channel && supabase) {
-        supabase.removeChannel(channel);
-      }
     };
-  }, [applySharedWorkspaceSnapshot, enqueueCloudPush, showToast]);
+  }, [authenticatedUserId, applySharedWorkspaceSnapshot, enqueueCloudPush, showToast]);
 
-  // Save to IndexedDB + LocalStorage AND sync to Neon Cloud DB on every change after hydration
+  // Save to IndexedDB + LocalStorage AND sync to Neon Cloud DB on every change after hydration (only while authenticated)
   useEffect(() => {
-    if (!isHydrated) return;
+    if (!isHydrated || !currentUser) return;
     const payload = {
       fichas,
       assets,
@@ -1006,7 +1027,7 @@ export function SoulmarProvider({ children }: { children: React.ReactNode }) {
       financeVasijas,
       financeExpenses,
       financeTitheStatus,
-      currentUserId: currentUser?.id || null,
+      currentUserId: null,
     };
     saveDualLayerState(STORAGE_KEY, payload);
     writeSeenMapToLS(commentSeenMap);
@@ -1074,29 +1095,115 @@ export function SoulmarProvider({ children }: { children: React.ReactNode }) {
       metadata,
     };
     setHistory((prev) => [newEvent, ...prev]);
-    dbUpsertActivity(newEvent);
   }, [currentUser]);
 
-  // Auth & Profile actions
-  const switchUser = useCallback((profileId: string) => {
-    const user = profiles.find((p) => p.id === profileId) || null;
-    if (user) {
-      setCurrentUser(user);
-      showToast(`Sesión activa: ${user.name}`);
-      logEvent('Cambio de usuario activo', 'perfil', user.id, `Sesión cambiada a ${user.name}`);
+  // Auth & Profile actions (server-verified httpOnly cookie session)
+  const login = useCallback(
+    async (
+      email: string,
+      password: string
+    ): Promise<{ ok: boolean; error?: string; code?: string }> => {
+      try {
+        const res = await fetch('/api/auth/login', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          cache: 'no-store',
+          credentials: 'same-origin',
+          body: JSON.stringify({ email: email.trim(), password }),
+        });
+
+        const data = (await res.json()) as {
+          ok?: boolean;
+          user?: UserProfile;
+          error?: string;
+          code?: string;
+        };
+
+        if (!res.ok || !data.ok || !data.user) {
+          return {
+            ok: false,
+            error: data.error || 'No fue posible iniciar sesión. Verifica tus credenciales.',
+            code: data.code,
+          };
+        }
+
+        cloudReadyRef.current = false;
+        setCurrentUser(data.user);
+        showToast(`Sesión iniciada: ${data.user.name}`);
+        return { ok: true };
+      } catch {
+        return {
+          ok: false,
+          error: 'No se pudo conectar con el servidor de autenticación.',
+        };
+      }
+    },
+    [showToast]
+  );
+
+  const logout = useCallback(async () => {
+    if (cloudSaveTimerRef.current) {
+      clearTimeout(cloudSaveTimerRef.current);
+      cloudSaveTimerRef.current = null;
     }
-  }, [profiles, logEvent, showToast]);
+    pendingCloudPayloadRef.current = null;
+    cloudReadyRef.current = false;
 
-  const loginAs = useCallback((profileId: string) => {
-    switchUser(profileId);
-  }, [switchUser]);
+    try {
+      await fetch('/api/auth/logout', {
+        method: 'POST',
+        cache: 'no-store',
+        credentials: 'same-origin',
+      });
+    } catch {
+      // Clear local session state even if network is offline
+    }
 
-  const logout = useCallback(() => {
     setCurrentUser(null);
-    showToast('Sesión cerrada');
+    setSelectedFichaId(null);
+    setIsProfileModalOpen(false);
+    setCloudSyncStatus('local');
+    setIsSupabaseConnected(false);
+    showToast('Sesión cerrada de forma segura');
   }, [showToast]);
 
+  const changePassword = useCallback(
+    async (
+      currentPassword: string,
+      newPassword: string
+    ): Promise<{ ok: boolean; error?: string; message?: string }> => {
+      try {
+        const res = await fetch('/api/auth/change-password', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          cache: 'no-store',
+          credentials: 'same-origin',
+          body: JSON.stringify({ currentPassword, newPassword }),
+        });
+        const data = (await res.json()) as { ok?: boolean; error?: string; message?: string };
+        if (res.status === 401 && !data.error?.includes('actual')) {
+          setCurrentUser(null);
+        }
+        if (!res.ok || !data.ok) {
+          return {
+            ok: false,
+            error: data.error || 'No se pudo actualizar la contraseña.',
+          };
+        }
+        showToast(data.message || 'Contraseña actualizada correctamente');
+        return { ok: true, message: data.message };
+      } catch {
+        return { ok: false, error: 'Error de red al actualizar la contraseña.' };
+      }
+    },
+    [showToast]
+  );
+
   const updateProfile = useCallback((profileId: string, updates: { name?: string; roleTitle?: string; avatarUrl?: string }) => {
+    if (!currentUser || currentUser.id !== profileId) {
+      showToast('Solo puedes editar tu propio perfil.');
+      return;
+    }
     setProfiles((prev) =>
       prev.map((p) => {
         if (p.id !== profileId) return p;
@@ -1107,10 +1214,9 @@ export function SoulmarProvider({ children }: { children: React.ReactNode }) {
           roleTitle: updates.roleTitle?.trim() || p.roleTitle,
           avatarUrl: updates.avatarUrl?.trim() || p.avatarUrl,
         };
-        if (currentUser?.id === profileId) {
+        if (currentUser.id === profileId) {
           setCurrentUser(updated);
         }
-        dbUpsertProfile(updated);
         return updated;
       })
     );
@@ -1199,7 +1305,6 @@ export function SoulmarProvider({ children }: { children: React.ReactNode }) {
     };
 
     setFichas((prev) => [newFicha, ...prev]);
-    dbUpsertFicha(newFicha);
 
     // Link cover asset bidirectionally if provided
     if (data.coverAssetId) {
@@ -1211,7 +1316,6 @@ export function SoulmarProvider({ children }: { children: React.ReactNode }) {
             ...a,
             referencedFichaIds: [...a.referencedFichaIds, uniqueId],
           };
-          dbUpsertAsset(updated);
           return updated;
         })
       );
@@ -1231,7 +1335,6 @@ export function SoulmarProvider({ children }: { children: React.ReactNode }) {
         createdAt: new Date().toISOString(),
       };
       setTasks((prev) => [newTask, ...prev]);
-      dbUpsertTask(newTask);
       logEvent('Tarea creada', 'tarea', newTask.id, `Tarea automática para nueva idea "${finalTitle}" asignada a ${assignedUser}`);
     }
 
@@ -1314,7 +1417,8 @@ export function SoulmarProvider({ children }: { children: React.ReactNode }) {
 
         // If no field actually changed, avoid redundant updates
         if (realChanges.length === 0 && Object.keys(updates).length > 0) {
-          const isIdentical = Object.keys(updates).every((k) => (f as any)[k] === (updates as any)[k]);
+          const updateKeys = Object.keys(updates) as Array<keyof EditorialFicha>;
+          const isIdentical = updateKeys.every((k) => f[k] === updates[k]);
           if (isIdentical) {
             return f;
           }
@@ -1326,7 +1430,6 @@ export function SoulmarProvider({ children }: { children: React.ReactNode }) {
           version: f.version + 1,
           updatedAt: new Date().toISOString(),
         };
-        dbUpsertFicha(updated);
         return updated;
       })
     );
@@ -1336,9 +1439,7 @@ export function SoulmarProvider({ children }: { children: React.ReactNode }) {
       setTasks((prev) =>
         prev.map((t) => {
           if (t.fichaId === id && t.assigneeId !== updates.assigneeId) {
-            const updatedTask = { ...t, assigneeId: updates.assigneeId! };
-            dbUpsertTask(updatedTask);
-            return updatedTask;
+            return { ...t, assigneeId: updates.assigneeId! };
           }
           return t;
         })
@@ -1349,9 +1450,7 @@ export function SoulmarProvider({ children }: { children: React.ReactNode }) {
       setTasks((prev) =>
         prev.map((t) => {
           if (t.fichaId === id && t.title !== updates.title!.trim()) {
-            const updatedTask = { ...t, title: updates.title!.trim() };
-            dbUpsertTask(updatedTask);
-            return updatedTask;
+            return { ...t, title: updates.title!.trim() };
           }
           return t;
         })
@@ -1433,7 +1532,6 @@ export function SoulmarProvider({ children }: { children: React.ReactNode }) {
           version: f.version + 1,
           updatedAt: new Date().toISOString(),
         };
-        dbUpsertFicha(updated);
         return updated;
       })
     );
@@ -1466,13 +1564,11 @@ export function SoulmarProvider({ children }: { children: React.ReactNode }) {
       setTasks((prev) =>
         prev.map((t) => {
           if (t.fichaId === fichaId && t.status !== 'completada') {
-            const completed = {
+            return {
               ...t,
               status: 'completada' as const,
               completedAt: new Date().toISOString(),
             };
-            dbUpsertTask(completed);
-            return completed;
           }
           return t;
         })
@@ -1484,13 +1580,11 @@ export function SoulmarProvider({ children }: { children: React.ReactNode }) {
       setTasks((prev) =>
         prev.map((t) => {
           if (t.fichaId === fichaId && t.status === 'completada') {
-            const reopened = {
+            return {
               ...t,
               status: 'pendiente' as const,
               completedAt: undefined,
             };
-            dbUpsertTask(reopened);
-            return reopened;
           }
           return t;
         })
@@ -1530,7 +1624,6 @@ export function SoulmarProvider({ children }: { children: React.ReactNode }) {
           version: f.version + 1,
           updatedAt: new Date().toISOString(),
         };
-        dbUpsertFicha(updated);
         return updated;
       })
     );
@@ -1570,7 +1663,6 @@ export function SoulmarProvider({ children }: { children: React.ReactNode }) {
           version: f.version + 1,
           updatedAt: new Date().toISOString(),
         };
-        dbUpsertFicha(updated);
         return updated;
       })
     );
@@ -1618,13 +1710,11 @@ export function SoulmarProvider({ children }: { children: React.ReactNode }) {
           setTasks((prevTasks) =>
             prevTasks.map((t) => {
               if (t.fichaId === fichaId && t.status !== 'completada') {
-                const completed = {
+                return {
                   ...t,
                   status: 'completada' as const,
                   completedAt: new Date().toISOString(),
                 };
-                dbUpsertTask(completed);
-                return completed;
               }
               return t;
             })
@@ -1638,7 +1728,6 @@ export function SoulmarProvider({ children }: { children: React.ReactNode }) {
           version: f.version + 1,
           updatedAt: new Date().toISOString(),
         };
-        dbUpsertFicha(updated);
         return updated;
       })
     );
@@ -1685,7 +1774,6 @@ export function SoulmarProvider({ children }: { children: React.ReactNode }) {
           version: f.version + 1,
           updatedAt: new Date().toISOString(),
         };
-        dbUpsertFicha(updated);
         return updated;
       })
     );
@@ -1697,6 +1785,16 @@ export function SoulmarProvider({ children }: { children: React.ReactNode }) {
   // Delete Ficha and all its linked publishing tasks
   const deleteFicha = useCallback((fichaId: string) => {
     const targetFicha = fichas.find((f) => f.id === fichaId);
+    if (
+      targetFicha &&
+      currentUser &&
+      targetFicha.assigneeId !== currentUser.id &&
+      currentUser.systemRole !== 'admin'
+    ) {
+      const ownerName = profiles.find((p) => p.id === targetFicha.assigneeId)?.name || 'su responsable';
+      showToast(`Esta ficha le corresponde a ${ownerName}. Solo su perfil o el administrador puede eliminarla.`);
+      return;
+    }
     const targetTitle = targetFicha?.title?.trim().toLowerCase();
 
     // 1. Delete ficha
@@ -1709,7 +1807,6 @@ export function SoulmarProvider({ children }: { children: React.ReactNode }) {
         if (targetTitle && t.title.toLowerCase().includes(targetTitle)) return true;
         return false;
       });
-      tasksToRemove.forEach((t) => dbDeleteTask(t.id));
       return prev.filter((t) => !tasksToRemove.some((rm) => rm.id === t.id));
     });
 
@@ -1720,17 +1817,13 @@ export function SoulmarProvider({ children }: { children: React.ReactNode }) {
     setAssets((prev) =>
       prev.map((a) => {
         if (!a.referencedFichaIds.includes(fichaId)) return a;
-        const updated = {
+        return {
           ...a,
           referencedFichaIds: a.referencedFichaIds.filter((id) => id !== fichaId),
         };
-        dbUpsertAsset(updated);
-        return updated;
       })
     );
 
-    // 5. Supabase DB delete
-    dbDeleteFicha(fichaId);
     logEvent('Ficha eliminada', 'ficha', fichaId, `Ficha y sus tareas eliminadas definitivamente`);
     showToast('Ficha y tareas vinculadas eliminadas');
   }, [fichas, currentUser, profiles, logEvent, showToast]);
@@ -1744,7 +1837,6 @@ export function SoulmarProvider({ children }: { children: React.ReactNode }) {
       createdAt: new Date().toISOString(),
     };
     setTasks((prev) => [newTask, ...prev]);
-    dbUpsertTask(newTask);
     logEvent('Tarea creada', 'tarea', newTask.id, `Tarea: "${newTask.title}" asignada a ${newTask.assigneeId}`);
     showToast('Tarea creada');
   }, [logEvent, showToast]);
@@ -1768,13 +1860,11 @@ export function SoulmarProvider({ children }: { children: React.ReactNode }) {
     setTasks((prev) =>
       prev.map((t) => {
         if (t.id !== taskId) return t;
-        const updated = {
+        return {
           ...t,
           status: newStatus,
           completedAt: isNowCompleted ? nowIso : undefined,
         };
-        dbUpsertTask(updated);
-        return updated;
       })
     );
 
@@ -1848,7 +1938,6 @@ export function SoulmarProvider({ children }: { children: React.ReactNode }) {
               version: f.version + 1,
               updatedAt: nowIso,
             };
-            dbUpsertFicha(updatedFicha);
             return updatedFicha;
           })
         );
@@ -1879,14 +1968,12 @@ export function SoulmarProvider({ children }: { children: React.ReactNode }) {
     setTasks((prev) =>
       prev.map((t) => {
         if (t.id !== taskId) return t;
-        const updated = {
+        return {
           ...t,
           status: 'cancelada' as TaskStatus,
           cancelledAt: new Date().toISOString(),
           cancelReason: reason,
         };
-        dbUpsertTask(updated);
-        return updated;
       })
     );
     logEvent('Tarea cancelada', 'tarea', taskId, `Tarea cancelada: ${reason}`);
@@ -1904,13 +1991,11 @@ export function SoulmarProvider({ children }: { children: React.ReactNode }) {
     setTasks((prev) =>
       prev.map((t) => {
         if (t.id !== taskId) return t;
-        const updated = {
+        return {
           ...t,
           dueDate: currentMonday,
           isRolledOverToCurrentWeek: true,
         };
-        dbUpsertTask(updated);
-        return updated;
       })
     );
     showToast('Tarea incorporada a la semana actual');
@@ -1924,7 +2009,6 @@ export function SoulmarProvider({ children }: { children: React.ReactNode }) {
       return;
     }
     setTasks((prev) => prev.filter((t) => t.id !== taskId));
-    dbDeleteTask(taskId);
     logEvent('Tarea eliminada', 'tarea', taskId, `Tarea eliminada definitivamente`);
     showToast('Tarea eliminada');
   }, [tasks, currentUser, profiles, logEvent, showToast]);
@@ -1937,7 +2021,6 @@ export function SoulmarProvider({ children }: { children: React.ReactNode }) {
       createdAt: new Date().toISOString(),
     };
     setInterventions((prev) => [newIntervention, ...prev]);
-    dbUpsertIntervention(newIntervention);
     logEvent('Intervención registrada', 'intervencion', newIntervention.id, `${newIntervention.category}: ${newIntervention.title}`);
     showToast('Intervención de empresa registrada');
     return newIntervention;
@@ -1952,7 +2035,6 @@ export function SoulmarProvider({ children }: { children: React.ReactNode }) {
       createdAt: new Date().toISOString(),
     };
     setAssets((prev) => [newAsset, ...prev]);
-    dbUpsertAsset(newAsset);
     logEvent('Activo añadido', 'ficha', newAsset.id, `Nuevo activo en biblioteca: ${newAsset.name}`);
     showToast('Activo guardado en biblioteca');
     return newAsset;
@@ -1962,13 +2044,11 @@ export function SoulmarProvider({ children }: { children: React.ReactNode }) {
     setAssets((prev) =>
       prev.map((a) => {
         if (a.id !== assetId) return a;
-        const updated: Asset = {
+        return {
           ...a,
           name: updates.name !== undefined ? updates.name.trim() || a.name : a.name,
           type: updates.type !== undefined ? updates.type : a.type,
         };
-        dbUpsertAsset(updated);
-        return updated;
       })
     );
     showToast('Categoría y datos del activo actualizados');
@@ -2032,7 +2112,7 @@ export function SoulmarProvider({ children }: { children: React.ReactNode }) {
       setFichas((prev) =>
         prev.map((f) => {
           if (f.id !== fichaId) return f;
-          const updated: EditorialFicha = {
+          return {
             ...f,
             mainCoverUrl: effectiveRole === 'portada_principal' ? targetAsset.url : f.mainCoverUrl,
             mainCoverAssetId: effectiveRole === 'portada_principal' ? assetId : f.mainCoverAssetId,
@@ -2041,8 +2121,6 @@ export function SoulmarProvider({ children }: { children: React.ReactNode }) {
             version: f.version + 1,
             updatedAt: new Date().toISOString(),
           };
-          dbUpsertFicha(updated);
-          return updated;
         })
       );
 
@@ -2053,9 +2131,7 @@ export function SoulmarProvider({ children }: { children: React.ReactNode }) {
             const nextRefs = a.referencedFichaIds.includes(fichaId)
               ? a.referencedFichaIds
               : [...a.referencedFichaIds, fichaId];
-            const updated: Asset = { ...a, referencedFichaIds: nextRefs };
-            dbUpsertAsset(updated);
-            return updated;
+            return { ...a, referencedFichaIds: nextRefs };
           }
           const wasOldCover =
             (oldCoverAssetId && a.id === oldCoverAssetId) ||
@@ -2066,12 +2142,10 @@ export function SoulmarProvider({ children }: { children: React.ReactNode }) {
             !nextAttachedIds.includes(a.id) &&
             a.referencedFichaIds.includes(fichaId)
           ) {
-            const updated: Asset = {
+            return {
               ...a,
               referencedFichaIds: a.referencedFichaIds.filter((fid) => fid !== fichaId),
             };
-            dbUpsertAsset(updated);
-            return updated;
           }
           return a;
         })
@@ -2101,12 +2175,10 @@ export function SoulmarProvider({ children }: { children: React.ReactNode }) {
     setAssets((prev) =>
       prev.map((a) => {
         if (a.id !== assetId) return a;
-        const updated = {
+        return {
           ...a,
           referencedFichaIds: a.referencedFichaIds.filter((id) => id !== fichaId),
         };
-        dbUpsertAsset(updated);
-        return updated;
       })
     );
     setFichas((prev) =>
@@ -2115,7 +2187,7 @@ export function SoulmarProvider({ children }: { children: React.ReactNode }) {
         const isMainCover =
           f.mainCoverAssetId === assetId ||
           Boolean(targetAsset && f.mainCoverUrl === targetAsset.url);
-        const updated: EditorialFicha = {
+        return {
           ...f,
           mainCoverAssetId: isMainCover ? undefined : f.mainCoverAssetId,
           mainCoverUrl: isMainCover ? undefined : f.mainCoverUrl,
@@ -2124,8 +2196,6 @@ export function SoulmarProvider({ children }: { children: React.ReactNode }) {
           version: f.version + 1,
           updatedAt: new Date().toISOString(),
         };
-        dbUpsertFicha(updated);
-        return updated;
       })
     );
     showToast('Activo desvinculado de la ficha');
@@ -2170,7 +2240,7 @@ export function SoulmarProvider({ children }: { children: React.ReactNode }) {
         prev.map((f) => {
           if (!refIds.has(f.id)) return f;
           const isMainCover = f.mainCoverAssetId === assetId || f.mainCoverUrl === target.url;
-          const updated: EditorialFicha = {
+          return {
             ...f,
             mainCoverAssetId: isMainCover ? undefined : f.mainCoverAssetId,
             mainCoverUrl: isMainCover ? undefined : f.mainCoverUrl,
@@ -2179,14 +2249,11 @@ export function SoulmarProvider({ children }: { children: React.ReactNode }) {
             version: f.version + 1,
             updatedAt: new Date().toISOString(),
           };
-          dbUpsertFicha(updated);
-          return updated;
         })
       );
     }
 
     setAssets((prev) => prev.filter((a) => a.id !== assetId));
-    dbDeleteAsset(assetId);
     showToast('Activo eliminado de biblioteca');
     return { success: true };
   }, [assets, fichas, currentUser, profiles, showToast]);
@@ -2211,7 +2278,6 @@ export function SoulmarProvider({ children }: { children: React.ReactNode }) {
         createdAt: new Date().toISOString(),
       };
       setComments((prev) => [newComment, ...prev]);
-      dbUpsertComment(newComment);
 
       // Automatically mark this comment as seen by its own author
       setCommentSeenMap((prev) => {
@@ -2252,7 +2318,6 @@ export function SoulmarProvider({ children }: { children: React.ReactNode }) {
         return;
       }
       setComments((prev) => prev.filter((c) => c.id !== commentId));
-      dbDeleteComment(commentId);
       showToast('Comentario eliminado');
     },
     [comments, currentUser, showToast]
@@ -2605,10 +2670,11 @@ export function SoulmarProvider({ children }: { children: React.ReactNode }) {
   const value = useMemo(
     () => ({
       currentUser,
+      isAuthChecking,
       profiles,
-      switchUser,
-      loginAs,
+      login,
       logout,
+      changePassword,
       updateProfile,
 
       activeTab,
@@ -2711,10 +2777,11 @@ export function SoulmarProvider({ children }: { children: React.ReactNode }) {
     }),
     [
       currentUser,
+      isAuthChecking,
       profiles,
-      switchUser,
-      loginAs,
+      login,
       logout,
+      changePassword,
       updateProfile,
       activeTab,
       selectedFichaId,

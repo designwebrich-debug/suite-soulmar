@@ -42,17 +42,18 @@ function stableJson(value: unknown): string {
  *
  * Reglas protegidas (HANDOFF.md + Seguridad Fase 1):
  * 1. Perfiles: los 2 perfiles oficiales nunca cambian id, email ni systemRole;
- *    ningún usuario puede añadir terceros usuarios ni elevar su propio rol.
- * 2. Tareas: nadie puede cambiar el estado ni editar/eliminar una tarea existente
- *    asignada al otro perfil (solo el usuario asignado a esa tarea).
+ *    ningún usuario puede añadir terceros usuarios ni elevar su propio rol;
+ *    cada usuario solo puede editar sus propios datos visibles (nombre, cargo, avatar).
+ * 2. Tareas: solo el perfil asignado (`assigneeId === session.uid`) puede marcar,
+ *    reabrir, editar o eliminar una tarea existente (salvo cascada al borrar una ficha propia).
  * 3. Fichas:
- *    - Solo el rol `doctor` (Dra. Mariana Caicedo) puede aprobar una ficha nueva
- *      (cambiar stage a 'aprobada' o registrar aprobación clínica).
- *    - Ningún usuario puede modificar ni eliminar una ficha existente asignada
- *      exclusivamente al otro perfil (salvo que `doctor` esté aprobando/solicitando
- *      ajustes en revisión, o que el cliente no la haya alterado).
+ *    - Solo el perfil asignado (`assigneeId === session.uid`) puede editar, cambiar etapa,
+ *      programar canales o vincular/desvincular activos de una ficha existente.
+ *    - Solo el perfil asignado o el rol `admin` puede eliminar una ficha existente.
  * 4. Comentarios: todo comentario nuevo queda forzado a `authorId = session.uid`
- *    y solo su autor (o `admin`) puede eliminar un comentario existente.
+ *    y solo su autor (o `admin`) puede eliminar o editar un comentario existente.
+ * 5. Tareas nuevas para otro perfil: pueden crearse (ej. "Nueva idea" asignada al otro
+ *    miembro), pero jamás pueden nacer ya marcadas como `completada`.
  */
 export function enforceServerWorkspacePermissions(
   session: SessionPayload,
@@ -69,9 +70,10 @@ export function enforceServerWorkspacePermissions(
   const prevComments = Array.isArray(prev.comments) ? prev.comments : [];
   const nextComments = Array.isArray(incoming.comments) ? incoming.comments : [];
 
-  const prevProfiles = Array.isArray(prev.profiles) && prev.profiles.length > 0
-    ? prev.profiles
-    : OFFICIAL_PROFILES;
+  const prevProfiles =
+    Array.isArray(prev.profiles) && prev.profiles.length > 0
+      ? prev.profiles
+      : OFFICIAL_PROFILES;
   const nextProfiles = Array.isArray(incoming.profiles) ? incoming.profiles : [];
 
   // 1. Validar y sanitizar perfiles (rol de sistema e identidad inmutables en servidor)
@@ -80,9 +82,8 @@ export function enforceServerWorkspacePermissions(
     const nextP = nextProfiles.find((p) => p.id === official.id);
     if (!nextP) return prevP;
 
-    // Solo puedes editar tu propio perfil (o admin sus etiquetas), jamás systemRole ni email
-    const canEditThisProfile = session.uid === official.id || session.role === 'admin';
-    if (!canEditThisProfile) {
+    // Cada usuario solo puede editar su propio perfil; jamás systemRole, id ni email
+    if (session.uid !== official.id) {
       return prevP;
     }
 
@@ -104,15 +105,45 @@ export function enforceServerWorkspacePermissions(
     };
   });
 
-  // 2. Regla estricta de tareas: cada perfil solo puede modificar/completar/eliminar SUS tareas
+  // 2. Regla estricta de fichas editoriales
+  const prevFichaMap = new Map(prevFichas.map((f) => [f.id, f]));
+  const nextFichaMap = new Map(nextFichas.map((f) => [f.id, f]));
+  const legallyDeletedFichaIds = new Set<string>();
+
+  for (const prevFicha of prevFichas) {
+    const nextFicha = nextFichaMap.get(prevFicha.id);
+
+    if (!nextFicha) {
+      // Solo el responsable asignado o un admin puede eliminar una ficha existente
+      if (prevFicha.assigneeId !== session.uid && session.role !== 'admin') {
+        return {
+          allowed: false,
+          reason: 'Solo el responsable asignado o un administrador puede eliminar esta ficha.',
+        };
+      }
+      legallyDeletedFichaIds.add(prevFicha.id);
+      continue;
+    }
+
+    // Nadie puede editar campos o cambiar la etapa de una ficha asignada a otro perfil
+    const isForeignFicha = Boolean(prevFicha.assigneeId) && prevFicha.assigneeId !== session.uid;
+    if (isForeignFicha && stableJson(prevFicha) !== stableJson(nextFicha)) {
+      return {
+        allowed: false,
+        reason: 'Modo solo lectura en servidor: solo el responsable asignado puede editar o cambiar el estado de esta ficha.',
+      };
+    }
+  }
+
+  // 3. Regla estricta de tareas: cada perfil solo puede modificar/completar/eliminar SUS tareas
   const prevTaskMap = new Map(prevTasks.map((t) => [t.id, t]));
   const nextTaskMap = new Map(nextTasks.map((t) => [t.id, t]));
 
   for (const prevTask of prevTasks) {
     const updated = nextTaskMap.get(prevTask.id);
     if (!updated) {
-      // Eliminación de tarea ajena bloqueada (salvo que la ficha vinculada haya sido eliminada legalmente)
-      if (prevTask.assignedTo !== session.uid && session.role !== 'admin') {
+      const deletedViaOwnFicha = Boolean(prevTask.fichaId && legallyDeletedFichaIds.has(prevTask.fichaId));
+      if (prevTask.assigneeId !== session.uid && !deletedViaOwnFicha) {
         return {
           allowed: false,
           reason: 'No tienes permiso para eliminar tareas asignadas a otro miembro del equipo.',
@@ -121,13 +152,15 @@ export function enforceServerWorkspacePermissions(
       continue;
     }
 
-    if (prevTask.assignedTo !== session.uid) {
-      // No se permite cambiar estado ni campos de una tarea asignada al otro usuario
+    if (prevTask.assigneeId !== session.uid) {
+      // Permitir únicamente sincronización pasiva del título si la ficha propia cambió, nunca estado ni dueño
       if (
         prevTask.status !== updated.status ||
+        prevTask.completedAt !== updated.completedAt ||
         prevTask.title !== updated.title ||
-        prevTask.assignedTo !== updated.assignedTo ||
-        prevTask.dueDate !== updated.dueDate
+        prevTask.assigneeId !== updated.assigneeId ||
+        prevTask.dueDate !== updated.dueDate ||
+        prevTask.cancelReason !== updated.cancelReason
       ) {
         return {
           allowed: false,
@@ -137,55 +170,16 @@ export function enforceServerWorkspacePermissions(
     }
   }
 
-  // 3. Regla estricta de fichas editoriales
-  const prevFichaMap = new Map(prevFichas.map((f) => [f.id, f]));
-  const nextFichaMap = new Map(nextFichas.map((f) => [f.id, f]));
-
-  for (const prevFicha of prevFichas) {
-    const nextFicha = nextFichaMap.get(prevFicha.id);
-
-    if (!nextFicha) {
-      // Solo el responsable o un admin puede eliminar una ficha existente
-      if (prevFicha.assignedTo !== session.uid && session.role !== 'admin') {
-        return {
-          allowed: false,
-          reason: 'Solo el responsable asignado o un administrador puede eliminar esta ficha.',
-        };
-      }
-      continue;
-    }
-
-    const becameApproved = prevFicha.stage !== 'aprobada' && nextFicha.stage === 'aprobada';
-    if (becameApproved && session.role !== 'doctor') {
+  // Verificar que tareas recién creadas para el otro perfil no nazcan ya marcadas como completadas
+  for (const nextTask of nextTasks) {
+    if (
+      !prevTaskMap.has(nextTask.id) &&
+      nextTask.assigneeId !== session.uid &&
+      nextTask.status === 'completada'
+    ) {
       return {
         allowed: false,
-        reason: 'Solo el perfil clínico (Doctora) está autorizado para aprobar una pieza editorial.',
-      };
-    }
-
-    // Si la ficha pertenece a otro usuario y no hubo solo una acción clínica permitida de revisión/aprobación
-    const isForeignFicha = prevFicha.assignedTo && prevFicha.assignedTo !== session.uid;
-    if (isForeignFicha && stableJson(prevFicha) !== stableJson(nextFicha)) {
-      const doctorReviewTransition =
-        session.role === 'doctor' &&
-        (prevFicha.stage === 'revision' || prevFicha.stage === 'aprobada') &&
-        (nextFicha.stage === 'aprobada' || nextFicha.stage === 'produccion');
-
-      if (!doctorReviewTransition && session.role !== 'admin') {
-        return {
-          allowed: false,
-          reason: 'No tienes permiso para editar una ficha asignada a otro perfil.',
-        };
-      }
-    }
-  }
-
-  // Fichas recién creadas: no pueden nacer directamente aprobadas si quien las crea no es doctor
-  for (const nextFicha of nextFichas) {
-    if (!prevFichaMap.has(nextFicha.id) && nextFicha.stage === 'aprobada' && session.role !== 'doctor') {
-      return {
-        allowed: false,
-        reason: 'Solo el perfil clínico (Doctora) puede crear o marcar una ficha como aprobada.',
+        reason: 'No puedes crear una tarea ya marcada como completada para otro perfil.',
       };
     }
   }
@@ -196,7 +190,8 @@ export function enforceServerWorkspacePermissions(
 
   for (const prevComment of prevComments) {
     if (!nextCommentIds.has(prevComment.id)) {
-      if (prevComment.authorId !== session.uid && session.role !== 'admin') {
+      const deletedViaOwnFicha = legallyDeletedFichaIds.has(prevComment.fichaId);
+      if (prevComment.authorId !== session.uid && session.role !== 'admin' && !deletedViaOwnFicha) {
         return {
           allowed: false,
           reason: 'Solo el autor original o un administrador puede eliminar este comentario.',
@@ -208,7 +203,6 @@ export function enforceServerWorkspacePermissions(
   const sanitizedComments = nextComments.map((comment) => {
     const existed = prevCommentMap.get(comment.id);
     if (existed) {
-      // No permitir alterar autor ni contenido de comentarios ajenos
       if (existed.authorId !== session.uid && session.role !== 'admin') {
         return existed;
       }
@@ -223,12 +217,16 @@ export function enforceServerWorkspacePermissions(
     };
   });
 
-  // 5. Verificar que las tareas nuevas no suplanten otro estado completado de otra persona
-  for (const nextTask of nextTasks) {
-    if (!prevTaskMap.has(nextTask.id) && nextTask.assignedTo !== session.uid && nextTask.status === 'hecha') {
+  // 5. Evitar creación de fichas nuevas asignadas al otro perfil ya marcadas como publicadas o aprobadas
+  for (const nextFicha of nextFichas) {
+    if (
+      !prevFichaMap.has(nextFicha.id) &&
+      nextFicha.assigneeId !== session.uid &&
+      (nextFicha.stage === 'aprobada' || nextFicha.stage === 'publicada')
+    ) {
       return {
         allowed: false,
-        reason: 'No puedes crear una tarea ya marcada como completada para otro perfil.',
+        reason: 'No puedes crear una ficha ajena directamente como aprobada o publicada.',
       };
     }
   }

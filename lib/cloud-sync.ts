@@ -33,6 +33,7 @@ export interface CloudSyncFetchResponse {
   changed?: boolean;
   payload?: Partial<CloudWorkspacePayload> | null;
   updatedAt?: string;
+  unauthorized?: boolean;
 }
 
 export interface CloudSyncPushResponse {
@@ -40,6 +41,15 @@ export interface CloudSyncPushResponse {
   revision: number;
   skipped?: boolean;
   updatedAt?: string;
+}
+
+export interface CloudSyncPushResult {
+  result: CloudSyncPushResponse | null;
+  externalizedPayload: CloudWorkspacePayload;
+  replacedCount: number;
+  unauthorized?: boolean;
+  forbidden?: boolean;
+  error?: string;
 }
 
 // In-memory cache so identical data:image/... strings are uploaded to /api/media only once per session
@@ -150,7 +160,11 @@ export async function fetchCloudWorkspace(
     const res = await fetch(`/api/sync${query}`, {
       method: 'GET',
       cache: 'no-store',
+      credentials: 'same-origin',
     });
+    if (res.status === 401) {
+      return { configured: false, revision: 0, unauthorized: true };
+    }
     if (!res.ok) return null;
     return (await res.json()) as CloudSyncFetchResponse;
   } catch (err) {
@@ -162,7 +176,7 @@ export async function fetchCloudWorkspace(
 export async function pushCloudWorkspace(
   payload: CloudWorkspacePayload,
   options?: { allowEmpty?: boolean; keepalive?: boolean }
-): Promise<{ result: CloudSyncPushResponse | null; externalizedPayload: CloudWorkspacePayload; replacedCount: number }> {
+): Promise<CloudSyncPushResult> {
   const { payload: cleanPayload, replacedCount } = await externalizeMediaInWorkspace(payload);
 
   try {
@@ -170,12 +184,39 @@ export async function pushCloudWorkspace(
       method: 'PUT',
       headers: { 'Content-Type': 'application/json' },
       cache: 'no-store',
+      credentials: 'same-origin',
       keepalive: Boolean(options?.keepalive),
       body: JSON.stringify({
         payload: cleanPayload,
         allowEmpty: Boolean(options?.allowEmpty),
       }),
     });
+
+    if (res.status === 401) {
+      return {
+        result: null,
+        externalizedPayload: cleanPayload,
+        replacedCount,
+        unauthorized: true,
+      };
+    }
+
+    if (res.status === 403) {
+      let message = 'Acción bloqueada por las reglas de permisos del servidor.';
+      try {
+        const errJson = (await res.json()) as { error?: string };
+        if (errJson?.error) message = errJson.error;
+      } catch {
+        // ignore JSON parse errors
+      }
+      return {
+        result: null,
+        externalizedPayload: cleanPayload,
+        replacedCount,
+        forbidden: true,
+        error: message,
+      };
+    }
 
     if (!res.ok) {
       return { result: null, externalizedPayload: cleanPayload, replacedCount };
