@@ -1,5 +1,7 @@
-import { NextResponse } from 'next/server';
+import { NextRequest, NextResponse } from 'next/server';
+import { getServerSession } from '@/lib/auth';
 import { ensureCloudSchema, getSql, isCloudDbConfigured } from '@/lib/cloud-db';
+import { checkRateLimit } from '@/lib/rate-limit';
 
 const DEFAULT_SOULMAR_WEB_URL = 'https://www.soulmar.org';
 const ANALYTICS_CACHE_ID = 'soulmar_web_primary';
@@ -8,8 +10,35 @@ const ANALYTICS_CACHE_ID = 'soulmar_web_primary';
  * GET /api/analytics
  * Consulta segura servidor-a-servidor hacia https://www.soulmar.org/api/suite-analytics
  * y sincroniza el snapshot en Neon para el canal SSE en tiempo real.
+ * Requiere sesión autenticada + rate limit por usuario.
  */
-export async function GET() {
+export async function GET(request: NextRequest) {
+  const session = await getServerSession(request);
+  if (!session) {
+    return NextResponse.json(
+      { ok: false, code: 'UNAUTHORIZED', error: 'Sesión requerida.' },
+      { status: 401, headers: { 'Cache-Control': 'no-store, private' } }
+    );
+  }
+
+  const rate = await checkRateLimit({
+    bucketKey: `analytics-get:${session.uid}`,
+    limit: 30,
+    windowSeconds: 60,
+  });
+  if (!rate.allowed) {
+    return NextResponse.json(
+      { ok: false, code: 'RATE_LIMITED', error: 'Demasiadas consultas de Analytics. Espera un momento.' },
+      {
+        status: 429,
+        headers: {
+          'Cache-Control': 'no-store, private',
+          'Retry-After': String(rate.retryAfterSeconds),
+        },
+      }
+    );
+  }
+
   const secret = process.env.SOULMAR_SUITE_ANALYTICS_SECRET?.trim();
   const baseUrl = (process.env.SOULMAR_WEB_URL?.trim() || DEFAULT_SOULMAR_WEB_URL).replace(/\/+$/, '');
 
@@ -64,7 +93,6 @@ export async function GET() {
 
     let revision = 0;
 
-    // Persistir en caché Neon para sincronizar el canal SSE con la revisión actual
     if (isCloudDbConfigured() && data && data.ok === true) {
       try {
         await ensureCloudSchema();

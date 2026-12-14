@@ -1,5 +1,7 @@
-import { NextRequest } from 'next/server';
+import { NextRequest, NextResponse } from 'next/server';
+import { getServerSession } from '@/lib/auth';
 import { ensureCloudSchema, getSql, isCloudDbConfigured } from '@/lib/cloud-db';
+import { checkRateLimit } from '@/lib/rate-limit';
 
 const ANALYTICS_CACHE_ID = 'soulmar_web_primary';
 const STREAM_DURATION_MS = 24_000;
@@ -12,10 +14,35 @@ function sleep(ms: number): Promise<void> {
 /**
  * GET /api/analytics/stream?since=<revision>
  * Canal Server-Sent Events (SSE) en tiempo real.
- * Detecta en milisegundos (cada ~350 ms) cualquier push webhook emitido por
- * soulmar.org/admin y transmite el snapshot actualizado inmediatamente al navegador.
+ * Requiere sesión autenticada + rate limit por usuario.
  */
 export async function GET(request: NextRequest) {
+  const session = await getServerSession(request);
+  if (!session) {
+    return NextResponse.json(
+      { ok: false, code: 'UNAUTHORIZED', error: 'Sesión requerida.' },
+      { status: 401, headers: { 'Cache-Control': 'no-store, private' } }
+    );
+  }
+
+  const rate = await checkRateLimit({
+    bucketKey: `analytics-stream:${session.uid}`,
+    limit: 20,
+    windowSeconds: 60,
+  });
+  if (!rate.allowed) {
+    return NextResponse.json(
+      { ok: false, code: 'RATE_LIMITED', error: 'Demasiadas reconexiones SSE. Espera un momento.' },
+      {
+        status: 429,
+        headers: {
+          'Cache-Control': 'no-store, private',
+          'Retry-After': String(rate.retryAfterSeconds),
+        },
+      }
+    );
+  }
+
   const encoder = new TextEncoder();
   const sinceParam = request.nextUrl.searchParams.get('since');
   const lastEventIdHeader = request.headers.get('last-event-id');
@@ -27,7 +54,7 @@ export async function GET(request: NextRequest) {
       status: 200,
       headers: {
         'Content-Type': 'text/event-stream; charset=utf-8',
-        'Cache-Control': 'no-cache, no-store, no-transform',
+        'Cache-Control': 'no-cache, no-store, private, no-transform',
         Connection: 'keep-alive',
       },
     });
@@ -56,7 +83,6 @@ export async function GET(request: NextRequest) {
         const startedAt = Date.now();
         let tick = 0;
 
-        // Indicar al cliente reconexión ultrarrápida (300ms) tras cerrar ventana serverless
         safeEnqueue('retry: 300\n\n');
 
         while (!closed && Date.now() - startedAt < STREAM_DURATION_MS) {
@@ -112,7 +138,7 @@ export async function GET(request: NextRequest) {
     status: 200,
     headers: {
       'Content-Type': 'text/event-stream; charset=utf-8',
-      'Cache-Control': 'no-cache, no-store, no-transform',
+      'Cache-Control': 'no-cache, no-store, private, no-transform',
       Connection: 'keep-alive',
       'X-Accel-Buffering': 'no',
     },

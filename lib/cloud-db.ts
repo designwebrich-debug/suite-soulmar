@@ -57,6 +57,35 @@ export function ensureCloudSchema(): Promise<void> {
         updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
       )
     `;
+    await sql`
+      CREATE TABLE IF NOT EXISTS soulmar_users (
+        id TEXT PRIMARY KEY,
+        email TEXT UNIQUE NOT NULL,
+        system_role TEXT NOT NULL,
+        password_hash TEXT NOT NULL,
+        updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+      )
+    `;
+    await sql`
+      CREATE TABLE IF NOT EXISTS soulmar_sessions (
+        sid TEXT PRIMARY KEY,
+        user_id TEXT NOT NULL,
+        system_role TEXT NOT NULL,
+        expires_at TIMESTAMPTZ NOT NULL,
+        created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+      )
+    `;
+    await sql`
+      CREATE INDEX IF NOT EXISTS idx_soulmar_sessions_expires
+      ON soulmar_sessions (expires_at)
+    `;
+    await sql`
+      CREATE TABLE IF NOT EXISTS soulmar_rate_limits (
+        bucket_key TEXT PRIMARY KEY,
+        count INT NOT NULL DEFAULT 0,
+        window_reset_at TIMESTAMPTZ NOT NULL
+      )
+    `;
   })().catch((err) => {
     schemaReadyPromise = null;
     throw err;
