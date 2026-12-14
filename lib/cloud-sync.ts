@@ -103,7 +103,18 @@ export async function externalizeMediaInWorkspace(
   const assets: Asset[] = await Promise.all(
     (payload.assets || []).map(async (asset) => {
       const nextUrl = await swapUrl(asset.url);
-      return nextUrl && nextUrl !== asset.url ? { ...asset, url: nextUrl } : asset;
+      const nextThumb = await swapUrl(asset.thumbnailUrl);
+      if (
+        (nextUrl && nextUrl !== asset.url) ||
+        (nextThumb && nextThumb !== asset.thumbnailUrl)
+      ) {
+        return {
+          ...asset,
+          url: nextUrl || asset.url,
+          thumbnailUrl: nextThumb ?? asset.thumbnailUrl,
+        };
+      }
+      return asset;
     })
   );
 

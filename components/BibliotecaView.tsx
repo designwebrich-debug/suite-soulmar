@@ -5,6 +5,7 @@ import { useSoulmar } from '@/context/soulmar-context';
 import { Asset, EditorialFicha } from '@/types/soulmar';
 import { STAGES } from '@/lib/constants';
 import { optimizeImageFile } from '@/lib/media-storage';
+import { SoulmarImage } from '@/components/SoulmarImage';
 import {
   Image as ImageIcon,
   Upload,
@@ -131,6 +132,7 @@ export function BibliotecaView() {
   // Upload Asset Modal State (allows clarifying Portadas / Variantes / Imágenes + optional Ficha link)
   const [isUploadModalOpen, setIsUploadModalOpen] = useState(false);
   const [uploadPreviewUrl, setUploadPreviewUrl] = useState<string | null>(null);
+  const [uploadThumbnailUrl, setUploadThumbnailUrl] = useState<string | undefined>(undefined);
   const [uploadFileName, setUploadFileName] = useState('');
   const [uploadFileMeta, setUploadFileMeta] = useState<{ fileSize?: number; mimeType?: string }>({});
   const [uploadCategory, setUploadCategory] = useState<AssetCategory>('portada_principal');
@@ -344,6 +346,7 @@ export function BibliotecaView() {
     try {
       const optimized = await optimizeImageFile(file);
       setUploadPreviewUrl(optimized.dataUrl);
+      setUploadThumbnailUrl(optimized.thumbnailDataUrl);
       setUploadFileName(file.name);
       setUploadFileMeta({ fileSize: optimized.fileSize, mimeType: optimized.mimeType });
     } catch (err) {
@@ -365,11 +368,13 @@ export function BibliotecaView() {
     const created = addAsset({
       name: cleanName,
       url: uploadPreviewUrl,
+      thumbnailUrl: uploadThumbnailUrl,
       type: uploadCategory,
       fileSize: uploadFileMeta.fileSize,
       mimeType: uploadFileMeta.mimeType,
       referencedFichaIds: [],
     });
+    setUploadThumbnailUrl(undefined);
 
     // If user also selected a ficha to link right away, perform full bidirectional sync
     if (uploadTargetFichaId) {
@@ -841,10 +846,12 @@ export function BibliotecaView() {
                     onClick={() => setPreviewAssetId(asset.id)}
                     className="relative aspect-4/5 rounded-xl overflow-hidden bg-neutral-100 dark:bg-white/[0.05] mb-2.5 cursor-pointer flex items-center justify-center border border-black/5 dark:border-white/10"
                   >
-                    <img
-                      src={asset.url}
+                    <SoulmarImage
+                      src={asset.thumbnailUrl || asset.url}
                       alt={asset.name}
-                      className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300"
+                      fill
+                      sizes="(max-width: 640px) 50vw, (max-width: 1024px) 33vw, 20vw"
+                      className="object-cover group-hover:scale-105 transition-transform duration-300"
                     />
                     <div className="absolute inset-0 bg-black/25 opacity-0 group-hover:opacity-100 flex items-center justify-center transition-opacity text-white">
                       <div className="w-9 h-9 rounded-full bg-black/45 backdrop-blur-md flex items-center justify-center">

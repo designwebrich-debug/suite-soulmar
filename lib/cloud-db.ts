@@ -46,8 +46,18 @@ export function ensureCloudSchema(): Promise<void> {
         mime_type TEXT NOT NULL,
         data_base64 TEXT NOT NULL,
         byte_size INT NOT NULL DEFAULT 0,
+        storage_provider TEXT NOT NULL DEFAULT 'neon-db',
+        external_url TEXT,
         created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
       )
+    `;
+    await sql`
+      ALTER TABLE soulmar_media
+      ADD COLUMN IF NOT EXISTS storage_provider TEXT NOT NULL DEFAULT 'neon-db'
+    `;
+    await sql`
+      ALTER TABLE soulmar_media
+      ADD COLUMN IF NOT EXISTS external_url TEXT
     `;
     await sql`
       CREATE TABLE IF NOT EXISTS soulmar_analytics_cache (

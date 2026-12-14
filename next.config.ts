@@ -19,6 +19,13 @@ const nextConfig: NextConfig = {
   cacheComponents: true,
   partialPrefetching: true,
   poweredByHeader: false,
+  images: {
+    formats: ["image/avif", "image/webp"],
+    localPatterns: [
+      { pathname: "/assets/**" },
+      { pathname: "/api/media/**" },
+    ],
+  },
   async headers() {
     return [
       {

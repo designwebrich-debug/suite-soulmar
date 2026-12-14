@@ -17,6 +17,7 @@ import { InterventionModal } from '@/components/InterventionModal';
 import { ProfileModal } from '@/components/ProfileModal';
 import { ConfirmModal } from '@/components/ConfirmModal';
 import { SyncConflictModal } from '@/components/SyncConflictModal';
+import { SoulmarImage } from '@/components/SoulmarImage';
 import { Lock, ShieldCheck, Check, Eye, EyeOff, AlertCircle, Loader2, ArrowRight } from 'lucide-react';
 
 const AUTHORIZED_ACCOUNTS_HINTS = [
@@ -81,14 +82,20 @@ function SuiteSoulmarMain() {
     return (
       <main className="min-h-screen bg-[#F9F9FB] dark:bg-[#0c0c0e] flex flex-col items-center justify-center p-4">
         <div className="flex flex-col items-center gap-4">
-          <img
+          <SoulmarImage
             src="/assets/logo-negro-crop.png"
             alt="Soulmar"
+            width={148}
+            height={34}
+            priority
             className="h-8 w-auto object-contain dark:hidden opacity-90"
           />
-          <img
+          <SoulmarImage
             src="/assets/logo-blanco-crop.png"
             alt="Soulmar"
+            width={148}
+            height={34}
+            priority
             className="h-8 w-auto object-contain hidden dark:block opacity-90"
           />
           <div className="flex items-center gap-2 text-xs text-neutral-500 dark:text-neutral-400">
@@ -107,14 +114,20 @@ function SuiteSoulmarMain() {
         <div className="bg-white/95 dark:bg-[#16161B]/95 backdrop-blur-xl rounded-3xl max-w-md w-full p-8 shadow-xl space-y-6 border border-black/5 dark:border-white/10 animate-in fade-in zoom-in-95 duration-200">
           {/* Logo Oficial de Soulmar (Claro / Oscuro) */}
           <div className="flex flex-col items-center justify-center pt-1 select-none text-center">
-            <img
+            <SoulmarImage
               src="/assets/logo-negro-crop.png"
               alt="Soulmar"
+              width={168}
+              height={40}
+              priority
               className="h-9 sm:h-10 w-auto object-contain dark:hidden mx-auto"
             />
-            <img
+            <SoulmarImage
               src="/assets/logo-blanco-crop.png"
               alt="Soulmar"
+              width={168}
+              height={40}
+              priority
               className="h-9 sm:h-10 w-auto object-contain hidden dark:block mx-auto"
             />
             <div className="inline-flex items-center gap-1.5 mt-3 px-3 py-1 rounded-full bg-black/[0.04] dark:bg-white/[0.08] border border-black/[0.06] dark:border-white/10">

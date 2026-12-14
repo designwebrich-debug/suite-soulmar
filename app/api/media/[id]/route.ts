@@ -1,7 +1,8 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { getServerSession } from '@/lib/auth';
-import { ensureCloudSchema, getSql, isCloudDbConfigured } from '@/lib/cloud-db';
+import { isCloudDbConfigured } from '@/lib/cloud-db';
 import { detectSafeImageMimeFromBytes } from '@/lib/magic-bytes';
+import { readStoredMediaAsset } from '@/lib/media-store';
 import { checkRateLimit } from '@/lib/rate-limit';
 
 export async function GET(
@@ -41,27 +42,18 @@ export async function GET(
       return new NextResponse('Invalid media id', { status: 400 });
     }
 
-    await ensureCloudSchema();
-    const sql = getSql();
-    const rows = await sql`
-      SELECT mime_type, data_base64
-      FROM soulmar_media
-      WHERE id = ${id}
-      LIMIT 1
-    `;
-
-    if (!rows || rows.length === 0) {
+    const stored = await readStoredMediaAsset(id);
+    if (!stored) {
       return new NextResponse('Not found', { status: 404 });
     }
 
-    const row = rows[0] as { mime_type: string; data_base64: string };
-    const buffer = Buffer.from(row.data_base64, 'base64');
+    const buffer = stored.buffer;
     const safeMime = detectSafeImageMimeFromBytes(buffer);
     if (!safeMime) {
       return new NextResponse('Unsupported media content', { status: 415 });
     }
 
-    return new NextResponse(buffer, {
+    return new NextResponse(new Uint8Array(buffer), {
       status: 200,
       headers: {
         'Content-Type': safeMime,

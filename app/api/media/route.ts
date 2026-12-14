@@ -1,8 +1,8 @@
 import { NextRequest, NextResponse } from 'next/server';
-import crypto from 'crypto';
 import { getServerSession } from '@/lib/auth';
-import { ensureCloudSchema, getSql, isCloudDbConfigured } from '@/lib/cloud-db';
+import { isCloudDbConfigured } from '@/lib/cloud-db';
 import { detectSafeImageMimeFromBytes } from '@/lib/magic-bytes';
+import { storeVerifiedMediaAsset } from '@/lib/media-store';
 import { checkRateLimit } from '@/lib/rate-limit';
 
 const MAX_MEDIA_BYTES = 4 * 1024 * 1024; // 4 MB decoded safety cap
@@ -72,24 +72,15 @@ export async function POST(request: NextRequest) {
       );
     }
 
-    await ensureCloudSchema();
-    const sql = getSql();
+    const stored = await storeVerifiedMediaAsset({
+      buffer,
+      mimeType: detectedMime,
+    });
 
-    // Deterministic content-addressed ID sobre bytes reales (previene duplicados)
-    const hash = crypto.createHash('sha256').update(buffer).digest('hex').slice(0, 24);
-    const id = `img_${hash}`;
-    const canonicalBase64 = buffer.toString('base64');
-
-    await sql`
-      INSERT INTO soulmar_media (id, mime_type, data_base64, byte_size)
-      VALUES (${id}, ${detectedMime}, ${canonicalBase64}, ${buffer.byteLength})
-      ON CONFLICT (id) DO NOTHING
-    `;
-
-    return NextResponse.json(
-      { id, url: `/api/media/${id}`, mimeType: detectedMime, byteSize: buffer.byteLength },
-      { status: 200, headers: { 'Cache-Control': 'no-store, private' } }
-    );
+    return NextResponse.json(stored, {
+      status: 200,
+      headers: { 'Cache-Control': 'no-store, private' },
+    });
   } catch (err) {
     console.error('[API /api/media POST] Error:', err);
     return NextResponse.json(

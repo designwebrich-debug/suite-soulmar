@@ -271,10 +271,35 @@ export async function loadBestPersistedState(key: string): Promise<PersistedPayl
 
 export interface OptimizedImageResult {
   dataUrl: string;
+  thumbnailDataUrl?: string;
   fileSize: number;
   mimeType: string;
   width?: number;
   height?: number;
+}
+
+function generateThumbnailFromImage(img: HTMLImageElement, maxThumbDim = 360): string | undefined {
+  const origW = img.naturalWidth || img.width;
+  const origH = img.naturalHeight || img.height;
+  if (!origW || !origH) return undefined;
+
+  const longest = Math.max(origW, origH);
+  const ratio = longest > maxThumbDim ? maxThumbDim / longest : 1;
+  const thumbW = Math.max(1, Math.round(origW * ratio));
+  const thumbH = Math.max(1, Math.round(origH * ratio));
+
+  const canvas = document.createElement('canvas');
+  canvas.width = thumbW;
+  canvas.height = thumbH;
+  const ctx = canvas.getContext('2d');
+  if (!ctx) return undefined;
+  ctx.imageSmoothingEnabled = true;
+  ctx.imageSmoothingQuality = 'high';
+  ctx.drawImage(img, 0, 0, thumbW, thumbH);
+
+  const webp = canvas.toDataURL('image/webp', 0.78);
+  if (webp.startsWith('data:image/webp')) return webp;
+  return canvas.toDataURL('image/jpeg', 0.8);
 }
 
 function readFileAsDataUrl(file: File): Promise<string> {
@@ -341,11 +366,14 @@ export async function optimizeImageFile(
       return { dataUrl: fallbackUrl, fileSize: file.size, mimeType: file.type };
     }
 
+    const thumbnailDataUrl = generateThumbnailFromImage(img, 360);
+
     // If the file is already compact (< 220 KB) and within dimension bounds, keep original
     if (file.size <= 220 * 1024 && Math.max(origW, origH) <= maxDimension) {
       const dataUrl = await readFileAsDataUrl(file);
       return {
         dataUrl,
+        thumbnailDataUrl,
         fileSize: file.size,
         mimeType: file.type || 'image/png',
         width: origW,
@@ -401,6 +429,7 @@ export async function optimizeImageFile(
       const originalDataUrl = await readFileAsDataUrl(file);
       return {
         dataUrl: originalDataUrl,
+        thumbnailDataUrl,
         fileSize: file.size,
         mimeType: file.type,
         width: origW,
@@ -410,6 +439,7 @@ export async function optimizeImageFile(
 
     return {
       dataUrl: outputDataUrl,
+      thumbnailDataUrl,
       fileSize: optimizedSize,
       mimeType: outputMime,
       width: targetW,

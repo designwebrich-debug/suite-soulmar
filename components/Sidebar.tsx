@@ -2,6 +2,7 @@
 
 import React from 'react';
 import { useSoulmar } from '@/context/soulmar-context';
+import { SoulmarImage } from '@/components/SoulmarImage';
 import {
   LayoutDashboard,
   Calendar,
@@ -59,15 +60,21 @@ export function Sidebar() {
         <div className="mb-6 select-none flex flex-col items-center justify-center text-center">
           <div className="flex items-center justify-center w-full">
             {/* Modo Claro: Logo Negro Oficial */}
-            <img
+            <SoulmarImage
               src="/assets/logo-negro-crop.png"
               alt="Soulmar"
+              width={140}
+              height={32}
+              priority
               className="h-7.5 w-auto object-contain dark:hidden mx-auto"
             />
             {/* Modo Oscuro: Logo Blanco Oficial */}
-            <img
+            <SoulmarImage
               src="/assets/logo-blanco-crop.png"
               alt="Soulmar"
+              width={140}
+              height={32}
+              priority
               className="h-7.5 w-auto object-contain hidden dark:block mx-auto"
             />
           </div>
@@ -206,9 +213,11 @@ export function Sidebar() {
               className="flex items-center gap-2.5 flex-1 text-left overflow-hidden group cursor-pointer"
               title="Ver mi perfil"
             >
-              <img
+              <SoulmarImage
                 src={currentUser.avatarUrl}
                 alt={currentUser.name}
+                width={36}
+                height={36}
                 className={`w-9 h-9 rounded-full shrink-0 border border-black/10 bg-white ${
                   currentUser.id === 'rich-moshe' ? 'object-contain p-1' : 'object-cover'
                 }`}

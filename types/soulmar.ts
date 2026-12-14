@@ -53,6 +53,7 @@ export interface Asset {
   id: string;
   name: string;
   url: string;
+  thumbnailUrl?: string;
   type: 'portada_principal' | 'variante' | 'imagen' | 'archivo';
   fileSize?: number;
   mimeType?: string;
