@@ -887,30 +887,17 @@ export function SoulmarProvider({ children }: { children: React.ReactNode }) {
           }
 
           if (remote.revision > 0 && remote.payload) {
-            // Cloud already has authoritative data
-            if (!alreadyMigrated && hasRealWorkspaceContent(localWorkspace)) {
+            // Neon PostgreSQL es la fuente de verdad cuando ya existe una revisión guardada en la nube
+            if (hasRealWorkspaceContent(remote.payload)) {
+              cloudRevisionRef.current = remote.revision;
+              applySharedWorkspaceSnapshot(remote.payload);
+            } else if (!alreadyMigrated && hasRealWorkspaceContent(localWorkspace)) {
               const merged = mergeCloudAndLocalOnFirstMigration(remote.payload, localWorkspace);
-              const cloudIdsCount =
-                (remote.payload.fichas?.length || 0) +
-                (remote.payload.tasks?.length || 0) +
-                (remote.payload.assets?.length || 0) +
-                (remote.payload.interventions?.length || 0) +
-                (remote.payload.comments?.length || 0);
-              const mergedIdsCount =
-                merged.fichas.length +
-                merged.tasks.length +
-                merged.assets.length +
-                merged.interventions.length +
-                merged.comments.length;
-
               const normalized = applySharedWorkspaceSnapshot(merged);
               cloudRevisionRef.current = remote.revision;
-
-              if (mergedIdsCount > cloudIdsCount) {
-                await enqueueCloudPush(normalized, { allowEmpty: false });
-                if (!cancelled) {
-                  showToast('Tus datos locales se combinaron y sincronizaron en la nube');
-                }
+              await enqueueCloudPush(normalized, { allowEmpty: false });
+              if (!cancelled) {
+                showToast('Tus datos locales se combinaron y sincronizaron en la nube');
               }
             } else {
               cloudRevisionRef.current = remote.revision;
