@@ -72,7 +72,7 @@ export interface ConfirmDialogOptions {
   description?: string;
   confirmLabel?: string;
   cancelLabel?: string;
-  tone?: 'danger' | 'warning';
+  tone?: 'danger' | 'warning' | 'logout';
   onConfirm: () => void;
 }
 

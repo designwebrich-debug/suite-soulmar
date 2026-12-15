@@ -96,7 +96,7 @@ function SuiteSoulmarMain() {
   if (!currentUser) {
     return (
       <main className="min-h-screen bg-[#F9F9FB] dark:bg-[#0c0c0e] flex flex-col items-center justify-center p-4">
-        <div className="bg-white/95 dark:bg-[#16161B]/95 backdrop-blur-xl rounded-3xl max-w-md w-full p-8 shadow-xl space-y-6 border border-black/5 dark:border-white/10 animate-in fade-in zoom-in-95 duration-200">
+        <div className="bg-white/95 dark:bg-[#16161B]/95 backdrop-blur-xl rounded-3xl max-w-[356px] w-full px-7 py-8 shadow-xl space-y-6 border border-black/5 dark:border-white/10 animate-in fade-in zoom-in-95 duration-200">
           {/* Logo Oficial de Soulmar (Claro / Oscuro) */}
           <div className="flex flex-col items-center justify-center pt-1 select-none text-center">
             <SoulmarImage

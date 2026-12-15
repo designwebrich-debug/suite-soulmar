@@ -29,6 +29,7 @@ export function Sidebar() {
     currentUser,
     setIsProfileModalOpen,
     logout,
+    requestConfirm,
     theme,
     setTheme,
     toggleTheme,
@@ -233,9 +234,23 @@ export function Sidebar() {
             </button>
 
             <button
-              onClick={logout}
+              type="button"
+              onClick={() =>
+                requestConfirm({
+                  title: '¿Cerrar sesión?',
+                  itemName: currentUser.name,
+                  description: 'Tendrás que volver a ingresar tus credenciales para acceder a la suite.',
+                  confirmLabel: 'Cerrar sesión',
+                  cancelLabel: 'Cancelar',
+                  tone: 'logout',
+                  onConfirm: () => {
+                    void logout();
+                  },
+                })
+              }
               className="w-8 h-8 rounded-full flex items-center justify-center text-neutral-400 hover:text-black dark:hover:text-white hover:bg-white dark:hover:bg-white/10 transition-colors cursor-pointer shrink-0"
               title="Cerrar sesión"
+              aria-label="Cerrar sesión"
             >
               <LogOut className="w-4 h-4" />
             </button>
