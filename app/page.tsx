@@ -18,7 +18,7 @@ import { ProfileModal } from '@/components/ProfileModal';
 import { ConfirmModal } from '@/components/ConfirmModal';
 import { SyncConflictModal } from '@/components/SyncConflictModal';
 import { SoulmarImage } from '@/components/SoulmarImage';
-import { Lock, ShieldCheck, Check, Eye, EyeOff, AlertCircle, Loader2, ArrowRight } from 'lucide-react';
+import { ShieldCheck, Check, Eye, EyeOff, AlertCircle, Loader2, ArrowRight } from 'lucide-react';
 
 function SuiteSoulmarMain() {
   const {
@@ -206,11 +206,6 @@ function SuiteSoulmarMain() {
               )}
             </button>
           </form>
-
-          <div className="pt-4 border-t border-neutral-100 dark:border-white/10 flex items-center justify-center gap-1.5 text-xs text-neutral-500 dark:text-neutral-400 text-center">
-            <Lock className="w-3.5 h-3.5 shrink-0" />
-            <span>Sin registro público · Sesión cifrada httpOnly</span>
-          </div>
         </div>
       </main>
     );
