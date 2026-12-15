@@ -31,13 +31,13 @@ export interface AuthorizedAccountConfig {
 export const AUTHORIZED_ACCOUNTS: readonly AuthorizedAccountConfig[] = [
   {
     id: 'rich-moshe',
-    email: 'soulmar.org@gmail.com',
+    email: 'designwebrich@gmail.com',
     systemRole: 'admin',
     envHashKey: 'SOULMAR_AUTH_HASH_RICH',
   },
   {
     id: 'mariana-caicedo',
-    email: 'mariana@soulmar.org',
+    email: 'soulmar.org@gmail.com',
     systemRole: 'doctor',
     envHashKey: 'SOULMAR_AUTH_HASH_MARIANA',
   },

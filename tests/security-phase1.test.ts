@@ -28,7 +28,7 @@ test('HMAC-SHA256 session tokens validate, detect tampering, and reject expiry',
   const token = createSignedSessionToken({
     sid: 'sid-test-1',
     uid: 'mariana-caicedo',
-    email: 'mariana@soulmar.org',
+    email: 'soulmar.org@gmail.com',
     role: 'doctor',
     iat: nowSec,
     exp: nowSec + 3600,
@@ -61,7 +61,7 @@ test('HMAC-SHA256 session tokens validate, detect tampering, and reject expiry',
   const expiredToken = createSignedSessionToken({
     sid: 'sid-expired',
     uid: 'rich-moshe',
-    email: 'rich@soulmar.org',
+    email: 'designwebrich@gmail.com',
     role: 'admin',
     iat: nowSec - 7200,
     exp: nowSec - 10,
@@ -105,7 +105,7 @@ test('server-side permissions block foreign task/ficha edits, role escalation, a
   const doctorSession = {
     sid: 's-doc',
     uid: 'mariana-caicedo' as const,
-    email: 'mariana@soulmar.org',
+    email: 'soulmar.org@gmail.com',
     role: 'doctor' as const,
     iat: 1000,
     exp: 9999999999,
@@ -149,14 +149,14 @@ test('server-side permissions block foreign task/ficha edits, role escalation, a
     profiles: OFFICIAL_PROFILES,
   };
 
-  // 1. Doctora intentando completar tarea de Rich Moshe -> BLOQUEADO
+  // 1. Doctora intentando completar tarea de Rich Moshé -> BLOQUEADO
   const foreignTaskAttempt = enforceServerWorkspacePermissions(doctorSession, existing, {
     ...existing,
     tasks: [{ ...richTask, status: 'completada' }],
   });
   assert.equal(foreignTaskAttempt.allowed, false);
 
-  // 2. Doctora intentando editar ficha de Rich Moshe -> BLOQUEADO
+  // 2. Doctora intentando editar ficha de Rich Moshé -> BLOQUEADO
   const foreignFichaAttempt = enforceServerWorkspacePermissions(doctorSession, existing, {
     ...existing,
     fichas: [{ ...richFicha, stage: 'publicada' }],
@@ -168,7 +168,7 @@ test('server-side permissions block foreign task/ficha edits, role escalation, a
     id: 'c-1',
     fichaId: richFicha.id,
     authorId: 'rich-moshe', // intento de suplantación
-    authorName: 'Rich Moshe',
+    authorName: 'Rich Moshé',
     text: 'Excelente enfoque clínico',
     type: 'comentario',
     createdAt: '2026-12-14T11:00:00.000Z',

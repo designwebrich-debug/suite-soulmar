@@ -419,18 +419,37 @@ export function SoulmarProvider({ children }: { children: React.ReactNode }) {
       const nextInterventions: CompanyIntervention[] = Array.isArray(raw.interventions)
         ? (raw.interventions as CompanyIntervention[])
         : [];
+      const normalizeFounderName = (value: string) =>
+        value.replace(/\bRich\s+Moshe\b/gi, 'Rich Moshé');
+
       const nextHistory: ActivityEvent[] = Array.isArray(raw.history)
-        ? (raw.history as ActivityEvent[])
+        ? (raw.history as ActivityEvent[]).map((ev) => ({
+            ...ev,
+            authorName: ev.authorName ? normalizeFounderName(ev.authorName) : ev.authorName,
+            details: ev.details ? normalizeFounderName(ev.details) : ev.details,
+          }))
         : [];
       const nextComments: FichaComment[] = Array.isArray(raw.comments)
-        ? (raw.comments as FichaComment[])
+        ? (raw.comments as FichaComment[]).map((c) => ({
+            ...c,
+            authorName: c.authorName ? normalizeFounderName(c.authorName) : c.authorName,
+          }))
         : [];
       const lsSeen = readSeenMapFromLS();
       const mergedSeen = mergeCommentSeenMaps(raw.commentSeenMap, lsSeen);
-      const nextProfiles: UserProfile[] =
+      const nextProfiles: UserProfile[] = (
         Array.isArray(raw.profiles) && raw.profiles.length > 0
           ? (raw.profiles as UserProfile[])
-          : OFFICIAL_PROFILES;
+          : OFFICIAL_PROFILES
+      ).map((p) => {
+        const official = OFFICIAL_PROFILES.find((o) => o.id === p.id);
+        return {
+          ...p,
+          name: p.id === 'rich-moshe' ? normalizeFounderName(p.name || 'Rich Moshé') : p.name,
+          email: official?.email || p.email,
+          systemRole: official?.systemRole || p.systemRole,
+        };
+      });
       const nextFinanceVasijas: FinanceVasija[] = Array.isArray(raw.financeVasijas)
         ? (raw.financeVasijas as FinanceVasija[])
         : [];
@@ -2250,7 +2269,7 @@ export function SoulmarProvider({ children }: { children: React.ReactNode }) {
         id: `comment-${Date.now()}-${Math.random().toString(36).substring(2, 6)}`,
         fichaId,
         authorId,
-        authorName: currentUser?.name || 'Rich Moshe',
+        authorName: currentUser?.name || 'Rich Moshé',
         text: text.trim(),
         type,
         pinnedOnCover: options?.pinnedOnCover ?? false,

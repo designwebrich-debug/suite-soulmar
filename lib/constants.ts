@@ -3,8 +3,8 @@ import type { UserProfile, StageConfig, ChannelItem, StageId } from '@/types/sou
 export const OFFICIAL_PROFILES: UserProfile[] = [
   {
     id: 'rich-moshe',
-    name: 'Rich Moshe',
-    email: 'soulmar.org@gmail.com',
+    name: 'Rich Moshé',
+    email: 'designwebrich@gmail.com',
     roleTitle: 'Administrador',
     systemRole: 'admin',
     avatarUrl: '/assets/avatar-rich-moshe.png',
@@ -12,7 +12,7 @@ export const OFFICIAL_PROFILES: UserProfile[] = [
   {
     id: 'mariana-caicedo',
     name: 'Dra. Mariana Caicedo',
-    email: 'mariana@soulmar.org',
+    email: 'soulmar.org@gmail.com',
     roleTitle: 'Doctora',
     systemRole: 'doctor',
     avatarUrl: '/assets/avatar-dra-mariana.jpg',

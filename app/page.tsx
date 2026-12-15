@@ -20,21 +20,6 @@ import { SyncConflictModal } from '@/components/SyncConflictModal';
 import { SoulmarImage } from '@/components/SoulmarImage';
 import { Lock, ShieldCheck, Check, Eye, EyeOff, AlertCircle, Loader2, ArrowRight } from 'lucide-react';
 
-const AUTHORIZED_ACCOUNTS_HINTS = [
-  {
-    id: 'rich-moshe',
-    label: 'Rich Moshe',
-    email: 'Soulmar.org@gmail.com',
-    role: 'Administrador',
-  },
-  {
-    id: 'mariana-caicedo',
-    label: 'Dra. Mariana Caicedo',
-    email: 'mariana@soulmar.org',
-    role: 'Doctora',
-  },
-] as const;
-
 function SuiteSoulmarMain() {
   const {
     currentUser,
@@ -48,7 +33,7 @@ function SuiteSoulmarMain() {
     createEventDefaultDate,
   } = useSoulmar();
 
-  const [email, setEmail] = useState<string>('Soulmar.org@gmail.com');
+  const [email, setEmail] = useState<string>('');
   const [password, setPassword] = useState<string>('');
   const [showPassword, setShowPassword] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
@@ -138,44 +123,6 @@ function SuiteSoulmarMain() {
             </div>
           </div>
 
-          <div className="text-center">
-            <h1 className="text-xl font-bold tracking-tight text-[#131314] dark:text-white">
-              Suite Operativa Soulmar
-            </h1>
-            <p className="text-xs text-neutral-500 dark:text-neutral-400 mt-1">
-              Inicia sesión con una de las dos cuentas clínicas autorizadas.
-            </p>
-          </div>
-
-          {/* Selector rápido que solo rellena el correo (siempre requiere contraseña real) */}
-          <div className="grid grid-cols-2 gap-2">
-            {AUTHORIZED_ACCOUNTS_HINTS.map((acc) => {
-              const selected = email.trim().toLowerCase() === acc.email.toLowerCase();
-              return (
-                <button
-                  key={acc.id}
-                  type="button"
-                  onClick={() => {
-                    setEmail(acc.email);
-                    setLoginError(null);
-                  }}
-                  className={`px-3 py-2.5 rounded-2xl border text-left transition-all cursor-pointer ${
-                    selected
-                      ? 'border-[#131314] dark:border-white bg-[#131314]/[0.04] dark:bg-white/[0.1]'
-                      : 'border-neutral-200 dark:border-white/10 bg-neutral-50/70 dark:bg-white/[0.03] hover:border-neutral-400 dark:hover:border-white/25'
-                  }`}
-                >
-                  <div className="text-xs font-semibold text-[#131314] dark:text-white truncate">
-                    {acc.label}
-                  </div>
-                  <div className="text-[11px] text-neutral-500 dark:text-neutral-400 truncate">
-                    {acc.role}
-                  </div>
-                </button>
-              );
-            })}
-          </div>
-
           <form onSubmit={handleLoginSubmit} className="space-y-4">
             <div>
               <label
@@ -194,7 +141,7 @@ function SuiteSoulmarMain() {
                   setEmail(e.target.value);
                   if (loginError) setLoginError(null);
                 }}
-                placeholder="usuario@soulmar.org"
+                placeholder="Ingresa tu correo"
                 className="w-full px-4 py-2.5 rounded-2xl bg-neutral-50 dark:bg-white/[0.05] border border-neutral-200 dark:border-white/15 text-sm text-[#131314] dark:text-white placeholder:text-neutral-400 focus:outline-none focus:ring-2 focus:ring-[#8DA9C4]"
               />
             </div>

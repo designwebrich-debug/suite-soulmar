@@ -366,7 +366,7 @@ export function BoardView() {
               Centro de Producción y Estrategia
             </h2>
             <p className="text-sm sm:text-base text-white/90 font-normal max-w-2xl mt-3 font-body leading-relaxed">
-              Captura ideas, coordina piezas con Dra. Mariana Caicedo y Rich Moshe, y documenta resultados semanales.
+              Captura ideas, coordina piezas con Dra. Mariana Caicedo y Rich Moshé, y documenta resultados semanales.
             </p>
           </div>
 

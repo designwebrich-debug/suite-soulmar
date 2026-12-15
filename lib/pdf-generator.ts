@@ -387,7 +387,7 @@ export async function generateWeeklyReportPDF(data: WeeklyReportData): Promise<v
     : [
         {
           id: 'rich-moshe',
-          name: 'Rich Moshe',
+          name: 'Rich Moshé',
           roleTitle: 'Administrador',
           avatarUrl: '/assets/avatar-rich-moshe.png',
           publicationsCount: data.publications.filter((p) => p.assigneeId === 'rich-moshe').length,

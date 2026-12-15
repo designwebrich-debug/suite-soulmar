@@ -2,7 +2,7 @@ export type SystemRole = 'admin' | 'doctor';
 
 export interface UserProfile {
   id: string; // 'rich-moshe' | 'mariana-caicedo'
-  name: string; // 'Rich Moshe' | 'Dra. Mariana Caicedo'
+  name: string; // 'Rich Moshé' | 'Dra. Mariana Caicedo'
   email: string;
   roleTitle: string; // Visible editable label: 'Administrador', 'Doctora', etc.
   systemRole: SystemRole; // Protected system role

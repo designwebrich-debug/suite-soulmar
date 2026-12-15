@@ -116,7 +116,7 @@ export function QuickCaptureModal() {
         </div>
 
         <form onSubmit={handleSubmit} className="mt-4 space-y-4">
-          {/* Asignar idea y tarea a (Rich Moshe o Dra. Mariana Caicedo) */}
+          {/* Asignar idea y tarea a (Rich Moshé o Dra. Mariana Caicedo) */}
           <div>
             <label className="text-xs font-semibold uppercase tracking-wider text-neutral-500 dark:text-neutral-400 block mb-2">
               Asignar idea y tarea a

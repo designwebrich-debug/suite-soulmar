@@ -94,7 +94,7 @@ function ComparativeDualRing({
           strokeWidth={strokeWidth}
           opacity="0.24"
         />
-        {/* Outer Ring Arc (Lima - Rich Moshe) */}
+        {/* Outer Ring Arc (Lima - Rich Moshé) */}
         <circle
           cx="120"
           cy="120"
@@ -164,7 +164,7 @@ export function AppleFitnessRings() {
     return inCurrentWeek || wasCompletedThisWeek || isRolledOver || isFichaTask;
   };
 
-  // Compute profile 1: Rich Moshe (Color LIMA #C1FF38)
+  // Compute profile 1: Rich Moshé (Color LIMA #C1FF38)
   const richProfile = profiles.find((p) => p.id === 'rich-moshe') || profiles[0];
   const richTasks = tasks.filter((t) => isTaskInRingScope(t, richProfile.id));
   const richTotal = richTasks.length;

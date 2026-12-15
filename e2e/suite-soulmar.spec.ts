@@ -1,6 +1,6 @@
 import { test, expect } from '@playwright/test';
 
-const EMAIL = process.env.E2E_EMAIL || 'Soulmar.org@gmail.com';
+const EMAIL = process.env.E2E_EMAIL || 'designwebrich@gmail.com';
 const PASSWORD = process.env.E2E_PASSWORD || '';
 
 test.describe('Suite Soulmar · Flujo crítico E2E', () => {
@@ -9,7 +9,7 @@ test.describe('Suite Soulmar · Flujo crítico E2E', () => {
 
     // 1. Login real con cookie httpOnly
     await page.goto('/');
-    await expect(page.getByRole('heading', { name: /Suite Operativa Soulmar/i })).toBeVisible();
+    await expect(page.getByLabel(/Correo autorizado/i)).toBeVisible();
     await page.getByLabel(/Correo autorizado/i).fill(EMAIL);
     await page.getByLabel(/Contraseña/i).fill(PASSWORD);
     await page.getByRole('button', { name: /Ingresar a Suite Soulmar/i }).click();

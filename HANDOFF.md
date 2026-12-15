@@ -32,11 +32,11 @@ Documento de continuidad para retomar el desarrollo exactamente donde quedó des
   - `lib/cloud-db.ts` y `lib/cloud-sync.ts`: cliente Neon + auto-bootstrap de tablas + externalización automática de `data:image/...`.
 - **Contexto principal (`context/soulmar-context.tsx`):**
   - Offline-first con IndexedDB + localStorage (`lib/media-storage.ts`) + sincronización automática cada 4 s y al enfocar ventana.
-  - `currentUserId` es **independiente por navegador/dispositivo** (Rich Moshe y Dra. Mariana pueden estar conectados simultáneamente en navegadores distintos sin desconectarse).
+  - `currentUserId` es **independiente por navegador/dispositivo** (Rich Moshé y Dra. Mariana pueden estar conectados simultáneamente en navegadores distintos sin desconectarse).
   - Indicador interactivo `● En la nube` en `components/Sidebar.tsx` (clic fuerza sincronización).
 
 ## 4. Funcionalidades Clave Ya Implementadas y Verificadas
-1. **Perfiles y Permisos estrictos (`Rich Moshe` y `Dra. Mariana Caicedo`):**
+1. **Perfiles y Permisos estrictos (`Rich Moshé` y `Dra. Mariana Caicedo`):**
    - Cada perfil solo puede marcar/desmarcar tareas asignadas a sí mismo; las tareas del otro perfil son solo lectura (incluyendo bloqueo completo al abrir "Ver ficha" de tareas/fichas ajenas).
    - Al crear una "Nueva idea", aparece automáticamente en la lista de tareas del responsable asignado.
    - Al marcar/desmarcar una tarea como completada o publicada, se actualizan de inmediato las gráficas semanales (`AppleFitnessRings.tsx`) y si vuelve a pendiente reaparece en "Agenda de eventos".

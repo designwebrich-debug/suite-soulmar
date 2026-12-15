@@ -20,7 +20,7 @@ Centro operativo, editorial, clínico y financiero privado de **Soulmar** (psico
 ## 2. Arquitectura de Seguridad (Fase 1)
 
 1. **Autenticación real (sin cambio de perfil en cliente):**
-   - Solo existen 2 cuentas autorizadas (`Soulmar.org@gmail.com` y `mariana@soulmar.org`). No hay registro público.
+   - Solo existen 2 cuentas fundadoras autorizadas: **Rich Moshé** (`designwebrich@gmail.com`) y **Dra. Mariana Caicedo** (`Soulmar.org@gmail.com`). No hay registro público.
    - Contraseñas verificadas en servidor con `crypto.scrypt` (`N=16384, r=8, p=1`, comparación en tiempo constante `timingSafeEqual` y mitigación contra enumeración de correos).
    - Cookie de sesión `soulmar_session` firmada con HMAC-SHA256 (`HttpOnly`, `Secure` en producción, `SameSite=Lax`, revocable en `soulmar_sessions` en Neon PostgreSQL).
    - Rotación de contraseña desde «Mi Perfil → Contraseña» (`POST /api/auth/change-password`) con revocación de sesiones previas.
