@@ -54,9 +54,7 @@ export function ConfirmModal() {
         {/* Minimalist Apple Squircle Icon */}
         <div
           className={`w-12 h-12 mx-auto rounded-2xl flex items-center justify-center border shadow-2xs ${
-            isLogout
-              ? 'bg-[#8DA9C4]/15 dark:bg-[#8DA9C4]/15 border-[#8DA9C4]/30 dark:border-[#8DA9C4]/25 text-[#233B54] dark:text-[#BFD3E6]'
-              : isWarning
+            isWarning
               ? 'bg-amber-50 dark:bg-amber-500/15 border-amber-200/70 dark:border-amber-500/25 text-amber-600 dark:text-amber-400'
               : 'bg-rose-50 dark:bg-rose-500/15 border-rose-200/70 dark:border-rose-500/25 text-rose-600 dark:text-rose-400'
           }`}
@@ -106,12 +104,10 @@ export function ConfirmModal() {
             type="button"
             autoFocus
             onClick={handleConfirm}
-            className={`py-2.5 px-4 rounded-full text-xs font-semibold shadow-sm hover:shadow-md transition-all active:scale-95 cursor-pointer ${
-              isLogout
-                ? 'bg-[#131314] hover:bg-neutral-800 text-white dark:bg-white dark:hover:bg-neutral-200 dark:text-[#131314]'
-                : isWarning
-                ? 'bg-amber-600 hover:bg-amber-700 text-white'
-                : 'bg-rose-600 hover:bg-rose-700 text-white'
+            className={`py-2.5 px-4 rounded-full text-white text-xs font-semibold shadow-sm hover:shadow-md transition-all active:scale-95 cursor-pointer ${
+              isWarning
+                ? 'bg-amber-600 hover:bg-amber-700'
+                : 'bg-rose-600 hover:bg-rose-700'
             }`}
           >
             {confirmLabel}
