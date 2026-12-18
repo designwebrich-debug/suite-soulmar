@@ -16,7 +16,7 @@ export default function AppErrorBoundary({
   }, [error]);
 
   return (
-    <main className="min-h-screen bg-[#F9F9FB] dark:bg-[#0c0c0e] flex items-center justify-center p-4">
+    <main className="min-h-screen bg-[#F2F2F7] dark:bg-[#0c0c0e] flex items-center justify-center p-4">
       <div className="bg-white dark:bg-[#16161B] border border-black/10 dark:border-white/10 rounded-3xl max-w-md w-full p-8 text-center space-y-5 shadow-xl">
         <div className="w-12 h-12 mx-auto rounded-2xl bg-[#FFC876]/25 flex items-center justify-center text-[#131314] dark:text-[#FFC876]">
           <AlertTriangle className="w-6 h-6" aria-hidden="true" />

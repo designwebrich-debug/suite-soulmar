@@ -24,7 +24,7 @@ function FichaDirectInner({ params }: Props) {
   } = useSoulmar();
 
   return (
-    <div className="min-h-screen bg-[#F9F9FB] flex flex-col md:flex-row text-black">
+    <div className="min-h-screen bg-[#F2F2F7] dark:bg-[#0c0c0e] flex flex-col md:flex-row text-black dark:text-white">
       <div className="hidden md:block">
         <Sidebar />
       </div>

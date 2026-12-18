@@ -112,7 +112,7 @@ export default function RootLayout({
           }}
         />
       </head>
-      <body className="min-h-full bg-[#F9F9FB] dark:bg-[#0c0c0e] text-black dark:text-white font-body flex flex-col">
+      <body className="min-h-full bg-[#F2F2F7] dark:bg-[#0c0c0e] text-black dark:text-white font-body flex flex-col">
         <SoulmarProvider>
           {children}
         </SoulmarProvider>

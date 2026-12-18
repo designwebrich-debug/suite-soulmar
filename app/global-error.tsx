@@ -16,7 +16,7 @@ export default function GlobalError({
 
   return (
     <html lang="es">
-      <body className="min-h-screen bg-[#F9F9FB] text-[#131314] flex items-center justify-center p-6 font-sans">
+      <body className="min-h-screen bg-[#F2F2F7] text-[#131314] flex items-center justify-center p-6 font-sans">
         <div className="bg-white border border-black/10 rounded-3xl max-w-md w-full p-8 text-center space-y-4 shadow-xl">
           <h1 className="text-lg font-bold">Suite Soulmar · Recuperación</h1>
           <p className="text-xs text-neutral-600">

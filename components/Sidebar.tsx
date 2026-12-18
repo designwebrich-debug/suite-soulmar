@@ -54,7 +54,7 @@ export function Sidebar() {
   };
 
   return (
-    <aside className="w-64 bg-white dark:bg-[#121217] border-r border-neutral-100 dark:border-white/10 flex flex-col justify-between shrink-0 h-screen sticky top-0 select-none z-30">
+    <aside className="w-64 bg-white dark:bg-[#121217] border-r border-black/[0.08] dark:border-white/10 flex flex-col justify-between shrink-0 h-screen sticky top-0 select-none z-30">
       {/* Top Brand & Action Header */}
       <div className="p-6">
         {/* Brand / Logo Oficial */}
@@ -208,7 +208,7 @@ export function Sidebar() {
         {/* Bottom Profile & Session Menu */}
         <div className="p-4 border-t border-neutral-100 dark:border-white/10">
         {currentUser ? (
-          <div className="p-2.5 rounded-2xl bg-[#F9F9FB] dark:bg-[#181820] border border-black/[0.06] dark:border-white/10 flex items-center justify-between gap-3 shadow-2xs">
+          <div className="p-2.5 rounded-2xl bg-[#F2F2F7] dark:bg-[#181820] border border-black/[0.08] dark:border-white/10 flex items-center justify-between gap-3 shadow-2xs">
             <button
               onClick={() => setIsProfileModalOpen(true)}
               className="flex items-center gap-2.5 flex-1 text-left overflow-hidden group cursor-pointer"

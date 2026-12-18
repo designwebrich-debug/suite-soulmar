@@ -31,7 +31,7 @@ export function MobileNav() {
   return (
     <>
       {/* Mobile Top Bar */}
-      <header className="md:hidden sticky top-0 z-40 bg-white/95 dark:bg-[#121217]/95 backdrop-blur-md border-b border-neutral-100 dark:border-white/10 px-4 py-3 flex items-center justify-between">
+      <header className="md:hidden sticky top-0 z-40 bg-white/95 dark:bg-[#121217]/95 backdrop-blur-md border-b border-black/[0.08] dark:border-white/10 px-4 py-3 flex items-center justify-between">
         <div className="flex items-center gap-2 select-none">
           {/* Logo Modo Claro */}
           <img
@@ -121,7 +121,7 @@ export function MobileNav() {
       </header>
 
       {/* Mobile Bottom Bar */}
-      <nav className="md:hidden fixed bottom-0 left-0 right-0 z-40 bg-white dark:bg-[#121217] border-t border-neutral-100 dark:border-white/10 px-3 py-2 flex items-center justify-around shadow-lg transition-colors">
+      <nav className="md:hidden fixed bottom-0 left-0 right-0 z-40 bg-white dark:bg-[#121217] border-t border-black/[0.08] dark:border-white/10 px-3 py-2 flex items-center justify-around shadow-lg transition-colors">
         <button
           onClick={() => {
             closeFicha();

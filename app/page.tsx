@@ -65,7 +65,7 @@ function SuiteSoulmarMain() {
 
   if (isAuthChecking) {
     return (
-      <main className="min-h-screen bg-[#F9F9FB] dark:bg-[#0c0c0e] flex flex-col items-center justify-center p-4">
+      <main className="min-h-screen bg-[#F2F2F7] dark:bg-[#0c0c0e] flex flex-col items-center justify-center p-4">
         <div className="flex flex-col items-center gap-4">
           <SoulmarImage
             src="/assets/logo-negro-crop.png"
@@ -95,8 +95,8 @@ function SuiteSoulmarMain() {
   // If unauthenticated, display the real email + password authorized login portal
   if (!currentUser) {
     return (
-      <main className="min-h-screen bg-[#F9F9FB] dark:bg-[#0c0c0e] flex flex-col items-center justify-center p-4">
-        <div className="bg-white/95 dark:bg-[#16161B]/95 backdrop-blur-xl rounded-3xl max-w-[356px] w-full px-7 py-8 shadow-xl space-y-6 border border-black/5 dark:border-white/10 animate-in fade-in zoom-in-95 duration-200">
+      <main className="min-h-screen bg-[#F2F2F7] dark:bg-[#0c0c0e] flex flex-col items-center justify-center p-4">
+        <div className="bg-white/95 dark:bg-[#16161B]/95 backdrop-blur-xl rounded-3xl max-w-[356px] w-full px-7 py-8 shadow-xl space-y-6 border border-black/[0.085] dark:border-white/10 animate-in fade-in zoom-in-95 duration-200">
           {/* Logo Oficial de Soulmar (Claro / Oscuro) */}
           <div className="flex flex-col items-center justify-center pt-1 select-none text-center">
             <SoulmarImage
@@ -212,7 +212,7 @@ function SuiteSoulmarMain() {
   }
 
   return (
-    <div className="min-h-screen bg-[#F9F9FB] dark:bg-[#0c0c0e] flex flex-col md:flex-row text-black dark:text-white">
+    <div className="min-h-screen bg-[#F2F2F7] dark:bg-[#0c0c0e] flex flex-col md:flex-row text-black dark:text-white">
       {/* Desktop Sticky Sidebar */}
       <div className="hidden md:block">
         <Sidebar />
@@ -270,7 +270,7 @@ export default function SuiteSoulmarApp() {
   return (
     <React.Suspense
       fallback={
-        <div className="min-h-screen bg-[#F9F9FB] dark:bg-[#0c0c0e] flex items-center justify-center">
+        <div className="min-h-screen bg-[#F2F2F7] dark:bg-[#0c0c0e] flex items-center justify-center">
           <div className="w-8 h-8 rounded-full border-2 border-neutral-300 border-t-neutral-900 dark:border-neutral-700 dark:border-t-white animate-spin" />
         </div>
       }

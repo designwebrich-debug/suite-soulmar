@@ -3,7 +3,7 @@
 @custom-variant dark (&:where(.dark, .dark *));
 
 :root {
-  --background: #f9f9fb;
+  --background: #f2f2f7;
   --foreground: #000000;
   
   /* Soulmar Official Palette */
@@ -11,9 +11,9 @@
   --soulmar-salvia: #C9CAA4;
   --soulmar-ambar: #FFC876;
   --soulmar-grafito: #131314;
-  --soulmar-canvas: #f9f9fb;
-  --soulmar-perla: #ffffff; /* Las tarjetas ahora son blanco puro #FFFFFF */
-  --soulmar-perla-deep: #f0f0f4;
+  --soulmar-canvas: #f2f2f7;
+  --soulmar-perla: #ffffff; /* Las tarjetas son blanco puro #FFFFFF sobre lienzo Apple #F2F2F7 */
+  --soulmar-perla-deep: #e8e8ee;
   --soulmar-lavanda: #A78BF7;
   --soulmar-lima: #C1FF38;
 
@@ -51,7 +51,7 @@ html.dark {
 }
 
 body {
-  background-color: #f9f9fb;
+  background-color: #f2f2f7;
   color: #000000;
   font-family: var(--font-poppins), sans-serif;
   -webkit-font-smoothing: antialiased;
@@ -100,18 +100,18 @@ p, span, button, input, textarea, select, .font-body {
   border: none !important;
 }
 
-/* Apple Administrative Card style: Pure White #FFFFFF on #F9F9FB canvas */
+/* Apple Administrative Card style: Pure White #FFFFFF on Apple Light #F2F2F7 canvas */
 .card-perla {
   background-color: #ffffff;
   border-radius: 1.5rem;
-  border: 1px solid rgba(0, 0, 0, 0.06);
-  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.03), 0 4px 12px rgba(0, 0, 0, 0.02);
+  border: 1px solid rgba(0, 0, 0, 0.085);
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.05), 0 6px 18px rgba(0, 0, 0, 0.035);
   transition: transform 0.2s ease, box-shadow 0.2s ease, border-color 0.2s ease, background-color 0.2s ease;
 }
 
 .card-perla:hover {
-  box-shadow: 0 6px 20px rgba(0, 0, 0, 0.06);
-  border-color: rgba(0, 0, 0, 0.09);
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.08);
+  border-color: rgba(0, 0, 0, 0.12);
 }
 
 /* Button styles */
@@ -162,7 +162,9 @@ p, span, button, input, textarea, select, .font-body {
 html.dark body,
 html.dark main,
 html.dark [class*="bg-[#F9F9FB]"],
-html.dark .bg-\[\#F9F9FB\] {
+html.dark .bg-\[\#F9F9FB\],
+html.dark [class*="bg-[#F2F2F7]"],
+html.dark .bg-\[\#F2F2F7\] {
   background-color: #0c0c0e !important;
   color: #f4f4f5 !important;
 }
