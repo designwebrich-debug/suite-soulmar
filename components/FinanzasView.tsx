@@ -49,8 +49,13 @@ import {
   FileSpreadsheet,
   FileText,
   Loader2,
+  Presentation,
 } from 'lucide-react';
-import { downloadSoulmarFinanceExcel } from '@/lib/finance-excel-exporter';
+import {
+  downloadSoulmarFinanceExcel,
+  type FinanceExcelExportInput,
+} from '@/lib/finance-excel-exporter';
+import { generateFinanceReportPDF } from '@/lib/finance-pdf-generator';
 
 import {
   TITHE_PERCENT,
@@ -773,81 +778,99 @@ export function FinanzasView() {
     );
   };
 
+  const buildExportPayload = (): FinanceExcelExportInput => {
+    const monthlySeries = monthlyList.map((m) => {
+      const mExpenses = financeExpenses
+        .filter((e) => e.date.startsWith(m.monthKey))
+        .reduce((sum, e) => sum + (Number(e.amount) || 0), 0);
+      const mRawNet = m.revenue - mExpenses;
+      const mBase = Math.max(0, mRawNet);
+      const mTithe = Math.round(mBase * (TITHE_PERCENT / 100));
+      const mCustomVasijas = financeVasijas.reduce(
+        (sum, v) => sum + Math.round(mBase * (v.percentage / 100)),
+        0
+      );
+      return {
+        monthKey: m.monthKey,
+        label: m.label,
+        shortLabel: m.shortLabel || m.label.slice(0, 3).toUpperCase(),
+        revenue: m.revenue,
+        expenses: mExpenses,
+        netAvailable: mRawNet - mTithe - mCustomVasijas,
+      };
+    });
+
+    return {
+      monthKey: activeMonthKey,
+      monthLabel: activeMonth.label,
+      sessionsCount,
+      sessionPrice,
+      grossIncome,
+      totalExpenses,
+      rawNetIncome,
+      netMarginPct,
+      expenseRatioPct,
+      titheAmount,
+      tithe12MTotal,
+      isTithePaid,
+      totalAllocatedPct,
+      unallocatedPct,
+      totalVasijasAllocatedCOP,
+      finalNetAvailable,
+      finalNetMarginPct,
+      unallocatedAmount,
+      vasijas: vasijasComputed.map((v) => ({
+        id: v.id,
+        name: v.name,
+        percentage: v.percentage,
+        monthAmount: v.monthAmount,
+        total12M: v.total12M,
+        color: v.color,
+        description: v.description,
+        hasGoal: v.hasGoal,
+        goalAmount: v.goalAmount,
+        savedTotal: v.savedTotal,
+        goalProgressPct: v.goalProgressPct,
+        goalCompleted: v.goalCompleted,
+      })),
+      expenses: monthExpenses.map((exp) => {
+        const catMeta =
+          EXPENSE_CATEGORIES.find((c) => c.id === exp.category) || EXPENSE_CATEGORIES[5];
+        const payerName =
+          profiles.find((p) => p.id === (exp.paidBy || exp.createdBy))?.name || 'Sin asignar';
+        return {
+          ...exp,
+          categoryLabel: catMeta.label,
+          categoryColor: catMeta.dot,
+          payerName,
+        };
+      }),
+      monthlySeries,
+      profiles: profiles.map((p) => ({ id: p.id, name: p.name })),
+    };
+  };
+
+  const handleExportPDF = async () => {
+    if (exportingExcel) return;
+    setExportingExcel(true);
+    setOpenPopover(null);
+    try {
+      await generateFinanceReportPDF(buildExportPayload());
+      showToast(`Informe PDF de ${activeMonth.label} descargado`);
+    } catch {
+      showToast('No se pudo generar el PDF financiero. Intenta nuevamente.');
+    } finally {
+      setExportingExcel(false);
+    }
+  };
+
   const handleExportExcel = async () => {
     if (exportingExcel) return;
     setExportingExcel(true);
     setOpenPopover(null);
     try {
-      const monthlySeries = monthlyList.map((m) => {
-        const mExpenses = financeExpenses
-          .filter((e) => e.date.startsWith(m.monthKey))
-          .reduce((sum, e) => sum + (Number(e.amount) || 0), 0);
-        const mRawNet = m.revenue - mExpenses;
-        const mBase = Math.max(0, mRawNet);
-        const mTithe = Math.round(mBase * (TITHE_PERCENT / 100));
-        const mCustomVasijas = financeVasijas.reduce(
-          (sum, v) => sum + Math.round(mBase * (v.percentage / 100)),
-          0
-        );
-        return {
-          monthKey: m.monthKey,
-          label: m.label,
-          shortLabel: m.shortLabel || m.label.slice(0, 3).toUpperCase(),
-          revenue: m.revenue,
-          expenses: mExpenses,
-          netAvailable: mRawNet - mTithe - mCustomVasijas,
-        };
-      });
-
-      await downloadSoulmarFinanceExcel({
-        monthKey: activeMonthKey,
-        monthLabel: activeMonth.label,
-        sessionsCount,
-        sessionPrice,
-        grossIncome,
-        totalExpenses,
-        rawNetIncome,
-        netMarginPct,
-        expenseRatioPct,
-        titheAmount,
-        tithe12MTotal,
-        isTithePaid,
-        totalAllocatedPct,
-        unallocatedPct,
-        totalVasijasAllocatedCOP,
-        finalNetAvailable,
-        finalNetMarginPct,
-        unallocatedAmount,
-        vasijas: vasijasComputed.map((v) => ({
-          id: v.id,
-          name: v.name,
-          percentage: v.percentage,
-          monthAmount: v.monthAmount,
-          total12M: v.total12M,
-          color: v.color,
-          description: v.description,
-          hasGoal: v.hasGoal,
-          goalAmount: v.goalAmount,
-          savedTotal: v.savedTotal,
-          goalProgressPct: v.goalProgressPct,
-          goalCompleted: v.goalCompleted,
-        })),
-        expenses: monthExpenses.map((exp) => {
-          const catMeta =
-            EXPENSE_CATEGORIES.find((c) => c.id === exp.category) || EXPENSE_CATEGORIES[5];
-          const payerName =
-            profiles.find((p) => p.id === (exp.paidBy || exp.createdBy))?.name || 'Sin asignar';
-          return {
-            ...exp,
-            categoryLabel: catMeta.label,
-            categoryColor: catMeta.dot,
-            payerName,
-          };
-        }),
-        monthlySeries,
-        profiles: profiles.map((p) => ({ id: p.id, name: p.name })),
-      });
-      showToast(`Dashboard Excel / Sheets de ${activeMonth.label} descargado`);
+      await downloadSoulmarFinanceExcel(buildExportPayload());
+      showToast(`Informe Excel / Sheets de ${activeMonth.label} descargado`);
     } catch {
       showToast('No se pudo generar el archivo Excel. Intenta nuevamente.');
     } finally {
@@ -1178,32 +1201,57 @@ export function FinanzasView() {
                   </span>
                 </div>
 
-                {/* Opción Principal: Dashboard Ejecutivo Excel / Google Sheets (.xlsx) */}
+                {/* Opción 1: Informe Ejecutivo PDF (Apple Keynote Bento) */}
                 <button
                   type="button"
                   role="menuitem"
-                  onClick={handleExportExcel}
-                  className="w-full flex items-start gap-3 p-3 rounded-2xl bg-[#131314] hover:bg-[#232327] dark:bg-white/[0.08] dark:hover:bg-white/[0.14] text-left transition-all active:scale-[0.98] cursor-pointer group"
+                  onClick={handleExportPDF}
+                  className="w-full flex items-start gap-3 p-3 rounded-2xl bg-[#131314] hover:bg-[#232327] dark:bg-white/[0.08] dark:hover:bg-white/[0.14] text-left transition-all active:scale-[0.98] cursor-pointer"
                 >
                   <div className="w-9 h-9 rounded-xl bg-[#C1FF38] text-[#131314] flex items-center justify-center shrink-0 mt-0.5 shadow-2xs">
-                    <FileSpreadsheet className="w-4 h-4 stroke-[2.2]" aria-hidden="true" />
+                    <Presentation className="w-4 h-4 stroke-[2.2]" aria-hidden="true" />
                   </div>
                   <div className="min-w-0 flex-1">
                     <div className="flex items-center justify-between gap-2">
                       <span className="text-xs font-bold text-white font-title">
-                        Dashboard Excel / Sheets
+                        Informe Ejecutivo PDF
                       </span>
                       <span className="px-2 py-0.5 rounded-full text-[9px] font-bold bg-[#C1FF38] text-[#131314] shrink-0">
-                        .XLSX
+                        .PDF
                       </span>
                     </div>
                     <p className="text-[11px] text-white/70 mt-0.5 leading-snug">
-                      Logo Soulmar, gráficas HD, 3 hojas estilizadas y fórmulas en vivo para Excel y Google Sheets.
+                      Presentación Apple Keynote Bento con anillo, P&G, Vasijas y libro de gastos.
                     </p>
                   </div>
                 </button>
 
-                {/* Opción Secundaria: CSV plano */}
+                {/* Opción 2: Dashboard Excel / Google Sheets (.xlsx) */}
+                <button
+                  type="button"
+                  role="menuitem"
+                  onClick={handleExportExcel}
+                  className="w-full flex items-start gap-3 p-3 rounded-2xl bg-[#F5F5F7] hover:bg-[#ECEEF2] dark:bg-white/[0.05] dark:hover:bg-white/[0.1] text-left transition-all active:scale-[0.98] cursor-pointer"
+                >
+                  <div className="w-9 h-9 rounded-xl bg-[#067EFC] text-white flex items-center justify-center shrink-0 mt-0.5 shadow-2xs">
+                    <FileSpreadsheet className="w-4 h-4 stroke-[2.2]" aria-hidden="true" />
+                  </div>
+                  <div className="min-w-0 flex-1">
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="text-xs font-bold text-[#131314] dark:text-white font-title">
+                        Excel / Google Sheets
+                      </span>
+                      <span className="px-2 py-0.5 rounded-full text-[9px] font-bold bg-[#067EFC] text-white shrink-0">
+                        .XLSX
+                      </span>
+                    </div>
+                    <p className="text-[11px] text-neutral-500 dark:text-neutral-400 mt-0.5 leading-snug">
+                      3 hojas limpias con fondos blancos, gráficas HD y fórmulas en vivo.
+                    </p>
+                  </div>
+                </button>
+
+                {/* Opción 3: CSV plano */}
                 <button
                   type="button"
                   role="menuitem"
@@ -1221,7 +1269,7 @@ export function FinanzasView() {
                       <span className="text-[10px] font-semibold text-neutral-400">.CSV</span>
                     </div>
                     <p className="text-[10.5px] text-neutral-500 dark:text-neutral-400 truncate">
-                      Solo texto separado por comas sin diseño gráfico
+                      Solo texto separado por comas
                     </p>
                   </div>
                 </button>
