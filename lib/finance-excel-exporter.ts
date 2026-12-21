@@ -2,6 +2,11 @@
 
 import type ExcelJS from 'exceljs';
 import type { FinanceExpense, FinanceExpenseCategory } from '@/types/soulmar';
+import {
+  analyzeFinanceGrowth,
+  generateExecutiveConclusion,
+  type GrowthAnalysis,
+} from '@/lib/finance-insights';
 
 const TITHE_PERCENT = 10;
 
@@ -150,18 +155,77 @@ function formatBogotaTimestamp(): string {
   }
 }
 
-async function fetchPublicAssetBase64(path: string): Promise<string | null> {
-  if (typeof window === 'undefined') return null;
+interface TrimmedLogoAsset {
+  dataUrl: string;
+  aspectRatio: number;
+}
+
+/**
+ * Carga el logo maestro desde /public y recorta únicamente sus márgenes
+ * transparentes preservando exactamente su proporción natural (0% estiramiento).
+ */
+async function loadTrimmedLogoDataUrl(path: string): Promise<TrimmedLogoAsset | null> {
+  if (typeof window === 'undefined' || typeof document === 'undefined') return null;
   try {
-    const res = await fetch(path);
-    if (!res.ok) return null;
-    const blob = await res.blob();
-    return await new Promise<string>((resolve, reject) => {
-      const reader = new FileReader();
-      reader.onloadend = () => resolve(String(reader.result || ''));
-      reader.onerror = () => reject(new Error('No se pudo leer el logo'));
-      reader.readAsDataURL(blob);
+    const img = await new Promise<HTMLImageElement>((resolve, reject) => {
+      const el = new Image();
+      el.crossOrigin = 'anonymous';
+      el.onload = () => resolve(el);
+      el.onerror = () => reject(new Error(`No se pudo cargar ${path}`));
+      el.src = path;
     });
+
+    const w = img.naturalWidth || img.width;
+    const h = img.naturalHeight || img.height;
+    if (!w || !h) return null;
+
+    const src = document.createElement('canvas');
+    src.width = w;
+    src.height = h;
+    const sctx = src.getContext('2d');
+    if (!sctx) return null;
+    sctx.drawImage(img, 0, 0);
+
+    const pixels = sctx.getImageData(0, 0, w, h).data;
+    let minX = w;
+    let minY = h;
+    let maxX = 0;
+    let maxY = 0;
+    let found = false;
+
+    for (let y = 0; y < h; y++) {
+      for (let x = 0; x < w; x++) {
+        if (pixels[(y * w + x) * 4 + 3] > 12) {
+          if (x < minX) minX = x;
+          if (y < minY) minY = y;
+          if (x > maxX) maxX = x;
+          if (y > maxY) maxY = y;
+          found = true;
+        }
+      }
+    }
+
+    if (!found) {
+      return { dataUrl: src.toDataURL('image/png'), aspectRatio: w / h };
+    }
+
+    const pad = 2;
+    const sx = Math.max(0, minX - pad);
+    const sy = Math.max(0, minY - pad);
+    const sw = Math.min(w - sx, maxX - minX + 1 + pad * 2);
+    const sh = Math.min(h - sy, maxY - minY + 1 + pad * 2);
+
+    const out = document.createElement('canvas');
+    out.width = sw;
+    out.height = sh;
+    const octx = out.getContext('2d');
+    if (!octx) return { dataUrl: src.toDataURL('image/png'), aspectRatio: w / h };
+    octx.drawImage(src, sx, sy, sw, sh, 0, 0, sw, sh);
+
+    return {
+      dataUrl: out.toDataURL('image/png'),
+      aspectRatio: sw / sh,
+    };
   } catch {
     return null;
   }
@@ -394,8 +458,11 @@ function renderDistributionDonutChart(input: FinanceExcelExportInput): string | 
   return canvas.toDataURL('image/png');
 }
 
-/** Gráfica 2: Evolución Mensual en Azul Eléctrico, Negro y Verde Lima sobre Fondo Blanco (1320x720) */
-function renderMonthlyTrendChart(input: FinanceExcelExportInput): string | null {
+/** Gráfica 2: Evolución Mensual + Veredicto de Crecimiento sobre Fondo Blanco (1320x720) */
+function renderMonthlyTrendChart(
+  input: FinanceExcelExportInput,
+  growth: GrowthAnalysis
+): string | null {
   if (typeof document === 'undefined') return null;
   const W = 1320;
   const H = 720;
@@ -417,29 +484,51 @@ function renderMonthlyTrendChart(input: FinanceExcelExportInput): string | null 
   ctx.fillStyle = '#131314';
   ctx.font = '700 28px -apple-system, BlinkMacSystemFont, "Poppins", sans-serif';
   ctx.textAlign = 'left';
-  ctx.fillText('Evolución Financiera Mensual', 44, 62);
+  ctx.fillText('¿Estamos creciendo? · Evolución Mensual', 44, 58);
 
   ctx.fillStyle = '#5C616C';
-  ctx.font = '500 18px -apple-system, BlinkMacSystemFont, "Poppins", sans-serif';
-  ctx.fillText('Ingresos confirmados · Gastos operativos · Valor neto real', 44, 94);
+  ctx.font = '500 17px -apple-system, BlinkMacSystemFont, "Poppins", sans-serif';
+  ctx.fillText(truncateText(ctx, growth.subtitleText, 760), 44, 90);
 
+  // Píldora de veredicto arriba a la derecha
+  const badgePrefix =
+    growth.status === 'growing' ? '▲ ' : growth.status === 'declining' ? '▼ ' : '● ';
+  const verdictLabel = `${badgePrefix}${growth.badgeText}`;
+  ctx.font = '700 16px -apple-system, BlinkMacSystemFont, "Poppins", sans-serif';
+  const badgeW = Math.min(440, ctx.measureText(verdictLabel).width + 36);
+  const badgeBg =
+    growth.status === 'growing'
+      ? PALETTE.lime
+      : growth.status === 'declining'
+      ? PALETTE.black
+      : '#ECF5FF';
+  const badgeFg = growth.status === 'declining' ? '#FFFFFF' : '#131314';
+
+  drawRoundedRect(ctx, W - 44 - badgeW, 28, badgeW, 38, 19);
+  ctx.fillStyle = badgeBg;
+  ctx.fill();
+  ctx.fillStyle = badgeFg;
+  ctx.textAlign = 'center';
+  ctx.fillText(truncateText(ctx, verdictLabel, badgeW - 22), W - 44 - badgeW / 2, 53);
+
+  // Leyenda compacta alineada a la derecha debajo del veredicto
   const legendItems = [
     { label: 'Ingresos', color: PALETTE.electric },
     { label: 'Gastos', color: PALETTE.black },
     { label: 'Neto real', color: PALETTE.lime, stroke: '#131314' },
   ];
   let lx = W - 44;
-  ctx.font = '600 17px -apple-system, BlinkMacSystemFont, "Poppins", sans-serif';
+  ctx.font = '600 15px -apple-system, BlinkMacSystemFont, "Poppins", sans-serif';
   for (let i = legendItems.length - 1; i >= 0; i--) {
     const item = legendItems[i];
     const tw = ctx.measureText(item.label).width;
     lx -= tw;
     ctx.fillStyle = '#131314';
     ctx.textAlign = 'left';
-    ctx.fillText(item.label, lx, 60);
-    lx -= 20;
+    ctx.fillText(item.label, lx, 92);
+    lx -= 18;
     ctx.beginPath();
-    ctx.arc(lx + 6, 54, 7, 0, Math.PI * 2);
+    ctx.arc(lx + 5, 87, 6.5, 0, Math.PI * 2);
     ctx.fillStyle = item.color;
     ctx.fill();
     if (item.stroke) {
@@ -447,12 +536,12 @@ function renderMonthlyTrendChart(input: FinanceExcelExportInput): string | null 
       ctx.strokeStyle = item.stroke;
       ctx.stroke();
     }
-    lx -= 28;
+    lx -= 24;
   }
 
   ctx.beginPath();
-  ctx.moveTo(44, 120);
-  ctx.lineTo(W - 44, 120);
+  ctx.moveTo(44, 118);
+  ctx.lineTo(W - 44, 118);
   ctx.strokeStyle = '#EFEFF4';
   ctx.lineWidth = 2;
   ctx.stroke();
@@ -559,6 +648,25 @@ function renderMonthlyTrendChart(input: FinanceExcelExportInput): string | null 
   });
 
   if (netPoints.length > 1) {
+    // Área sutil verde lima debajo de la curva de Neto Real
+    const baseY = padTop + plotH;
+    const areaGrad = ctx.createLinearGradient(0, padTop, 0, baseY);
+    areaGrad.addColorStop(0, 'rgba(193, 255, 56, 0.28)');
+    areaGrad.addColorStop(1, 'rgba(193, 255, 56, 0.02)');
+    ctx.beginPath();
+    ctx.moveTo(netPoints[0].x, baseY);
+    ctx.lineTo(netPoints[0].x, netPoints[0].y);
+    for (let i = 0; i < netPoints.length - 1; i++) {
+      const p0 = netPoints[i];
+      const p1 = netPoints[i + 1];
+      const midX = (p0.x + p1.x) / 2;
+      ctx.bezierCurveTo(midX, p0.y, midX, p1.y, p1.x, p1.y);
+    }
+    ctx.lineTo(netPoints[netPoints.length - 1].x, baseY);
+    ctx.closePath();
+    ctx.fillStyle = areaGrad;
+    ctx.fill();
+
     ctx.beginPath();
     ctx.moveTo(netPoints[0].x, netPoints[0].y);
     for (let i = 0; i < netPoints.length - 1; i++) {
@@ -778,11 +886,16 @@ export async function buildSoulmarFinanceWorkbookBuffer(
   wb.modified = new Date();
   wb.calcProperties.fullCalcOnLoad = true;
 
-  // Logo NEGRO sobre fondo blanco (idéntico al masthead del informe semanal PDF!)
-  const logoBlack =
+  const growth = analyzeFinanceGrowth(input);
+  const conclusion = generateExecutiveConclusion(input, growth);
+
+  // Logo NEGRO maestro sin distorsión (recorte automático de alpha preservando aspect ratio)
+  const logoBlackAsset: TrimmedLogoAsset | null =
     options?.logoBase64 !== undefined
       ? options.logoBase64
-      : await fetchPublicAssetBase64('/assets/logo-negro-crop.png');
+        ? { dataUrl: options.logoBase64, aspectRatio: 3.15 }
+        : null
+      : await loadTrimmedLogoDataUrl('/assets/logo-negro.png');
 
   const donutChart =
     options?.donutChartBase64 !== undefined
@@ -792,7 +905,7 @@ export async function buildSoulmarFinanceWorkbookBuffer(
   const trendChart =
     options?.trendChartBase64 !== undefined
       ? options.trendChartBase64
-      : renderMonthlyTrendChart(input);
+      : renderMonthlyTrendChart(input, growth);
 
   const expensesChart =
     options?.expensesChartBase64 !== undefined
@@ -847,7 +960,7 @@ export async function buildSoulmarFinanceWorkbookBuffer(
   ];
 
   // Lienzo 100% BLANCO PURO
-  fillRange(wsDash, 1, 1, 39, 13, C.white);
+  fillRange(wsDash, 1, 1, 44, 13, C.white);
 
   wsDash.getRow(1).height = 10;
   wsDash.getRow(2).height = 24;
@@ -870,14 +983,22 @@ export async function buildSoulmarFinanceWorkbookBuffer(
   wsDash.getRow(33).height = 27;
   wsDash.getRow(34).height = 32;
   wsDash.getRow(35).height = 12;
-  wsDash.getRow(36).height = 18;
+  wsDash.getRow(36).height = 28;
+  wsDash.getRow(37).height = 30;
+  wsDash.getRow(38).height = 42;
+  wsDash.getRow(39).height = 46;
+  wsDash.getRow(40).height = 42;
+  wsDash.getRow(41).height = 10;
+  wsDash.getRow(42).height = 18;
 
   // --- MASTHEAD MINIMALISTA APPLE SOBRE FONDO BLANCO (B2:L3) ---
-  if (logoBlack) {
-    const logoId = wb.addImage({ base64: logoBlack, extension: 'png' });
+  if (logoBlackAsset) {
+    const logoH = 34;
+    const logoW = Math.min(200, Math.round(logoH * logoBlackAsset.aspectRatio));
+    const logoId = wb.addImage({ base64: logoBlackAsset.dataUrl, extension: 'png' });
     wsDash.addImage(logoId, {
-      tl: { col: 1.05, row: 1.2 },
-      ext: { width: 158, height: 32 },
+      tl: { col: 1.05, row: 1.15 },
+      ext: { width: logoW, height: logoH },
       editAs: 'oneCell',
     });
   } else {
@@ -1171,8 +1292,98 @@ export async function buildSoulmarFinanceWorkbookBuffer(
   }
   applyBoxBorder(wsDash, 28, 2, 34, 12, C.hairline);
 
-  wsDash.mergeCells('B36:L36');
-  const foot = wsDash.getCell('B36');
+  // --- CONCLUSIÓN EJECUTIVA ESCRITA (Filas 36-40) ---
+  const verdictSymbol =
+    growth.status === 'growing' ? '▲ ' : growth.status === 'declining' ? '▼ ' : '● ';
+  const verdictBg =
+    growth.status === 'growing'
+      ? C.lime
+      : growth.status === 'declining'
+      ? C.lavender
+      : C.electric;
+  const verdictFg = growth.status === 'growing' ? C.black : C.white;
+
+  wsDash.mergeCells('B36:I36');
+  const concBanner = wsDash.getCell('B36');
+  concBanner.value = `CONCLUSIÓN EJECUTIVA · ESTADO FINANCIERO DE ${periodUpper}`;
+  concBanner.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: C.black } };
+  concBanner.font = { name: FONT_FAMILY, size: 10, bold: true, color: { argb: C.white } };
+  concBanner.alignment = { vertical: 'middle', horizontal: 'left', indent: 1 };
+
+  wsDash.mergeCells('J36:L36');
+  const concBadge = wsDash.getCell('J36');
+  concBadge.value = `${verdictSymbol}${growth.badgeText}`;
+  concBadge.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: verdictBg } };
+  concBadge.font = { name: FONT_FAMILY, size: 9, bold: true, color: { argb: verdictFg } };
+  concBadge.alignment = { vertical: 'middle', horizontal: 'center' };
+
+  fillRange(wsDash, 37, 2, 37, 12, C.surface);
+  wsDash.mergeCells('B37:L37');
+  const concHeadline = wsDash.getCell('B37');
+  concHeadline.value = conclusion.headline;
+  concHeadline.font = { name: FONT_FAMILY, size: 10.5, bold: true, color: { argb: C.black } };
+  concHeadline.alignment = { vertical: 'middle', horizontal: 'left', indent: 1, wrapText: true };
+
+  const narrativeRows: Array<{
+    row: number;
+    tag: string;
+    tagBg: string;
+    tagFg: string;
+    body: string;
+    bodyBg: string;
+  }> = [
+    {
+      row: 38,
+      tag: '1. CRECIMIENTO Y TENDENCIA',
+      tagBg: C.electricSoft,
+      tagFg: C.electric,
+      body: conclusion.growthParagraph,
+      bodyBg: C.white,
+    },
+    {
+      row: 39,
+      tag: '2. GASTOS Y VASIJAS',
+      tagBg: C.lavenderSoft,
+      tagFg: C.black,
+      body: conclusion.efficiencyParagraph,
+      bodyBg: C.surface,
+    },
+    {
+      row: 40,
+      tag: '3. SIGUIENTE PASO',
+      tagBg: C.lime,
+      tagFg: C.black,
+      body: conclusion.actionParagraph,
+      bodyBg: C.white,
+    },
+  ];
+
+  for (const nr of narrativeRows) {
+    fillRange(wsDash, nr.row, 2, nr.row, 3, nr.tagBg);
+    fillRange(wsDash, nr.row, 4, nr.row, 12, nr.bodyBg);
+    wsDash.mergeCells(`B${nr.row}:C${nr.row}`);
+    wsDash.mergeCells(`D${nr.row}:L${nr.row}`);
+
+    const cTag = wsDash.getCell(`B${nr.row}`);
+    cTag.value = nr.tag;
+    cTag.font = { name: FONT_FAMILY, size: 8.5, bold: true, color: { argb: nr.tagFg } };
+    cTag.alignment = { vertical: 'middle', horizontal: 'left', indent: 1, wrapText: true };
+
+    const cBody = wsDash.getCell(`D${nr.row}`);
+    cBody.value = nr.body;
+    cBody.font = { name: FONT_FAMILY, size: 9, color: { argb: C.black } };
+    cBody.alignment = { vertical: 'middle', horizontal: 'left', indent: 1, wrapText: true };
+
+    for (let col = 2; col <= 12; col++) {
+      wsDash.getCell(nr.row, col).border = {
+        bottom: { style: 'thin', color: { argb: C.hairline } },
+      };
+    }
+  }
+  applyBoxBorder(wsDash, 36, 2, 40, 12, C.hairline);
+
+  wsDash.mergeCells('B42:L42');
+  const foot = wsDash.getCell('B42');
   foot.value = `Suite Soulmar · Finanzas Inteligentes · Fórmulas dinámicas compatibles con Google Sheets, Excel y Numbers (${emittedAt})`;
   foot.font = { name: FONT_FAMILY, size: 8.5, color: { argb: C.textMuted } };
   foot.alignment = { vertical: 'middle', horizontal: 'center' };

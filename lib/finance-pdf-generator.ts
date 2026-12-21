@@ -2,26 +2,36 @@
 
 import jsPDF from 'jspdf';
 import type { FinanceExcelExportInput } from './finance-excel-exporter';
+import {
+  analyzeFinanceGrowth,
+  generateExecutiveConclusion,
+  type GrowthAnalysis,
+} from './finance-insights';
 
 // ============================================================================
-// PALETA FINANZAS APPLE KEYNOTE (Fondos Blancos + Negro, Lima, Lavanda, Azul Eléctrico)
+// PALETA APPLE KEYNOTE FINANZAS (Fondos Blancos + Negro, Verde Lima, Lavanda, Azul Eléctrico)
 // ============================================================================
 const P = {
   white: [255, 255, 255] as const,
   surface: [248, 249, 251] as const,
   black: [19, 19, 20] as const,          // #131314
-  blackSoft: [30, 31, 36] as const,
+  blackCard: [28, 30, 36] as const,
   electric: [6, 126, 252] as const,      // #067EFC
   electricSoft: [236, 245, 255] as const,
   lavender: [167, 139, 247] as const,    // #A78BF7
   lavenderSoft: [244, 240, 255] as const,
   lime: [193, 255, 56] as const,         // #C1FF38
-  limeSoft: [244, 255, 214] as const,
-  border: [232, 234, 238] as const,
+  limeSoft: [243, 255, 214] as const,
+  border: [230, 233, 238] as const,
   inkSecondary: [92, 97, 108] as const,
-  inkMuted: [144, 150, 162] as const,
-  darkMuted: [164, 170, 182] as const,
+  inkMuted: [142, 148, 160] as const,
+  darkMuted: [176, 182, 194] as const,
 };
+
+interface TrimmedImage {
+  dataUrl: string;
+  aspectRatio: number; // width / height exacto tras recortar transparencia
+}
 
 function formatCOP(val: number): string {
   const rounded = Math.round(val);
@@ -105,20 +115,81 @@ function loadHtmlImage(src: string): Promise<HTMLImageElement | null> {
   });
 }
 
-async function loadPngDataUrl(src: string): Promise<string | null> {
+/**
+ * Carga un logo PNG y recorta ÚNICAMENTE los bordes transparentes sin alterar jamás
+ * la relación de aspecto natural (0% estiramiento garantizado).
+ */
+async function loadTrimmedLogo(src: string): Promise<TrimmedImage | null> {
   const img = await loadHtmlImage(src);
   if (!img || !img.naturalWidth || !img.naturalHeight) return null;
   try {
-    const canvas = document.createElement('canvas');
-    canvas.width = img.naturalWidth;
-    canvas.height = img.naturalHeight;
-    const ctx = canvas.getContext('2d');
+    const w = img.naturalWidth;
+    const h = img.naturalHeight;
+    const tmp = document.createElement('canvas');
+    tmp.width = w;
+    tmp.height = h;
+    const ctx = tmp.getContext('2d');
     if (!ctx) return null;
     ctx.drawImage(img, 0, 0);
-    return canvas.toDataURL('image/png');
+    const pixels = ctx.getImageData(0, 0, w, h).data;
+
+    let minX = w;
+    let minY = h;
+    let maxX = 0;
+    let maxY = 0;
+    for (let y = 0; y < h; y++) {
+      for (let x = 0; x < w; x++) {
+        const alpha = pixels[(y * w + x) * 4 + 3];
+        if (alpha > 12) {
+          if (x < minX) minX = x;
+          if (x > maxX) maxX = x;
+          if (y < minY) minY = y;
+          if (y > maxY) maxY = y;
+        }
+      }
+    }
+
+    if (maxX <= minX || maxY <= minY) {
+      return { dataUrl: tmp.toDataURL('image/png'), aspectRatio: w / h };
+    }
+
+    const pad = 4;
+    const sx = Math.max(0, minX - pad);
+    const sy = Math.max(0, minY - pad);
+    const sw = Math.min(w - sx, maxX - minX + 1 + pad * 2);
+    const sh = Math.min(h - sy, maxY - minY + 1 + pad * 2);
+
+    const out = document.createElement('canvas');
+    out.width = sw;
+    out.height = sh;
+    const octx = out.getContext('2d');
+    if (!octx) return null;
+    octx.drawImage(tmp, sx, sy, sw, sh, 0, 0, sw, sh);
+    return { dataUrl: out.toDataURL('image/png'), aspectRatio: sw / sh };
   } catch {
     return null;
   }
+}
+
+// ============================================================================
+// GRÁFICAS VECTORIALES 3X RETINA PARA PDF
+// ============================================================================
+function drawRoundedRect(
+  ctx: CanvasRenderingContext2D,
+  x: number,
+  y: number,
+  w: number,
+  h: number,
+  r: number
+) {
+  const rad = Math.max(0, Math.min(r, w / 2, h / 2));
+  ctx.beginPath();
+  ctx.moveTo(x + rad, y);
+  ctx.arcTo(x + w, y, x + w, y + h, rad);
+  ctx.arcTo(x + w, y + h, x, y + h, rad);
+  ctx.arcTo(x, y + h, x, y, rad);
+  ctx.arcTo(x, y, x + w, y, rad);
+  ctx.closePath();
 }
 
 function drawRoundedDonutSlice(
@@ -163,7 +234,236 @@ function drawRoundedDonutSlice(
   ctx.fill();
 }
 
-/** Renderiza únicamente el anillo limpio (3x Retina, fondo transparente) para incrustar en Slide 1 */
+/** Gráfica protagonista de Página 1: ¿ESTAMOS CRECIENDO O NO? (1520x780 @ 2x Retina) */
+function renderGrowthChartPng(
+  input: FinanceExcelExportInput,
+  growth: GrowthAnalysis
+): string | null {
+  if (typeof document === 'undefined') return null;
+  const W = 1520;
+  const H = 780;
+  const canvas = document.createElement('canvas');
+  canvas.width = W;
+  canvas.height = H;
+  const ctx = canvas.getContext('2d');
+  if (!ctx) return null;
+
+  ctx.fillStyle = '#FFFFFF';
+  ctx.fillRect(0, 0, W, H);
+
+  // Últimos 6 meses en orden cronológico (más antiguo a la izquierda, más reciente a la derecha)
+  const rawSeries = [...input.monthlySeries].slice(0, 6).reverse();
+  const series =
+    rawSeries.length > 0
+      ? rawSeries
+      : [
+          {
+            monthKey: input.monthKey,
+            label: input.monthLabel,
+            shortLabel: input.monthLabel.slice(0, 3).toUpperCase(),
+            revenue: input.grossIncome,
+            expenses: input.totalExpenses,
+            netAvailable: input.finalNetAvailable,
+          },
+        ];
+
+  // Leyenda superior limpia
+  const legendItems = [
+    { label: 'Ingresos confirmados', color: '#067EFC' },
+    { label: 'Gastos operativos', color: '#131314' },
+    { label: 'Curva de valor neto real', color: '#C1FF38', stroke: '#131314' },
+  ];
+  let lx = 24;
+  ctx.font = '600 22px -apple-system, BlinkMacSystemFont, "Helvetica Neue", sans-serif';
+  for (const item of legendItems) {
+    ctx.beginPath();
+    ctx.arc(lx + 10, 26, 9, 0, Math.PI * 2);
+    ctx.fillStyle = item.color;
+    ctx.fill();
+    if (item.stroke) {
+      ctx.lineWidth = 2.5;
+      ctx.strokeStyle = item.stroke;
+      ctx.stroke();
+    }
+    ctx.fillStyle = '#131314';
+    ctx.textAlign = 'left';
+    ctx.fillText(item.label, lx + 28, 34);
+    lx += ctx.measureText(item.label).width + 64;
+  }
+
+  const padLeft = 112;
+  const padRight = 40;
+  const padTop = 92;
+  const padBottom = 88;
+  const plotW = W - padLeft - padRight;
+  const plotH = H - padTop - padBottom;
+
+  const maxVal = Math.max(
+    120_000,
+    ...series.map((p) => Math.max(p.revenue, p.expenses, Math.abs(p.netAvailable)))
+  );
+  const stepUnit = maxVal >= 1_000_000 ? 250_000 : 60_000;
+  const yMax = Math.ceil((maxVal * 1.18) / stepUnit) * stepUnit;
+  const yOf = (v: number) => padTop + plotH - (Math.max(0, v) / yMax) * plotH;
+
+  // Rejilla horizontal sutil
+  const ticks = 4;
+  ctx.font = '600 21px -apple-system, BlinkMacSystemFont, "Helvetica Neue", sans-serif';
+  for (let i = 0; i <= ticks; i++) {
+    const val = (yMax / ticks) * i;
+    const y = yOf(val);
+    ctx.beginPath();
+    ctx.setLineDash(i === 0 ? [] : [8, 10]);
+    ctx.moveTo(padLeft, y);
+    ctx.lineTo(W - padRight, y);
+    ctx.strokeStyle = i === 0 ? '#D8DCE3' : '#EEF0F4';
+    ctx.lineWidth = 2.5;
+    ctx.stroke();
+    ctx.setLineDash([]);
+
+    ctx.fillStyle = '#8E96A4';
+    ctx.textAlign = 'right';
+    ctx.fillText(formatCompactCOP(val), padLeft - 18, y + 7);
+  }
+
+  const slotW = plotW / series.length;
+  const barW = Math.min(54, slotW * 0.25);
+  const barGap = 12;
+
+  const revGrad = ctx.createLinearGradient(0, padTop, 0, padTop + plotH);
+  revGrad.addColorStop(0, '#067EFC');
+  revGrad.addColorStop(1, '#A78BF7');
+
+  const netPts: Array<{ x: number; y: number; val: number; isActive: boolean }> = [];
+
+  // Columnas y resaltado del mes activo
+  series.forEach((pt, idx) => {
+    const cx = padLeft + slotW * idx + slotW / 2;
+    const isActive = pt.monthKey === input.monthKey;
+
+    if (isActive) {
+      drawRoundedRect(ctx, cx - slotW * 0.43, padTop - 22, slotW * 0.86, plotH + 74, 24);
+      ctx.fillStyle = '#F4F7FC';
+      ctx.fill();
+      ctx.lineWidth = 2;
+      ctx.strokeStyle = '#DCE8FA';
+      ctx.stroke();
+    }
+
+    // Barra Ingresos (Azul Eléctrico -> Lavanda)
+    const revY = yOf(pt.revenue);
+    const revH = Math.max(pt.revenue > 0 ? 14 : 0, padTop + plotH - revY);
+    if (revH > 0) {
+      drawRoundedRect(ctx, cx - barW - barGap / 2, revY, barW, revH, 14);
+      ctx.fillStyle = revGrad;
+      ctx.fill();
+
+      ctx.textAlign = 'center';
+      ctx.fillStyle = isActive ? '#067EFC' : '#5C616C';
+      ctx.font = '700 18px -apple-system, BlinkMacSystemFont, "Helvetica Neue", sans-serif';
+      ctx.fillText(formatCompactCOP(pt.revenue), cx - barW / 2 - barGap / 2, revY - 12);
+    }
+
+    // Barra Gastos (Negro #131314)
+    const expY = yOf(pt.expenses);
+    const expH = Math.max(pt.expenses > 0 ? 14 : 0, padTop + plotH - expY);
+    if (expH > 0) {
+      drawRoundedRect(ctx, cx + barGap / 2, expY, barW, expH, 14);
+      ctx.fillStyle = '#131314';
+      ctx.fill();
+
+      ctx.textAlign = 'center';
+      ctx.fillStyle = '#131314';
+      ctx.font = '700 17px -apple-system, BlinkMacSystemFont, "Helvetica Neue", sans-serif';
+      ctx.fillText(formatCompactCOP(pt.expenses), cx + barW / 2 + barGap / 2, expY - 12);
+    }
+
+    // Etiqueta de mes en eje X
+    ctx.textAlign = 'center';
+    ctx.fillStyle = isActive ? '#131314' : '#8E96A4';
+    ctx.font = isActive
+      ? '800 22px -apple-system, BlinkMacSystemFont, "Helvetica Neue", sans-serif'
+      : '600 20px -apple-system, BlinkMacSystemFont, "Helvetica Neue", sans-serif';
+    ctx.fillText(pt.shortLabel, cx, padTop + plotH + 38);
+
+    netPts.push({
+      x: cx,
+      y: yOf(Math.max(0, pt.netAvailable)),
+      val: pt.netAvailable,
+      isActive,
+    });
+  });
+
+  // Área suave Verde Lima debajo de la curva de Valor Neto Real
+  if (netPts.length > 1) {
+    ctx.beginPath();
+    ctx.moveTo(netPts[0].x, padTop + plotH);
+    ctx.lineTo(netPts[0].x, netPts[0].y);
+    for (let i = 0; i < netPts.length - 1; i++) {
+      const p0 = netPts[i];
+      const p1 = netPts[i + 1];
+      const mx = (p0.x + p1.x) / 2;
+      ctx.bezierCurveTo(mx, p0.y, mx, p1.y, p1.x, p1.y);
+    }
+    ctx.lineTo(netPts[netPts.length - 1].x, padTop + plotH);
+    ctx.closePath();
+    const areaGrad = ctx.createLinearGradient(0, padTop, 0, padTop + plotH);
+    areaGrad.addColorStop(0, 'rgba(193, 255, 56, 0.34)');
+    areaGrad.addColorStop(1, 'rgba(193, 255, 56, 0.02)');
+    ctx.fillStyle = areaGrad;
+    ctx.fill();
+
+    // Trazo fluido Negro sobre el área Lima
+    ctx.beginPath();
+    ctx.moveTo(netPts[0].x, netPts[0].y);
+    for (let i = 0; i < netPts.length - 1; i++) {
+      const p0 = netPts[i];
+      const p1 = netPts[i + 1];
+      const mx = (p0.x + p1.x) / 2;
+      ctx.bezierCurveTo(mx, p0.y, mx, p1.y, p1.x, p1.y);
+    }
+    ctx.strokeStyle = '#131314';
+    ctx.lineWidth = 5;
+    ctx.stroke();
+  }
+
+  // Nodos de Valor Neto Real + pill de valor en mes activo
+  for (const np of netPts) {
+    ctx.beginPath();
+    ctx.arc(np.x, np.y, np.isActive ? 13 : 9, 0, Math.PI * 2);
+    ctx.fillStyle = '#C1FF38';
+    ctx.fill();
+    ctx.lineWidth = 3.5;
+    ctx.strokeStyle = '#131314';
+    ctx.stroke();
+
+    if (np.isActive || np.val > 0) {
+      const tag = `Neto ${formatCompactCOP(np.val)}`;
+      ctx.font = '700 17px -apple-system, BlinkMacSystemFont, "Helvetica Neue", sans-serif';
+      const tw = ctx.measureText(tag).width + 24;
+      const pillY = Math.max(padTop + 6, np.y - 46);
+      drawRoundedRect(ctx, np.x - tw / 2, pillY, tw, 30, 15);
+      ctx.fillStyle = np.isActive ? '#C1FF38' : '#FFFFFF';
+      ctx.fill();
+      ctx.lineWidth = 1.8;
+      ctx.strokeStyle = '#131314';
+      ctx.stroke();
+      ctx.textAlign = 'center';
+      ctx.fillStyle = '#131314';
+      ctx.fillText(tag, np.x, pillY + 21);
+    }
+  }
+
+  // Nota de veredicto inferior sutil dentro de la gráfica
+  ctx.textAlign = 'left';
+  ctx.fillStyle = '#5C616C';
+  ctx.font = '600 18px -apple-system, BlinkMacSystemFont, "Helvetica Neue", sans-serif';
+  ctx.fillText(growth.subtitleText, padLeft, H - 12);
+
+  return canvas.toDataURL('image/png');
+}
+
+/** Anillo Comparativo limpio para Página 2 (600x600 @ 3x Retina) */
 function renderCleanDonutPng(input: FinanceExcelExportInput): string | null {
   if (typeof document === 'undefined') return null;
   const size = 600;
@@ -175,17 +475,12 @@ function renderCleanDonutPng(input: FinanceExcelExportInput): string | null {
 
   const cx = size / 2;
   const cy = size / 2;
-  const outerR = 266;
-  const innerR = 196;
+  const outerR = 264;
+  const innerR = 194;
 
-  // Paleta de marca limpia para los segmentos del anillo
-  const brandCycle = ['#A78BF7', '#C1FF38', '#067EFC', '#131314'];
   const slices = [
     { pct: 10, color: '#A78BF7' },
-    ...input.vasijas.map((v, i) => ({
-      pct: v.percentage,
-      color: v.color || brandCycle[(i + 1) % brandCycle.length],
-    })),
+    ...input.vasijas.map((v) => ({ pct: v.percentage, color: v.color || '#067EFC' })),
   ];
 
   const count = slices.length + (input.unallocatedPct > 0 ? 1 : 0);
@@ -207,7 +502,6 @@ function renderCleanDonutPng(input: FinanceExcelExportInput): string | null {
     drawRoundedDonutSlice(ctx, cx, cy, innerR, outerR, start, end, 11, '#E9EBEF');
   }
 
-  // Texto central ultra limpio
   ctx.textAlign = 'center';
   ctx.fillStyle = '#8E96A4';
   ctx.font = '700 22px -apple-system, BlinkMacSystemFont, "Helvetica Neue", sans-serif';
@@ -224,16 +518,23 @@ function renderCleanDonutPng(input: FinanceExcelExportInput): string | null {
   return canvas.toDataURL('image/png');
 }
 
+// ============================================================================
+// CHROME COMPARTIDO (Masthead con logo 0% estiramiento + Footer)
+// ============================================================================
 function drawMasthead(
   doc: jsPDF,
-  logoBlack: string | null,
+  logoBlack: TrimmedImage | null,
   monthLabel: string,
   sectionLabel: string,
   pageWidth: number,
   margin: number
 ) {
+  let dividerX = margin + 28;
   if (logoBlack) {
-    doc.addImage(logoBlack, 'PNG', margin, 9.8, 25, 5.05);
+    const logoH = 5.4;
+    const logoW = logoH * logoBlack.aspectRatio; // Proporción matemática 100% fiel
+    doc.addImage(logoBlack.dataUrl, 'PNG', margin, 9.6, logoW, logoH);
+    dividerX = margin + logoW + 4;
   } else {
     doc.setFont('helvetica', 'bold');
     doc.setFontSize(14);
@@ -243,14 +544,13 @@ function drawMasthead(
 
   doc.setDrawColor(...P.border);
   doc.setLineWidth(0.3);
-  doc.line(margin + 28.5, 9.8, margin + 28.5, 15.2);
+  doc.line(dividerX, 9.8, dividerX, 15.2);
 
   doc.setFont('helvetica', 'bold');
   doc.setFontSize(7.5);
   doc.setTextColor(...P.inkSecondary);
-  doc.text(sectionLabel.toUpperCase(), margin + 32, 13.4);
+  doc.text(sectionLabel.toUpperCase(), dividerX + 4, 13.4);
 
-  // Píldora derecha en Negro con texto Verde Lima o Blanco
   doc.setFont('helvetica', 'bold');
   doc.setFontSize(7.8);
   const pillText = `PERIODO · ${monthLabel.toUpperCase()}`;
@@ -284,7 +584,7 @@ function drawFooter(
   doc.setFontSize(7);
   doc.setTextColor(...P.inkMuted);
   doc.text(
-    `Suite Soulmar · Finanzas Inteligentes · América/Bogotá · Generado el ${generatedAt}`,
+    `Suite Soulmar · Informe Financiero Ejecutivo · América/Bogotá · Generado el ${generatedAt}`,
     margin,
     pageHeight - 6.8
   );
@@ -301,22 +601,22 @@ function drawFooter(
 }
 
 // ============================================================================
-// GENERADOR PRINCIPAL: PDF EJECUTIVO FINANCIERO APPLE KEYNOTE BENTO (A4 HORIZONTAL)
+// GENERADOR PRINCIPAL: PRESENTACIÓN FINANCIERA APPLE KEYNOTE (3 PÁGINAS A4 HORIZONTAL)
 // ============================================================================
 export async function generateFinanceReportPDF(input: FinanceExcelExportInput): Promise<void> {
+  // Cargamos los logos máster sin deformar y recortamos únicamente transparencia
   const [logoBlack, logoWhite] = await Promise.all([
-    loadPngDataUrl('/assets/logo-negro-crop.png'),
-    loadPngDataUrl('/assets/logo-blanco-crop.png'),
+    loadTrimmedLogo('/assets/logo-negro.png'),
+    loadTrimmedLogo('/assets/logo-blanco.png'),
   ]);
+
+  const growth = analyzeFinanceGrowth(input);
+  const conclusion = generateExecutiveConclusion(input, growth);
+  const growthChartPng = renderGrowthChartPng(input, growth);
   const donutPng = renderCleanDonutPng(input);
   const generatedAt = formatBogotaDate();
 
-  const doc = new jsPDF({
-    orientation: 'landscape',
-    unit: 'mm',
-    format: 'a4',
-  });
-
+  const doc = new jsPDF({ orientation: 'landscape', unit: 'mm', format: 'a4' });
   const pageWidth = 297;
   const pageHeight = 210;
   const margin = 12;
@@ -325,596 +625,809 @@ export async function generateFinanceReportPDF(input: FinanceExcelExportInput): 
   const radius = 4.5;
 
   // ==========================================================================
-  // SLIDE 1: PORTADA EJECUTIVA FINANCIERA · APPLE KEYNOTE BENTO GRID
+  // PÁGINA 1: RESUMEN EJECUTIVO & GRÁFICA DE CRECIMIENTO ("¿ESTAMOS CRECIENDO?")
   // ==========================================================================
   doc.setFillColor(...P.white);
   doc.rect(0, 0, pageWidth, pageHeight, 'F');
-
   drawMasthead(doc, logoBlack, input.monthLabel, 'Informe Financiero Mensual', pageWidth, margin);
 
-  // ---- BENTO ROW 1 (y = 22.5, h = 68, widths: 112 + 4 + 80 + 4 + 73 = 273 mm) ----
-  const row1Y = 22.5;
-  const row1H = 68;
+  // ---- FILA 1: 4 TARJETAS KPI EQUILIBRADAS (y = 22.5, h = 44 mm) ----
+  const kpiY = 22.5;
+  const kpiH = 44;
+  const kpiW = (contentW - gap * 3) / 4; // 65.25 mm c/u
 
-  // TILE 1A: HERO NEGRO OBSIDIANA (#131314) + ACENTO VERDE LIMA (#C1FF38)
-  const t1aX = margin;
-  const t1aW = 112;
-  doc.setFillColor(...P.black);
-  doc.roundedRect(t1aX, row1Y, t1aW, row1H, radius, radius, 'F');
+  const formatDeltaTag = (delta: number, pct: number | null) => {
+    if (!growth.hasPreviousMonth) return 'Primer mes';
+    if (delta === 0) return 'Igual vs mes ant.';
+    if (pct !== null) return `${pct > 0 ? '+' : ''}${pct}% vs mes ant.`;
+    return `${delta > 0 ? '+' : ''}${formatCompactCOP(delta)}`;
+  };
 
-  // Badge superior Verde Lima
-  doc.setFillColor(...P.lime);
-  doc.roundedRect(t1aX + 7.5, row1Y + 7.5, 34, 5.4, 2.7, 2.7, 'F');
-  doc.setFont('helvetica', 'bold');
-  doc.setFontSize(6.5);
-  doc.setTextColor(...P.black);
-  doc.text('VALOR NETO REAL', t1aX + 24.5, row1Y + 11.1, { align: 'center' });
-
-  if (logoWhite) {
-    doc.addImage(logoWhite, 'PNG', t1aX + t1aW - 30, row1Y + 7.6, 22.5, 4.55);
-  }
-
-  // Cifra protagonista (Valor neto real disponible)
-  doc.setFont('helvetica', 'bold');
-  doc.setFontSize(26);
-  doc.setTextColor(...P.white);
-  const netDisplay =
-    input.finalNetAvailable >= 0
-      ? `+${formatCOP(input.finalNetAvailable)}`
-      : formatCOP(input.finalNetAvailable);
-  doc.text(netDisplay, t1aX + 7.5, row1Y + 29.5);
-
-  doc.setFont('helvetica', 'bold');
-  doc.setFontSize(9);
-  doc.setTextColor(...P.lime);
-  doc.text(`${input.monthLabel}  ·  ${input.finalNetMarginPct}% neto libre final`, t1aX + 7.5, row1Y + 37.5);
-
-  doc.setFont('helvetica', 'normal');
-  doc.setFontSize(7.5);
-  doc.setTextColor(...P.darkMuted);
-  doc.text(
-    'Disponible real tras cubrir gastos operativos, Diezmo (10%) y Vasijas.',
-    t1aX + 7.5,
-    row1Y + 43.5
-  );
-
-  // Barra inferior dentro del Hero: Margen Operativo
-  const barX = t1aX + 7.5;
-  const barW = t1aW - 15;
-  const barY = row1Y + 59.5;
-  const opPct = Math.max(0, Math.min(100, input.netMarginPct));
-
-  doc.setFont('helvetica', 'bold');
-  doc.setFontSize(6.8);
-  doc.setTextColor(...P.darkMuted);
-  doc.text('UTILIDAD OPERATIVA SOBRE INGRESOS', barX, barY - 2.6);
-
-  doc.setFont('helvetica', 'bold');
-  doc.setFontSize(9.5);
-  doc.setTextColor(...P.white);
-  doc.text(`${opPct}%`, barX + barW, barY - 2.4, { align: 'right' });
-
-  doc.setFillColor(...P.blackSoft);
-  doc.roundedRect(barX, barY, barW, 2.8, 1.4, 1.4, 'F');
-  if (opPct > 0) {
-    doc.setFillColor(...P.lime);
-    doc.roundedRect(barX, barY, Math.max(3, (barW * opPct) / 100), 2.8, 1.4, 1.4, 'F');
-  }
-
-  // TILE 1B: FEATURE TILE AZUL ELÉCTRICO (#067EFC) — INGRESOS + MINI GRÁFICA 6M
-  const t1bX = t1aX + t1aW + gap;
-  const t1bW = 80;
+  // KPI 1: INGRESOS CONFIRMADOS (Azul Eléctrico #067EFC)
+  const k1X = margin;
   doc.setFillColor(...P.electric);
-  doc.roundedRect(t1bX, row1Y, t1bW, row1H, radius, radius, 'F');
-
+  doc.roundedRect(k1X, kpiY, kpiW, kpiH, radius, radius, 'F');
   doc.setFont('helvetica', 'bold');
   doc.setFontSize(7);
   doc.setTextColor(214, 232, 255);
-  doc.text('INGRESOS CONFIRMADOS', t1bX + 7, row1Y + 9);
-
-  doc.setFont('helvetica', 'bold');
-  doc.setFontSize(22);
+  doc.text('INGRESOS CONFIRMADOS', k1X + 6, kpiY + 8.5);
+  doc.setFontSize(18.5);
   doc.setTextColor(...P.white);
-  doc.text(formatCOP(input.grossIncome), t1bX + 7, row1Y + 22.5);
-
-  // Píldora blanca sesiones
-  const sessTxt = `${input.sessionsCount} ${
-    input.sessionsCount === 1 ? 'sesión' : 'sesiones'
-  } · ${formatCOP(input.sessionPrice)} c/u`;
-  doc.setFont('helvetica', 'bold');
+  doc.text(formatCOP(input.grossIncome), k1X + 6, kpiY + 21.5);
+  doc.setFont('helvetica', 'normal');
   doc.setFontSize(7.2);
-  const sbW = Math.min(t1bW - 14, doc.getTextWidth(sessTxt) + 9);
+  doc.setTextColor(232, 244, 255);
+  doc.text(
+    `${input.sessionsCount} ${input.sessionsCount === 1 ? 'sesión' : 'sesiones'} · ${formatCOP(input.sessionPrice)} c/u`,
+    k1X + 6,
+    kpiY + 28.5
+  );
+  // Pill comparativa
+  const k1Tag = formatDeltaTag(growth.deltaRevenue, growth.deltaRevenuePct);
+  doc.setFont('helvetica', 'bold');
+  doc.setFontSize(6.6);
+  const k1Tw = doc.getTextWidth(k1Tag) + 7;
   doc.setFillColor(...P.white);
-  doc.roundedRect(t1bX + 7, row1Y + 26.8, sbW, 5.8, 2.9, 2.9, 'F');
+  doc.roundedRect(k1X + 6, kpiY + 33, k1Tw, 5.6, 2.8, 2.8, 'F');
   doc.setTextColor(...P.black);
-  doc.text(truncateToWidth(doc, sessTxt, sbW - 4), t1bX + 7 + sbW / 2, row1Y + 30.7, {
-    align: 'center',
-  });
+  doc.text(k1Tag, k1X + 6 + k1Tw / 2, kpiY + 36.8, { align: 'center' });
 
-  // Mini gráfica de barras 6M dentro del Tile Azul Eléctrico (igual que el informe semanal!)
-  const miniSeries = [...input.monthlySeries].slice(0, 6).reverse();
-  const displaySeries =
-    miniSeries.length > 0
-      ? miniSeries
-      : [{ shortLabel: input.monthLabel.slice(0, 3).toUpperCase(), revenue: input.grossIncome, monthKey: input.monthKey }];
-  const maxMini = Math.max(1, ...displaySeries.map((s) => s.revenue));
-
-  const chX = t1bX + 7;
-  const chW = t1bW - 14;
-  const chBottomY = row1Y + 59.5;
-  const maxBarH = 17;
-  const colSlot = chW / displaySeries.length;
-  const colBarW = Math.min(7.2, colSlot * 0.56);
-
-  doc.setDrawColor(102, 178, 255);
-  doc.setLineWidth(0.25);
-  doc.line(chX, chBottomY + 0.6, chX + chW, chBottomY + 0.6);
-
-  displaySeries.forEach((pt, idx) => {
-    const cx = chX + idx * colSlot + (colSlot - colBarW) / 2;
-    const h = pt.revenue > 0 ? Math.max(3, (pt.revenue / maxMini) * maxBarH) : 1.8;
-    const isCurrent = pt.monthKey === input.monthKey;
-    if (isCurrent) {
-      doc.setFillColor(...P.lime);
-    } else if (pt.revenue > 0) {
-      doc.setFillColor(...P.white);
-    } else {
-      doc.setFillColor(74, 160, 255);
-    }
-    doc.roundedRect(cx, chBottomY - h, colBarW, h, 1.3, 1.3, 'F');
-
-    doc.setFont('helvetica', isCurrent ? 'bold' : 'normal');
-    doc.setFontSize(6.2);
-    const lblRgb = isCurrent ? P.lime : P.white;
-    doc.setTextColor(lblRgb[0], lblRgb[1], lblRgb[2]);
-    doc.text(pt.shortLabel.slice(0, 3), cx + colBarW / 2, chBottomY + 4.4, { align: 'center' });
-  });
-
-  // TILE 1C: DOS TARJETAS APILADAS (w = 73 mm, h = 32 mm c/u)
-  const t1cX = t1bX + t1bW + gap;
-  const t1cW = 73;
-  const subH = (row1H - gap) / 2; // 32 mm
-
-  // 1C-Top: Gastos Operativos (Fondo Blanco + acento Negro)
+  // KPI 2: GASTOS OPERATIVOS (Fondo Blanco + acento Negro)
+  const k2X = k1X + kpiW + gap;
   doc.setFillColor(...P.white);
   doc.setDrawColor(...P.border);
   doc.setLineWidth(0.3);
-  doc.roundedRect(t1cX, row1Y, t1cW, subH, radius, radius, 'FD');
-
+  doc.roundedRect(k2X, kpiY, kpiW, kpiH, radius, radius, 'FD');
   doc.setFillColor(...P.black);
-  doc.roundedRect(t1cX + 4.5, row1Y + 6, 1.6, subH - 12, 0.8, 0.8, 'F');
-
+  doc.roundedRect(k2X + 4.5, kpiY + 6.5, 1.5, kpiH - 13, 0.75, 0.75, 'F');
   doc.setFont('helvetica', 'bold');
-  doc.setFontSize(6.8);
+  doc.setFontSize(7);
   doc.setTextColor(...P.inkSecondary);
-  doc.text('GASTOS OPERATIVOS', t1cX + 10, row1Y + 9.5);
-
-  doc.setFont('helvetica', 'bold');
-  doc.setFontSize(17.5);
+  doc.text('GASTOS OPERATIVOS', k2X + 9.5, kpiY + 8.5);
+  doc.setFontSize(18.5);
   doc.setTextColor(...P.black);
-  doc.text(formatCOP(input.totalExpenses), t1cX + 10, row1Y + 19.5);
-
+  doc.text(formatCOP(input.totalExpenses), k2X + 9.5, kpiY + 21.5);
   doc.setFont('helvetica', 'normal');
   doc.setFontSize(7.2);
   doc.setTextColor(...P.inkSecondary);
   doc.text(
     `${input.expenses.length} ${input.expenses.length === 1 ? 'movimiento' : 'movimientos'} · ${input.expenseRatioPct}% de ingresos`,
-    t1cX + 10,
-    row1Y + 26.2
+    k2X + 9.5,
+    kpiY + 28.5
   );
+  const k2Tag = growth.hasPreviousMonth
+    ? growth.deltaExpenses === 0
+      ? 'Sin cambio vs mes ant.'
+      : `${growth.deltaExpenses > 0 ? '+' : ''}${formatCompactCOP(growth.deltaExpenses)} vs mes ant.`
+    : 'Base mensual';
+  doc.setFont('helvetica', 'bold');
+  doc.setFontSize(6.6);
+  const k2Tw = doc.getTextWidth(k2Tag) + 7;
+  doc.setFillColor(...P.surface);
+  doc.roundedRect(k2X + 9.5, kpiY + 33, k2Tw, 5.6, 2.8, 2.8, 'F');
+  doc.setTextColor(...P.black);
+  doc.text(k2Tag, k2X + 9.5 + k2Tw / 2, kpiY + 36.8, { align: 'center' });
 
-  // 1C-Bottom: Diezmo y Vasijas (Fondo Lavanda suave + acento Lavanda #A78BF7)
-  const t1cBotY = row1Y + subH + gap;
+  // KPI 3: DIEZMO Y VASIJAS (Lavanda suave + acento Lavanda #A78BF7)
+  const k3X = k2X + kpiW + gap;
   doc.setFillColor(...P.lavenderSoft);
   doc.setDrawColor(...P.lavender);
   doc.setLineWidth(0.3);
-  doc.roundedRect(t1cX, t1cBotY, t1cW, subH, radius, radius, 'FD');
-
+  doc.roundedRect(k3X, kpiY, kpiW, kpiH, radius, radius, 'FD');
   doc.setFillColor(...P.lavender);
-  doc.roundedRect(t1cX + 4.5, t1cBotY + 6, 1.6, subH - 12, 0.8, 0.8, 'F');
-
+  doc.roundedRect(k3X + 4.5, kpiY + 6.5, 1.5, kpiH - 13, 0.75, 0.75, 'F');
   doc.setFont('helvetica', 'bold');
-  doc.setFontSize(6.8);
+  doc.setFontSize(7);
   doc.setTextColor(...P.black);
-  doc.text('DIEZMO Y VASIJAS', t1cX + 10, t1cBotY + 9.5);
-
-  // Badge % apartado
-  const allocBadge = `${input.totalAllocatedPct}%`;
-  doc.setFillColor(...P.lavender);
-  doc.roundedRect(t1cX + t1cW - 18, t1cBotY + 6.4, 13, 5.2, 2.6, 2.6, 'F');
-  doc.setFont('helvetica', 'bold');
-  doc.setFontSize(6.8);
-  doc.setTextColor(...P.white);
-  doc.text(allocBadge, t1cX + t1cW - 11.5, t1cBotY + 9.9, { align: 'center' });
-
-  doc.setFont('helvetica', 'bold');
-  doc.setFontSize(17.5);
-  doc.setTextColor(...P.black);
-  doc.text(formatCOP(input.totalVasijasAllocatedCOP), t1cX + 10, t1cBotY + 19.5);
-
+  doc.text('DIEZMO Y VASIJAS', k3X + 9.5, kpiY + 8.5);
+  doc.setFontSize(18.5);
+  doc.text(formatCOP(input.totalVasijasAllocatedCOP), k3X + 9.5, kpiY + 21.5);
   doc.setFont('helvetica', 'normal');
   doc.setFontSize(7.2);
   doc.setTextColor(...P.inkSecondary);
-  doc.text(`Diezmo (10%): ${formatCOP(input.titheAmount)}`, t1cX + 10, t1cBotY + 26.2);
+  doc.text(`Diezmo (10%): ${formatCOP(input.titheAmount)}`, k3X + 9.5, kpiY + 28.5);
+  const k3Tag = `${input.totalAllocatedPct}% protegido · ${input.vasijas.length} vasijas`;
+  doc.setFont('helvetica', 'bold');
+  doc.setFontSize(6.6);
+  const k3Tw = doc.getTextWidth(k3Tag) + 7;
+  doc.setFillColor(...P.lavender);
+  doc.roundedRect(k3X + 9.5, kpiY + 33, k3Tw, 5.6, 2.8, 2.8, 'F');
+  doc.setTextColor(...P.white);
+  doc.text(k3Tag, k3X + 9.5 + k3Tw / 2, kpiY + 36.8, { align: 'center' });
 
-  // ---- BENTO ROW 2 (y = 94.5, h = 99, 2 tarjetas blancas lado a lado) ----
-  const row2Y = row1Y + row1H + gap;
-  const row2H = pageHeight - 16 - row2Y; // ~99.5 mm
-  const leftW = 136;
-  const rightW = contentW - leftW - gap; // 133 mm
+  // KPI 4: VALOR NETO REAL (Hero Negro #131314 + Verde Lima #C1FF38)
+  const k4X = k3X + kpiW + gap;
+  doc.setFillColor(...P.black);
+  doc.roundedRect(k4X, kpiY, kpiW, kpiH, radius, radius, 'F');
+  doc.setFont('helvetica', 'bold');
+  doc.setFontSize(7);
+  doc.setTextColor(...P.lime);
+  doc.text('VALOR NETO REAL', k4X + 6, kpiY + 8.5);
+  doc.setFontSize(18.5);
+  doc.setTextColor(...P.white);
+  const netStr =
+    input.finalNetAvailable >= 0
+      ? `+${formatCOP(input.finalNetAvailable)}`
+      : formatCOP(input.finalNetAvailable);
+  doc.text(netStr, k4X + 6, kpiY + 21.5);
+  doc.setFont('helvetica', 'normal');
+  doc.setFontSize(7.2);
+  doc.setTextColor(...P.darkMuted);
+  doc.text(`${input.finalNetMarginPct}% neto libre final`, k4X + 6, kpiY + 28.5);
+  const k4Tag = formatDeltaTag(growth.deltaFinalNet, growth.deltaFinalNetPct);
+  doc.setFont('helvetica', 'bold');
+  doc.setFontSize(6.6);
+  const k4Tw = doc.getTextWidth(k4Tag) + 7;
+  doc.setFillColor(...P.lime);
+  doc.roundedRect(k4X + 6, kpiY + 33, k4Tw, 5.6, 2.8, 2.8, 'F');
+  doc.setTextColor(...P.black);
+  doc.text(k4Tag, k4X + 6 + k4Tw / 2, kpiY + 36.8, { align: 'center' });
 
-  // TILE 2A: ANILLO DE DISTRIBUCIÓN + LEYENDA (Fondo 100% Blanco)
+  // ---- FILA 2: GRAN GRÁFICA DE CRECIMIENTO + COMPARATIVA MES A MES (y = 71, h = 123 mm) ----
+  const p1Row2Y = kpiY + kpiH + gap; // 70.5 mm
+  const p1Row2H = pageHeight - 16 - p1Row2Y; // 123.5 mm
+  const chartCardW = 176;
+  const compCardW = contentW - chartCardW - gap; // 93 mm
+
+  // TARJETA IZQUIERDA: GRÁFICA DE CRECIMIENTO MES A MES
   doc.setFillColor(...P.white);
   doc.setDrawColor(...P.border);
   doc.setLineWidth(0.3);
-  doc.roundedRect(margin, row2Y, leftW, row2H, radius, radius, 'FD');
+  doc.roundedRect(margin, p1Row2Y, chartCardW, p1Row2H, radius, radius, 'FD');
 
   doc.setFont('helvetica', 'bold');
-  doc.setFontSize(9.5);
+  doc.setFontSize(11);
   doc.setTextColor(...P.black);
-  doc.text('Distribución de Utilidad Operativa', margin + 7, row2Y + 9);
+  doc.text('Evolución y Crecimiento Mensual', margin + 7, p1Row2Y + 10);
 
   doc.setFont('helvetica', 'normal');
-  doc.setFontSize(7.2);
+  doc.setFontSize(7.5);
   doc.setTextColor(...P.inkSecondary);
   doc.text(
-    `Base operativa: ${formatCOP(Math.max(0, input.rawNetIncome))} · ${input.monthLabel}`,
+    'Tendencia de ingresos, gastos y valor neto real durante los últimos meses',
     margin + 7,
-    row2Y + 14
+    p1Row2Y + 15.2
   );
 
-  if (donutPng) {
-    doc.addImage(donutPng, 'PNG', margin + 6, row2Y + 21, 58, 58);
-  }
+  // Badge gigante de Veredicto de Crecimiento (responde en 1 segundo si estamos creciendo)
+  doc.setFont('helvetica', 'bold');
+  doc.setFontSize(7.4);
+  const vBadgeW = Math.min(72, doc.getTextWidth(growth.badgeText) + 10);
+  const vBadgeX = margin + chartCardW - 7 - vBadgeW;
+  const badgeBg =
+    growth.status === 'growing'
+      ? P.lime
+      : growth.status === 'stable'
+      ? P.electric
+      : P.black;
+  const badgeFg =
+    growth.status === 'growing'
+      ? P.black
+      : growth.status === 'stable'
+      ? P.white
+      : P.lavender;
 
-  // Lista derecha dentro del Tile 2A
-  const legX = margin + 68;
-  const legRight = margin + leftW - 6.5;
-  const legItems = [
-    { name: 'Diezmo (10%)', pct: '10%', amount: formatCOP(input.titheAmount), color: P.lavender },
-    ...input.vasijas.slice(0, 5).map((v) => ({
-      name: v.name,
-      pct: `${v.percentage}%`,
-      amount: formatCOP(v.monthAmount),
-      color: hexToRgb(v.color),
-    })),
-    ...(input.unallocatedPct > 0
-      ? [
-          {
-            name: 'Valor neto libre',
-            pct: `${input.unallocatedPct}%`,
-            amount: formatCOP(input.unallocatedAmount),
-            color: P.lime,
-            highlight: true,
-          },
-        ]
-      : []),
-  ];
-
-  const legStartY = row2Y + 24;
-  const legStep = Math.min(10.5, (row2H - 30) / Math.max(1, legItems.length));
-
-  legItems.forEach((it, idx) => {
-    const y = legStartY + idx * legStep;
-    if ('highlight' in it && it.highlight) {
-      doc.setFillColor(...P.limeSoft);
-      doc.roundedRect(legX - 2, y - 4.3, legRight - legX + 4, 7.2, 2, 2, 'F');
-    }
-    doc.setFillColor(it.color[0], it.color[1], it.color[2]);
-    doc.circle(legX + 1.5, y - 0.8, 1.5, 'F');
-
-    doc.setFont('helvetica', 'highlight' in it && it.highlight ? 'bold' : 'normal');
-    doc.setFontSize(7.5);
-    doc.setTextColor(...P.black);
-    doc.text(truncateToWidth(doc, it.name, 30), legX + 5, y);
-
-    doc.setFont('helvetica', 'bold');
-    doc.setFontSize(7.5);
-    doc.text(it.pct, legRight - 22, y, { align: 'right' });
-
-    doc.setFont('helvetica', 'normal');
-    doc.setFontSize(7.3);
-    doc.setTextColor(...P.inkSecondary);
-    doc.text(it.amount, legRight, y, { align: 'right' });
+  doc.setFillColor(badgeBg[0], badgeBg[1], badgeBg[2]);
+  doc.roundedRect(vBadgeX, p1Row2Y + 6.4, vBadgeW, 6.8, 3.4, 3.4, 'F');
+  doc.setTextColor(badgeFg[0], badgeFg[1], badgeFg[2]);
+  doc.text(truncateToWidth(doc, growth.badgeText, vBadgeW - 4), vBadgeX + vBadgeW / 2, p1Row2Y + 10.9, {
+    align: 'center',
   });
 
-  // TILE 2B: CONCILIACIÓN CONTABLE P&G (Fondo 100% Blanco)
-  const t2bX = margin + leftW + gap;
+  if (growthChartPng) {
+    // Aspect ratio 1520 / 780 = 1.9487 -> 164 x 84.16 mm (0% estiramiento)
+    doc.addImage(growthChartPng, 'PNG', margin + 6, p1Row2Y + 24, 164, 84.2);
+  }
+
+  // TARJETA DERECHA: COMPARATIVA VS MES ANTERIOR + ACUMULADO 12M
+  const compX = margin + chartCardW + gap;
   doc.setFillColor(...P.white);
   doc.setDrawColor(...P.border);
   doc.setLineWidth(0.3);
-  doc.roundedRect(t2bX, row2Y, rightW, row2H, radius, radius, 'FD');
+  doc.roundedRect(compX, p1Row2Y, compCardW, p1Row2H, radius, radius, 'FD');
 
   doc.setFont('helvetica', 'bold');
-  doc.setFontSize(9.5);
+  doc.setFontSize(10.5);
   doc.setTextColor(...P.black);
-  doc.text('Conciliación Contable (P&G)', t2bX + 7, row2Y + 9);
+  doc.text('Comparativa Mensual', compX + 7, p1Row2Y + 10);
 
   doc.setFont('helvetica', 'normal');
-  doc.setFontSize(7.2);
+  doc.setFontSize(7.3);
   doc.setTextColor(...P.inkSecondary);
-  doc.text('Flujo exacto al peso COP sincronizado con Analytics', t2bX + 7, row2Y + 14);
+  doc.text(
+    growth.hasPreviousMonth
+      ? `${input.monthLabel} vs. ${growth.prevMonthLabel}`
+      : `Línea base · ${input.monthLabel}`,
+    compX + 7,
+    p1Row2Y + 15
+  );
 
-  const pgItems = [
+  // Tabla comparativa de 4 métricas
+  const compRows = [
     {
-      label: '(+) Ingresos brutos confirmados',
-      sub: `${input.sessionsCount} sesiones confirmadas`,
-      val: formatCOP(input.grossIncome),
-      pct: input.grossIncome > 0 ? '100%' : '0%',
+      label: 'Ingresos',
+      prev: formatCOP(growth.prevRevenue),
+      curr: formatCOP(input.grossIncome),
+      delta: formatDeltaTag(growth.deltaRevenue, growth.deltaRevenuePct),
       accent: P.electric,
-      bg: P.white,
     },
     {
-      label: '(-) Gastos operativos del mes',
-      sub: `${input.expenses.length} movimientos registrados`,
-      val: `-${formatCOP(input.totalExpenses)}`,
-      pct: `${input.expenseRatioPct}%`,
+      label: 'Gastos',
+      prev: formatCOP(growth.prevExpenses),
+      curr: formatCOP(input.totalExpenses),
+      delta:
+        growth.deltaExpenses === 0
+          ? '0%'
+          : `${growth.deltaExpenses > 0 ? '+' : ''}${formatCompactCOP(growth.deltaExpenses)}`,
       accent: P.black,
-      bg: P.surface,
     },
     {
-      label: '(=) Utilidad operativa',
-      sub: 'Base de cálculo para Diezmo y Vasijas',
-      val: formatCOP(input.rawNetIncome),
-      pct: `${input.netMarginPct}%`,
-      accent: P.electric,
-      bg: P.electricSoft,
-      bold: true,
-    },
-    {
-      label: '(-) Apartado en Diezmo y Vasijas',
-      sub: `${input.totalAllocatedPct}% de la utilidad operativa`,
-      val: `-${formatCOP(input.totalVasijasAllocatedCOP)}`,
-      pct: `${input.totalAllocatedPct}%`,
+      label: 'Utilidad Oper.',
+      prev: formatCOP(growth.prevOperatingNet),
+      curr: formatCOP(input.rawNetIncome),
+      delta: formatDeltaTag(growth.deltaOperatingNet, growth.deltaOperatingPct),
       accent: P.lavender,
-      bg: P.lavenderSoft,
     },
     {
-      label: '(=) Valor neto real disponible',
-      sub: 'Saldo neto libre final del mes',
-      val: formatCOP(input.finalNetAvailable),
-      pct: `${input.finalNetMarginPct}%`,
-      accent: P.black,
-      bg: P.lime,
-      bold: true,
+      label: 'Valor Neto Real',
+      prev: formatCOP(growth.prevFinalNet),
+      curr: formatCOP(input.finalNetAvailable),
+      delta: formatDeltaTag(growth.deltaFinalNet, growth.deltaFinalNetPct),
+      accent: P.lime,
+      highlight: true,
     },
   ];
 
-  let pgY = row2Y + 20;
-  const pgRowH = 13.5;
-  pgItems.forEach((item) => {
-    doc.setFillColor(item.bg[0], item.bg[1], item.bg[2]);
-    doc.roundedRect(t2bX + 6, pgY, rightW - 12, pgRowH, 2.6, 2.6, 'F');
+  let cy = p1Row2Y + 21;
+  compRows.forEach((cr) => {
+    const crBg = cr.highlight ? P.limeSoft : P.surface;
+    doc.setFillColor(crBg[0], crBg[1], crBg[2]);
+    doc.roundedRect(compX + 6, cy, compCardW - 12, 16, 2.6, 2.6, 'F');
 
-    // Indicador izquierdo fino
-    doc.setFillColor(item.accent[0], item.accent[1], item.accent[2]);
-    doc.roundedRect(t2bX + 8, pgY + 3, 1.3, pgRowH - 6, 0.65, 0.65, 'F');
+    doc.setFillColor(cr.accent[0], cr.accent[1], cr.accent[2]);
+    doc.roundedRect(compX + 8, cy + 3.2, 1.4, 9.6, 0.7, 0.7, 'F');
 
-    doc.setFont('helvetica', item.bold ? 'bold' : 'normal');
-    doc.setFontSize(8);
+    doc.setFont('helvetica', 'bold');
+    doc.setFontSize(7.8);
     doc.setTextColor(...P.black);
-    doc.text(item.label, t2bX + 12, pgY + 5.7);
+    doc.text(cr.label, compX + 12, cy + 6.4);
 
     doc.setFont('helvetica', 'normal');
-    doc.setFontSize(6.5);
-    const subRgb = item.bg === P.lime ? P.black : P.inkSecondary;
-    doc.setTextColor(subRgb[0], subRgb[1], subRgb[2]);
-    doc.text(item.sub, t2bX + 12, pgY + 10.3);
+    doc.setFontSize(6.6);
+    doc.setTextColor(...P.inkMuted);
+    doc.text(`Ant: ${cr.prev}`, compX + 12, cy + 12.2);
 
     doc.setFont('helvetica', 'bold');
-    doc.setFontSize(9);
+    doc.setFontSize(8.4);
     doc.setTextColor(...P.black);
-    doc.text(item.val, t2bX + rightW - 10, pgY + 6.2, { align: 'right' });
+    doc.text(cr.curr, compX + compCardW - 9, cy + 6.4, { align: 'right' });
 
     doc.setFont('helvetica', 'bold');
     doc.setFontSize(6.5);
-    const pctRgb = item.bg === P.lime ? P.black : P.inkMuted;
-    doc.setTextColor(pctRgb[0], pctRgb[1], pctRgb[2]);
-    doc.text(item.pct, t2bX + rightW - 10, pgY + 10.5, { align: 'right' });
+    doc.setTextColor(...P.inkSecondary);
+    doc.text(cr.delta, compX + compCardW - 9, cy + 12.2, { align: 'right' });
 
-    pgY += pgRowH + 2;
+    cy += 18.2;
   });
 
+  // Mini tarjeta inferior de contexto 12M dentro de Comparativa
+  const y12m = p1Row2Y + p1Row2H - 27;
+  doc.setFillColor(...P.black);
+  doc.roundedRect(compX + 6, y12m, compCardW - 12, 21.5, 3, 3, 'F');
+
+  doc.setFont('helvetica', 'bold');
+  doc.setFontSize(6.5);
+  doc.setTextColor(...P.lime);
+  doc.text('RESUMEN ACUMULADO 12 MESES', compX + 10, y12m + 5.8);
+
+  doc.setFont('helvetica', 'bold');
+  doc.setFontSize(10.5);
+  doc.setTextColor(...P.white);
+  doc.text(formatCOP(growth.totalRevenue12M), compX + 10, y12m + 12.4);
+
+  doc.setFont('helvetica', 'normal');
+  doc.setFontSize(6.7);
+  doc.setTextColor(...P.darkMuted);
+  doc.text(
+    `Prom. activo: ${formatCOP(growth.avgActiveRevenue)}/mes · Mejor: ${truncateToWidth(
+      doc,
+      growth.bestMonthLabel,
+      26
+    )}`,
+    compX + 10,
+    y12m + 17.8
+  );
+
   // ==========================================================================
-  // SLIDE 2: DETALLE DE VASIJAS Y LIBRO DE GASTOS (Fondo 100% Blanco)
+  // PÁGINA 2: DISTRIBUCIÓN, CONCILIACIÓN P&G, DIEZMO Y VASIJAS
   // ==========================================================================
   doc.addPage('a4', 'landscape');
   doc.setFillColor(...P.white);
   doc.rect(0, 0, pageWidth, pageHeight, 'F');
+  drawMasthead(doc, logoBlack, input.monthLabel, 'Distribución, P&G y Vasijas', pageWidth, margin);
 
-  drawMasthead(doc, logoBlack, input.monthLabel, 'Detalle de Vasijas y Gastos', pageWidth, margin);
+  const p2Y = 23;
+  const p2H = pageHeight - 16 - p2Y; // 171 mm
+  const p2LeftW = 122;
+  const p2RightW = contentW - p2LeftW - gap; // 147 mm
 
-  const s2Y = 23;
-  const s2H = pageHeight - 16 - s2Y;
-  const colLeftW = 132;
-  const colRightW = contentW - colLeftW - gap; // 137 mm
-
-  // --- BLOQUE IZQUIERDO: TABLA DE VASIJAS Y DIEZMO ---
+  // IZQUIERDA SUPERIOR: ANILLO COMPARATIVO (h = 78 mm)
+  const ringCardH = 78;
   doc.setFillColor(...P.white);
   doc.setDrawColor(...P.border);
   doc.setLineWidth(0.3);
-  doc.roundedRect(margin, s2Y, colLeftW, s2H, radius, radius, 'FD');
+  doc.roundedRect(margin, p2Y, p2LeftW, ringCardH, radius, radius, 'FD');
 
   doc.setFont('helvetica', 'bold');
-  doc.setFontSize(10);
+  doc.setFontSize(9.8);
   doc.setTextColor(...P.black);
-  doc.text('Vasijas y Diezmo Automático', margin + 7, s2Y + 9);
-
+  doc.text('Distribución de Utilidad Operativa', margin + 7, p2Y + 9);
   doc.setFont('helvetica', 'normal');
   doc.setFontSize(7.2);
   doc.setTextColor(...P.inkSecondary);
-  doc.text(
-    `Distribución sobre utilidad operativa (${formatCOP(Math.max(0, input.rawNetIncome))})`,
-    margin + 7,
-    s2Y + 14
-  );
+  doc.text(`Base operativa: ${formatCOP(Math.max(0, input.rawNetIncome))}`, margin + 7, p2Y + 14);
 
-  // Encabezado tabla Vasijas (Negro #131314)
-  const vTblY = s2Y + 18;
-  doc.setFillColor(...P.black);
-  doc.roundedRect(margin + 6, vTblY, colLeftW - 12, 7.5, 2, 2, 'F');
-  doc.setFont('helvetica', 'bold');
-  doc.setFontSize(6.6);
-  doc.setTextColor(...P.white);
-  doc.text('VASIJA', margin + 10, vTblY + 4.9);
-  doc.text('%', margin + 62, vTblY + 4.9, { align: 'right' });
-  doc.text('MES', margin + 91, vTblY + 4.9, { align: 'right' });
-  doc.text('ACUM. 12M', margin + colLeftW - 10, vTblY + 4.9, { align: 'right' });
+  if (donutPng) {
+    doc.addImage(donutPng, 'PNG', margin + 8, p2Y + 18, 54, 54);
+  }
 
-  const vasijaRows = [
-    {
-      name: 'Diezmo (Automático)',
-      pct: '10%',
-      month: formatCOP(input.titheAmount),
-      total12m: formatCOP(input.tithe12MTotal),
-      color: P.lavender,
-      tag: input.isTithePaid ? 'Entregado' : 'Pendiente',
-    },
-    ...input.vasijas.map((v) => ({
+  // Mini leyenda al lado del anillo
+  const mlX = margin + 67;
+  const mlR = margin + p2LeftW - 6;
+  const miniLeg = [
+    { name: 'Diezmo', pct: '10%', color: P.lavender },
+    ...input.vasijas.slice(0, 4).map((v) => ({
       name: v.name,
       pct: `${v.percentage}%`,
-      month: formatCOP(v.monthAmount),
-      total12m: formatCOP(v.total12M),
       color: hexToRgb(v.color),
-      tag: v.hasGoal ? `Meta ${v.goalProgressPct}%` : '',
     })),
+    ...(input.unallocatedPct > 0
+      ? [{ name: 'Neto libre', pct: `${input.unallocatedPct}%`, color: P.lime }]
+      : []),
   ];
-
-  let vy = vTblY + 10.5;
-  vasijaRows.slice(0, 11).forEach((vr, idx) => {
-    if (idx % 2 === 1) {
-      doc.setFillColor(...P.surface);
-      doc.roundedRect(margin + 6, vy - 4.2, colLeftW - 12, 9.5, 1.5, 1.5, 'F');
-    }
-    doc.setFillColor(...vr.color);
-    doc.circle(margin + 10, vy + 0.4, 1.6, 'F');
-
-    doc.setFont('helvetica', 'bold');
-    doc.setFontSize(7.6);
-    doc.setTextColor(...P.black);
-    doc.text(truncateToWidth(doc, vr.name, 42), margin + 13.5, vy + 1.4);
-
-    doc.setFont('helvetica', 'bold');
-    doc.setFontSize(7.6);
-    doc.text(vr.pct, margin + 62, vy + 1.4, { align: 'right' });
-
-    doc.setFont('helvetica', 'bold');
-    doc.setFontSize(7.6);
-    doc.text(vr.month, margin + 91, vy + 1.4, { align: 'right' });
-
+  miniLeg.forEach((m, idx) => {
+    const my = p2Y + 24 + idx * 8.6;
+    doc.setFillColor(m.color[0], m.color[1], m.color[2]);
+    doc.circle(mlX + 1.5, my - 0.8, 1.5, 'F');
     doc.setFont('helvetica', 'normal');
     doc.setFontSize(7.4);
-    doc.setTextColor(...P.inkSecondary);
-    doc.text(vr.total12m, margin + colLeftW - 10, vy + 1.4, { align: 'right' });
-
-    vy += 10.5;
+    doc.setTextColor(...P.black);
+    doc.text(truncateToWidth(doc, m.name, 33), mlX + 5, my);
+    doc.setFont('helvetica', 'bold');
+    doc.text(m.pct, mlR, my, { align: 'right' });
   });
 
-  // Fila final Saldo libre en Verde Lima dentro de la tabla de Vasijas
-  const freeRowY = Math.min(s2Y + s2H - 16, vy + 2);
-  doc.setFillColor(...P.lime);
-  doc.roundedRect(margin + 6, freeRowY, colLeftW - 12, 9.5, 2.2, 2.2, 'F');
-  doc.setFont('helvetica', 'bold');
-  doc.setFontSize(7.8);
-  doc.setTextColor(...P.black);
-  doc.text('Valor neto libre (sin asignar)', margin + 10, freeRowY + 6);
-  doc.text(`${input.unallocatedPct}%`, margin + 62, freeRowY + 6, { align: 'right' });
-  doc.text(formatCOP(input.unallocatedAmount), margin + 91, freeRowY + 6, { align: 'right' });
-  doc.setFontSize(6.8);
-  doc.text('DISPONIBLE', margin + colLeftW - 10, freeRowY + 6, { align: 'right' });
-
-  // --- BLOQUE DERECHO: LIBRO DE GASTOS OPERATIVOS ---
-  const expX = margin + colLeftW + gap;
+  // IZQUIERDA INFERIOR: CONCILIACIÓN CONTABLE P&G (h = 89 mm)
+  const pgCardY = p2Y + ringCardH + gap;
+  const pgCardH = p2H - ringCardH - gap; // 89 mm
   doc.setFillColor(...P.white);
   doc.setDrawColor(...P.border);
   doc.setLineWidth(0.3);
-  doc.roundedRect(expX, s2Y, colRightW, s2H, radius, radius, 'FD');
+  doc.roundedRect(margin, pgCardY, p2LeftW, pgCardH, radius, radius, 'FD');
 
   doc.setFont('helvetica', 'bold');
-  doc.setFontSize(10);
+  doc.setFontSize(9.8);
   doc.setTextColor(...P.black);
-  doc.text('Libro de Gastos Operativos', expX + 7, s2Y + 9);
+  doc.text('Conciliación Contable (P&G)', margin + 7, pgCardY + 9);
+
+  const pgLines = [
+    { label: '(+) Ingresos brutos confirmados', val: formatCOP(input.grossIncome), pct: '100%', bg: P.white, accent: P.electric },
+    { label: '(-) Gastos operativos', val: `-${formatCOP(input.totalExpenses)}`, pct: `${input.expenseRatioPct}%`, bg: P.surface, accent: P.black },
+    { label: '(=) Utilidad operativa', val: formatCOP(input.rawNetIncome), pct: `${input.netMarginPct}%`, bg: P.electricSoft, accent: P.electric, bold: true },
+    { label: '(-) Diezmo y Vasijas', val: `-${formatCOP(input.totalVasijasAllocatedCOP)}`, pct: `${input.totalAllocatedPct}%`, bg: P.lavenderSoft, accent: P.lavender },
+    { label: '(=) Valor neto real disponible', val: formatCOP(input.finalNetAvailable), pct: `${input.finalNetMarginPct}%`, bg: P.lime, accent: P.black, bold: true },
+  ];
+
+  let pgy = pgCardY + 14;
+  pgLines.forEach((pl) => {
+    doc.setFillColor(pl.bg[0], pl.bg[1], pl.bg[2]);
+    doc.roundedRect(margin + 6, pgy, p2LeftW - 12, 12.2, 2.2, 2.2, 'F');
+    doc.setFillColor(pl.accent[0], pl.accent[1], pl.accent[2]);
+    doc.roundedRect(margin + 8, pgy + 2.8, 1.3, 6.6, 0.65, 0.65, 'F');
+    doc.setFont('helvetica', pl.bold ? 'bold' : 'normal');
+    doc.setFontSize(7.6);
+    doc.setTextColor(...P.black);
+    doc.text(pl.label, margin + 11.5, pgy + 7.4);
+    doc.setFont('helvetica', 'bold');
+    doc.setFontSize(8.2);
+    doc.text(pl.val, margin + p2LeftW - 22, pgy + 7.4, { align: 'right' });
+    doc.setFontSize(6.8);
+    const pctRgb = pl.bg === P.lime ? P.black : P.inkSecondary;
+    doc.setTextColor(pctRgb[0], pctRgb[1], pctRgb[2]);
+    doc.text(pl.pct, margin + p2LeftW - 9, pgy + 7.4, { align: 'right' });
+    pgy += 14;
+  });
+
+  // DERECHA COMPLETA: TABLA DETALLADA DE DIEZMO Y VASIJAS
+  const vX = margin + p2LeftW + gap;
+  doc.setFillColor(...P.white);
+  doc.setDrawColor(...P.border);
+  doc.setLineWidth(0.3);
+  doc.roundedRect(vX, p2Y, p2RightW, p2H, radius, radius, 'FD');
+
+  doc.setFont('helvetica', 'bold');
+  doc.setFontSize(10.5);
+  doc.setTextColor(...P.black);
+  doc.text('Detalle de Diezmo y Vasijas', vX + 7, p2Y + 9.5);
+  doc.setFont('helvetica', 'normal');
+  doc.setFontSize(7.4);
+  doc.setTextColor(...P.inkSecondary);
+  doc.text(
+    `Distribución mensual y acumulado 12M · ${input.vasijas.length + 1} conceptos activos`,
+    vX + 7,
+    p2Y + 14.8
+  );
+
+  const vtY = p2Y + 19.5;
+  doc.setFillColor(...P.black);
+  doc.roundedRect(vX + 6, vtY, p2RightW - 12, 8, 2.2, 2.2, 'F');
+  doc.setFont('helvetica', 'bold');
+  doc.setFontSize(6.8);
+  doc.setTextColor(...P.white);
+  doc.text('VASIJA / PROPÓSITO', vX + 11, vtY + 5.2);
+  doc.text('%', vX + 69, vtY + 5.2, { align: 'right' });
+  doc.text('ASIGNACIÓN MES', vX + 98, vtY + 5.2, { align: 'right' });
+  doc.text('ACUMULADO 12M', vX + 125, vtY + 5.2, { align: 'right' });
+  doc.text('ESTADO', vX + p2RightW - 10, vtY + 5.2, { align: 'right' });
+
+  const detailedVasijas = [
+    {
+      name: 'Diezmo (Automático 10%)',
+      desc: 'Separación fija mensual',
+      pct: '10%',
+      month: formatCOP(input.titheAmount),
+      acum: formatCOP(input.tithe12MTotal),
+      status: input.isTithePaid ? 'Entregado' : 'Pendiente',
+      color: P.lavender,
+    },
+    ...input.vasijas.map((v) => ({
+      name: v.name,
+      desc: v.hasGoal
+        ? `Meta: ${formatCOP(v.savedTotal)} / ${formatCOP(v.goalAmount)} (${v.goalProgressPct}%)`
+        : v.description || 'Vasija personalizada',
+      pct: `${v.percentage}%`,
+      month: formatCOP(v.monthAmount),
+      acum: formatCOP(v.total12M),
+      status: v.goalCompleted ? 'Lograda' : 'Activa',
+      color: hexToRgb(v.color),
+    })),
+  ];
+
+  let vy = vtY + 12;
+  detailedVasijas.slice(0, 10).forEach((vr, idx) => {
+    if (idx % 2 === 1) {
+      doc.setFillColor(...P.surface);
+      doc.roundedRect(vX + 6, vy - 4.5, p2RightW - 12, 11.5, 1.8, 1.8, 'F');
+    }
+
+    doc.setFillColor(vr.color[0], vr.color[1], vr.color[2]);
+    doc.circle(vX + 10.5, vy + 0.6, 1.8, 'F');
+
+    doc.setFont('helvetica', 'bold');
+    doc.setFontSize(8);
+    doc.setTextColor(...P.black);
+    doc.text(truncateToWidth(doc, vr.name, 45), vX + 14.5, vy + 0.4);
+
+    doc.setFont('helvetica', 'normal');
+    doc.setFontSize(6.4);
+    doc.setTextColor(...P.inkMuted);
+    doc.text(truncateToWidth(doc, vr.desc, 48), vX + 14.5, vy + 4.8);
+
+    doc.setFont('helvetica', 'bold');
+    doc.setFontSize(8);
+    doc.setTextColor(...P.black);
+    doc.text(vr.pct, vX + 69, vy + 1.8, { align: 'right' });
+    doc.text(vr.month, vX + 98, vy + 1.8, { align: 'right' });
+
+    doc.setFont('helvetica', 'normal');
+    doc.setFontSize(7.6);
+    doc.setTextColor(...P.inkSecondary);
+    doc.text(vr.acum, vX + 125, vy + 1.8, { align: 'right' });
+
+    doc.setFont('helvetica', 'bold');
+    doc.setFontSize(6.8);
+    doc.setTextColor(...P.black);
+    doc.text(vr.status, vX + p2RightW - 10, vy + 1.8, { align: 'right' });
+
+    vy += 12.2;
+  });
+
+  // Fila Saldo Libre (Verde Lima) + Fila Total 100% (Negro)
+  const freeY = p2Y + p2H - 27;
+  doc.setFillColor(...P.lime);
+  doc.roundedRect(vX + 6, freeY, p2RightW - 12, 9.5, 2.2, 2.2, 'F');
+  doc.setFont('helvetica', 'bold');
+  doc.setFontSize(8);
+  doc.setTextColor(...P.black);
+  doc.text('Valor neto libre (sin asignar)', vX + 11, freeY + 6.2);
+  doc.text(`${input.unallocatedPct}%`, vX + 69, freeY + 6.2, { align: 'right' });
+  doc.text(formatCOP(input.unallocatedAmount), vX + 98, freeY + 6.2, { align: 'right' });
+  doc.setFontSize(6.8);
+  doc.text('DISPONIBLE', vX + p2RightW - 10, freeY + 6.2, { align: 'right' });
+
+  const totVY = p2Y + p2H - 15.5;
+  doc.setFillColor(...P.black);
+  doc.roundedRect(vX + 6, totVY, p2RightW - 12, 9.5, 2.2, 2.2, 'F');
+  doc.setFont('helvetica', 'bold');
+  doc.setFontSize(8);
+  doc.setTextColor(...P.white);
+  doc.text('TOTAL BASE OPERATIVA VERIFICADA', vX + 11, totVY + 6.2);
+  doc.setTextColor(...P.lime);
+  doc.text('100%', vX + 69, totVY + 6.2, { align: 'right' });
+  doc.setTextColor(...P.white);
+  doc.text(formatCOP(Math.max(0, input.rawNetIncome)), vX + 98, totVY + 6.2, { align: 'right' });
+  doc.text(
+    formatCOP(input.tithe12MTotal + input.vasijas.reduce((s, v) => s + v.total12M, 0)),
+    vX + 125,
+    totVY + 6.2,
+    { align: 'right' }
+  );
+
+  // ==========================================================================
+  // PÁGINA 3: LIBRO DE GASTOS, ANÁLISIS POR EQUIPO Y CONCLUSIÓN EJECUTIVA ESCRITA
+  // ==========================================================================
+  doc.addPage('a4', 'landscape');
+  doc.setFillColor(...P.white);
+  doc.rect(0, 0, pageWidth, pageHeight, 'F');
+  drawMasthead(
+    doc,
+    logoBlack,
+    input.monthLabel,
+    'Libro de Gastos y Conclusión Ejecutiva',
+    pageWidth,
+    margin
+  );
+
+  const p3Y = 23;
+  const topRowH = 90;
+  const expColW = 176;
+  const sideColW = contentW - expColW - gap; // 93 mm
+
+  // IZQUIERDA SUPERIOR: LIBRO DE GASTOS (Columnas holgadas, CERO choques, valores exactos COP)
+  doc.setFillColor(...P.white);
+  doc.setDrawColor(...P.border);
+  doc.setLineWidth(0.3);
+  doc.roundedRect(margin, p3Y, expColW, topRowH, radius, radius, 'FD');
+
+  doc.setFont('helvetica', 'bold');
+  doc.setFontSize(10.5);
+  doc.setTextColor(...P.black);
+  doc.text('Libro de Gastos Operativos', margin + 7, p3Y + 9.5);
 
   doc.setFont('helvetica', 'normal');
-  doc.setFontSize(7.2);
+  doc.setFontSize(7.4);
   doc.setTextColor(...P.inkSecondary);
   doc.text(
     `${input.expenses.length} ${input.expenses.length === 1 ? 'movimiento' : 'movimientos'} · Total ${formatCOP(
       input.totalExpenses
     )}`,
-    expX + 7,
-    s2Y + 14
+    margin + 7,
+    p3Y + 14.6
   );
 
-  // Encabezado tabla Gastos (Negro #131314)
+  const etY = p3Y + 19;
   doc.setFillColor(...P.black);
-  doc.roundedRect(expX + 6, vTblY, colRightW - 12, 7.5, 2, 2, 'F');
+  doc.roundedRect(margin + 6, etY, expColW - 12, 7.8, 2.2, 2.2, 'F');
   doc.setFont('helvetica', 'bold');
-  doc.setFontSize(6.6);
+  doc.setFontSize(6.7);
   doc.setTextColor(...P.white);
-  doc.text('CONCEPTO Y NOTA', expX + 10, vTblY + 4.9);
-  doc.text('RESPONSABLE', expX + 70, vTblY + 4.9);
-  doc.text('FECHA', expX + 102, vTblY + 4.9, { align: 'center' });
-  doc.text('VALOR', expX + colRightW - 10, vTblY + 4.9, { align: 'right' });
+  doc.text('CONCEPTO Y SOPORTE', margin + 10, etY + 5);
+  doc.text('RESPONSABLE', margin + 78, etY + 5);
+  doc.text('FECHA', margin + 128, etY + 5, { align: 'center' });
+  doc.text('VALOR (COP)', margin + expColW - 10, etY + 5, { align: 'right' });
 
   if (input.expenses.length === 0) {
     doc.setFont('helvetica', 'normal');
     doc.setFontSize(8.5);
     doc.setTextColor(...P.inkSecondary);
     doc.text(
-      `Sin gastos operativos registrados en ${input.monthLabel}.`,
-      expX + colRightW / 2,
-      vTblY + 26,
+      `Sin gastos operativos registrados en ${input.monthLabel}. El 100% de ingresos pasó a utilidad operativa.`,
+      margin + expColW / 2,
+      etY + 34,
       { align: 'center' }
     );
   } else {
-    let ey = vTblY + 11;
-    input.expenses.slice(0, 10).forEach((exp, idx) => {
+    let ey = etY + 10.8;
+    input.expenses.slice(0, 5).forEach((exp, idx) => {
       if (idx % 2 === 1) {
         doc.setFillColor(...P.surface);
-        doc.roundedRect(expX + 6, ey - 4.2, colRightW - 12, 11, 1.5, 1.5, 'F');
+        doc.roundedRect(margin + 6, ey - 3.9, expColW - 12, 10.4, 1.8, 1.8, 'F');
       }
 
       doc.setFont('helvetica', 'bold');
-      doc.setFontSize(7.6);
+      doc.setFontSize(7.9);
       doc.setTextColor(...P.black);
-      doc.text(truncateToWidth(doc, exp.title, 54), expX + 10, ey + 0.5);
+      doc.text(truncateToWidth(doc, exp.title, 62), margin + 10, ey + 0.3);
 
       doc.setFont('helvetica', 'normal');
-      doc.setFontSize(6.4);
+      doc.setFontSize(6.3);
       doc.setTextColor(...P.inkMuted);
-      const metaLine = [exp.categoryLabel, exp.notes].filter(Boolean).join(' · ');
-      doc.text(truncateToWidth(doc, metaLine, 54), expX + 10, ey + 4.7);
+      const sub = [exp.categoryLabel, exp.notes].filter(Boolean).join(' · ');
+      doc.text(truncateToWidth(doc, sub, 62), margin + 10, ey + 4.4);
 
+      // Responsable con espacio amplio (78..115 = 37 mm!) -> cero solape con Fecha (128)
       doc.setFont('helvetica', 'normal');
-      doc.setFontSize(7.2);
+      doc.setFontSize(7.4);
       doc.setTextColor(...P.inkSecondary);
-      doc.text(truncateToWidth(doc, exp.payerName, 26), expX + 70, ey + 1.8);
+      doc.text(truncateToWidth(doc, exp.payerName, 36), margin + 78, ey + 1.8);
 
-      doc.setFontSize(7);
-      doc.text(exp.date, expX + 102, ey + 1.8, { align: 'center' });
+      doc.setFontSize(7.2);
+      doc.text(exp.date, margin + 128, ey + 1.8, { align: 'center' });
 
+      // Valor EXACTO en COP (nunca abreviado!)
       doc.setFont('helvetica', 'bold');
-      doc.setFontSize(7.6);
+      doc.setFontSize(7.9);
       doc.setTextColor(...P.black);
-      doc.text(formatCompactCOP(exp.amount), expX + colRightW - 10, ey + 1.8, { align: 'right' });
+      doc.text(formatCOP(exp.amount), margin + expColW - 10, ey + 1.8, { align: 'right' });
 
-      ey += 11.8;
+      ey += 10.8;
     });
   }
 
-  // Bloque inferior de totales por responsable + Total Gastos
-  const totBoxY = s2Y + s2H - 16;
+  const totEY = p3Y + topRowH - 12.8;
   doc.setFillColor(...P.black);
-  doc.roundedRect(expX + 6, totBoxY, colRightW - 12, 9.5, 2.2, 2.2, 'F');
+  doc.roundedRect(margin + 6, totEY, expColW - 12, 8.6, 2.2, 2.2, 'F');
   doc.setFont('helvetica', 'bold');
   doc.setFontSize(7.8);
   doc.setTextColor(...P.white);
-  doc.text(`TOTAL GASTOS · ${input.monthLabel.toUpperCase()}`, expX + 10, totBoxY + 6);
+  doc.text(`TOTAL GASTOS OPERATIVOS · ${input.monthLabel.toUpperCase()}`, margin + 10, totEY + 5.6);
   doc.setTextColor(...P.lime);
-  doc.text(formatCOP(input.totalExpenses), expX + colRightW - 10, totBoxY + 6, { align: 'right' });
+  doc.text(formatCOP(input.totalExpenses), margin + expColW - 10, totEY + 5.6, { align: 'right' });
 
-  // Footers en todas las páginas
+  // DERECHA SUPERIOR: DESGLOSE POR RESPONSABLE Y CATEGORÍA
+  const sX = margin + expColW + gap;
+  doc.setFillColor(...P.white);
+  doc.setDrawColor(...P.border);
+  doc.setLineWidth(0.3);
+  doc.roundedRect(sX, p3Y, sideColW, topRowH, radius, radius, 'FD');
+
+  doc.setFont('helvetica', 'bold');
+  doc.setFontSize(9.5);
+  doc.setTextColor(...P.black);
+  doc.text('Desglose de Egresos', sX + 7, p3Y + 9.5);
+
+  // Por Responsable de Pago
+  doc.setFont('helvetica', 'bold');
+  doc.setFontSize(6.6);
+  doc.setTextColor(...P.inkMuted);
+  doc.text('POR RESPONSABLE DE PAGO', sX + 7, p3Y + 17);
+
+  const payerTotals = new Map<string, number>();
+  for (const exp of input.expenses) {
+    const nm = exp.payerName || 'Sin asignar';
+    payerTotals.set(nm, (payerTotals.get(nm) || 0) + exp.amount);
+  }
+  const payerList = Array.from(payerTotals.entries())
+    .map(([name, amount]) => ({ name, amount }))
+    .sort((a, b) => b.amount - a.amount)
+    .slice(0, 3);
+
+  let py = p3Y + 23;
+  if (payerList.length === 0) {
+    doc.setFont('helvetica', 'normal');
+    doc.setFontSize(7.5);
+    doc.setTextColor(...P.inkMuted);
+    doc.text('Sin desembolsos en el periodo', sX + 7, py);
+  } else {
+    payerList.forEach((p, idx) => {
+      const pct = input.totalExpenses > 0 ? Math.round((p.amount / input.totalExpenses) * 100) : 0;
+      doc.setFont('helvetica', 'bold');
+      doc.setFontSize(7.5);
+      doc.setTextColor(...P.black);
+      doc.text(truncateToWidth(doc, p.name, 42), sX + 7, py);
+      doc.text(`${formatCOP(p.amount)} (${pct}%)`, sX + sideColW - 7, py, { align: 'right' });
+
+      const bw = sideColW - 14;
+      doc.setFillColor(...P.surface);
+      doc.roundedRect(sX + 7, py + 2.2, bw, 2.8, 1.4, 1.4, 'F');
+      const col = idx === 0 ? P.lavender : P.electric;
+      doc.setFillColor(col[0], col[1], col[2]);
+      doc.roundedRect(sX + 7, py + 2.2, Math.max(3, (bw * pct) / 100), 2.8, 1.4, 1.4, 'F');
+      py += 10.2;
+    });
+  }
+
+  // Por Categoría Contable
+  const catStartY = p3Y + 53;
+  doc.setFont('helvetica', 'bold');
+  doc.setFontSize(6.6);
+  doc.setTextColor(...P.inkMuted);
+  doc.text('POR CATEGORÍA CONTABLE', sX + 7, catStartY);
+
+  const catTotals = new Map<string, number>();
+  for (const exp of input.expenses) {
+    catTotals.set(exp.categoryLabel, (catTotals.get(exp.categoryLabel) || 0) + exp.amount);
+  }
+  const catList = Array.from(catTotals.entries())
+    .map(([label, amount]) => ({ label, amount }))
+    .sort((a, b) => b.amount - a.amount)
+    .slice(0, 3);
+
+  let catY = catStartY + 6;
+  if (catList.length === 0) {
+    doc.setFont('helvetica', 'normal');
+    doc.setFontSize(7.5);
+    doc.setTextColor(...P.inkMuted);
+    doc.text('Sin categorías activas', sX + 7, catY);
+  } else {
+    catList.forEach((c, idx) => {
+      const pct = input.totalExpenses > 0 ? Math.round((c.amount / input.totalExpenses) * 100) : 0;
+      doc.setFont('helvetica', 'bold');
+      doc.setFontSize(7.5);
+      doc.setTextColor(...P.black);
+      doc.text(truncateToWidth(doc, c.label, 42), sX + 7, catY);
+      doc.text(`${formatCOP(c.amount)} (${pct}%)`, sX + sideColW - 7, catY, { align: 'right' });
+
+      const bw = sideColW - 14;
+      doc.setFillColor(...P.surface);
+      doc.roundedRect(sX + 7, catY + 2.2, bw, 2.8, 1.4, 1.4, 'F');
+      const col = idx === 0 ? P.electric : idx === 1 ? P.black : P.lavender;
+      doc.setFillColor(col[0], col[1], col[2]);
+      doc.roundedRect(sX + 7, catY + 2.2, Math.max(3, (bw * pct) / 100), 2.8, 1.4, 1.4, 'F');
+      catY += 10.2;
+    });
+  }
+
+  // ---- FILA INFERIOR: CONCLUSIÓN EJECUTIVA ESCRITA (Tarjeta Hero Negro + Verde Lima) ----
+  const concY = p3Y + topRowH + gap; // 117 mm
+  const concH = pageHeight - 16 - concY; // 77 mm
+  doc.setFillColor(...P.black);
+  doc.roundedRect(margin, concY, contentW, concH, radius, radius, 'F');
+
+  // Badge Verde Lima + Logo blanco sin deformación a la derecha
+  doc.setFillColor(...P.lime);
+  doc.roundedRect(margin + 8, concY + 7, 42, 5.8, 2.9, 2.9, 'F');
+  doc.setFont('helvetica', 'bold');
+  doc.setFontSize(6.8);
+  doc.setTextColor(...P.black);
+  doc.text('CONCLUSIÓN EJECUTIVA', margin + 29, concY + 10.9, { align: 'center' });
+
+  if (logoWhite) {
+    const lwH = 4.6;
+    const lwW = lwH * logoWhite.aspectRatio;
+    doc.addImage(logoWhite.dataUrl, 'PNG', margin + contentW - 8 - lwW, concY + 7.4, lwW, lwH);
+  }
+
+  // Titular escrito claro
+  doc.setFont('helvetica', 'bold');
+  doc.setFontSize(10.5);
+  doc.setTextColor(...P.white);
+  const headLines = doc.splitTextToSize(conclusion.headline, contentW - 16).slice(0, 2);
+  doc.text(headLines, margin + 8, concY + 19.5);
+
+  // 3 columnas limpias con explicación textual (1. Crecimiento · 2. Eficiencia y Vasijas · 3. Acción recomendada)
+  const colY = concY + (headLines.length > 1 ? 30 : 26.5);
+  const colH = concY + concH - colY - 6;
+  const colW = (contentW - 16 - gap * 2) / 3;
+
+  const blocks: Array<{
+    title: string;
+    accent: readonly [number, number, number];
+    body: string;
+  }> = [
+    { title: '1. CRECIMIENTO Y TENDENCIA', accent: P.electric, body: conclusion.growthParagraph },
+    { title: '2. GASTOS Y VASIJAS', accent: P.lavender, body: conclusion.efficiencyParagraph },
+    { title: '3. SIGUIENTE PASO RECOMENDADO', accent: P.lime, body: conclusion.actionParagraph },
+  ];
+
+  blocks.forEach((b, idx) => {
+    const bx = margin + 8 + idx * (colW + gap);
+    doc.setFillColor(...P.blackCard);
+    doc.roundedRect(bx, colY, colW, colH, 3, 3, 'F');
+
+    doc.setFont('helvetica', 'bold');
+    doc.setFontSize(6.6);
+    doc.setTextColor(b.accent[0], b.accent[1], b.accent[2]);
+    doc.text(b.title, bx + 5, colY + 6.2);
+
+    doc.setFont('helvetica', 'normal');
+    doc.setFontSize(7.1);
+    doc.setTextColor(232, 235, 242);
+    const wrapped = doc.splitTextToSize(b.body, colW - 10).slice(0, 7);
+    doc.text(wrapped, bx + 5, colY + 11.2, { lineHeightFactor: 1.32 });
+  });
+
+  // Footers numerados en las 3 páginas
   const totalPages = doc.getNumberOfPages();
   for (let i = 1; i <= totalPages; i++) {
     doc.setPage(i);

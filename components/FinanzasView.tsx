@@ -1195,10 +1195,48 @@ export function FinanzasView() {
                 aria-label="Opciones de exportación financiera"
                 className="absolute right-0 top-full mt-2 z-50 w-80 rounded-[24px] p-2 bg-white/95 dark:bg-[#1A1A22]/95 backdrop-blur-2xl border border-[#DFDEDE] dark:border-white/15 shadow-[0_24px_60px_rgba(19,19,20,0.18)] dark:shadow-[0_24px_60px_rgba(0,0,0,0.72)] animate-in fade-in-0 zoom-in-95 duration-150 space-y-1.5"
               >
-                <div className="px-3 pt-1.5 pb-1 flex items-center justify-between">
-                  <span className="text-[10px] font-bold uppercase tracking-wider text-neutral-400">
-                    Exportar · {activeMonth.label}
-                  </span>
+                <div className="px-2.5 pt-1.5 pb-1.5 space-y-2 border-b border-[#DFDEDE]/70 dark:border-white/10">
+                  <div className="flex items-center justify-between">
+                    <span className="text-[10px] font-bold uppercase tracking-wider text-neutral-400">
+                      Mes del informe
+                    </span>
+                    {safeMonthIndex > 0 && (
+                      <button
+                        type="button"
+                        onClick={() => setActiveMonthIndex(0)}
+                        className="text-[10px] font-bold text-[#067EFC] hover:underline cursor-pointer"
+                      >
+                        Mes actual
+                      </button>
+                    )}
+                  </div>
+                  <div className="flex items-center justify-between gap-1.5 px-1.5 py-1 rounded-full bg-[#F5F5F7] dark:bg-white/[0.06] border border-[#DFDEDE]/80 dark:border-white/10">
+                    <button
+                      type="button"
+                      onClick={() =>
+                        setActiveMonthIndex((i) => Math.min(monthlyList.length - 1, i + 1))
+                      }
+                      disabled={safeMonthIndex >= monthlyList.length - 1}
+                      className="w-6 h-6 rounded-full flex items-center justify-center text-[#131314] dark:text-white hover:bg-white dark:hover:bg-white/10 disabled:opacity-30 disabled:cursor-not-allowed transition-colors cursor-pointer"
+                      title="Mes anterior"
+                      aria-label="Cambiar al mes anterior"
+                    >
+                      <ChevronLeft className="w-3.5 h-3.5 stroke-[2.2]" aria-hidden="true" />
+                    </button>
+                    <span className="text-xs font-bold text-[#131314] dark:text-white truncate">
+                      {activeMonth.label}
+                    </span>
+                    <button
+                      type="button"
+                      onClick={() => setActiveMonthIndex((i) => Math.max(0, i - 1))}
+                      disabled={safeMonthIndex <= 0}
+                      className="w-6 h-6 rounded-full flex items-center justify-center text-[#131314] dark:text-white hover:bg-white dark:hover:bg-white/10 disabled:opacity-30 disabled:cursor-not-allowed transition-colors cursor-pointer"
+                      title="Mes siguiente"
+                      aria-label="Cambiar al mes siguiente"
+                    >
+                      <ChevronRight className="w-3.5 h-3.5 stroke-[2.2]" aria-hidden="true" />
+                    </button>
+                  </div>
                 </div>
 
                 {/* Opción 1: Informe Ejecutivo PDF (Apple Keynote Bento) */}
@@ -1221,7 +1259,7 @@ export function FinanzasView() {
                       </span>
                     </div>
                     <p className="text-[11px] text-white/70 mt-0.5 leading-snug">
-                      Presentación Apple Keynote Bento con anillo, P&G, Vasijas y libro de gastos.
+                      3 páginas Apple Keynote: crecimiento mes a mes, anillo, P&G, Vasijas y conclusión escrita.
                     </p>
                   </div>
                 </button>
@@ -1246,7 +1284,7 @@ export function FinanzasView() {
                       </span>
                     </div>
                     <p className="text-[11px] text-neutral-500 dark:text-neutral-400 mt-0.5 leading-snug">
-                      3 hojas limpias con fondos blancos, gráficas HD y fórmulas en vivo.
+                      3 hojas con fondos blancos, gráfica de crecimiento HD, fórmulas en vivo y conclusión.
                     </p>
                   </div>
                 </button>
