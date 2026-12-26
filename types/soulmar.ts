@@ -209,6 +209,9 @@ export interface FinanceExpense {
   date: string; // YYYY-MM-DD (America/Bogota)
   notes?: string;
   isRecurring?: boolean;
+  isSubscription?: boolean;
+  subscriptionStartDate?: string; // YYYY-MM-DD (inicio de activación de la suscripción de app)
+  subscriptionEndDate?: string; // YYYY-MM-DD (fecha de vencimiento de la suscripción de app)
   membershipCancelled?: boolean;
   membershipCancelledAt?: string;
   paidBy?: string; // ID del perfil responsable de pagar ('rich-moshe' | 'mariana-caicedo')

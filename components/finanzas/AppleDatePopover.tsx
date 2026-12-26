@@ -9,9 +9,13 @@ import { formatShortDate } from './utils';
 export function AppleDatePopover({
   value,
   onChange,
+  align = 'right',
+  presets,
 }: {
   value: string;
   onChange: (ymd: string) => void;
+  align?: 'left' | 'right';
+  presets?: Array<{ label: string; ymd: string }>;
 }) {
   const [isOpen, setIsOpen] = useState(false);
   const containerRef = useRef<HTMLDivElement>(null);
@@ -92,36 +96,34 @@ export function AppleDatePopover({
       </button>
 
       {isOpen && (
-        <div className="absolute right-0 bottom-full mb-2 z-[70] w-[276px] rounded-[24px] p-3.5 bg-white/95 dark:bg-[#1C1C22]/95 backdrop-blur-2xl border border-[#DFDEDE] dark:border-white/15 shadow-[0_24px_60px_rgba(19,19,20,0.22)] dark:shadow-[0_24px_60px_rgba(0,0,0,0.75)] animate-in fade-in-0 zoom-in-95 duration-150 space-y-3">
+        <div
+          className={`absolute ${
+            align === 'left' ? 'left-0' : 'right-0'
+          } bottom-full mb-2 z-[70] w-[276px] rounded-[24px] p-3.5 bg-white/95 dark:bg-[#1C1C22]/95 backdrop-blur-2xl border border-[#DFDEDE] dark:border-white/15 shadow-[0_24px_60px_rgba(19,19,20,0.22)] dark:shadow-[0_24px_60px_rgba(0,0,0,0.75)] animate-in fade-in-0 zoom-in-95 duration-150 space-y-3`}
+        >
           <div className="flex items-center gap-1.5">
-            <button
-              type="button"
-              onClick={() => {
-                onChange(todayYmd);
-                setIsOpen(false);
-              }}
-              className={`flex-1 py-1.5 rounded-full text-xs font-semibold transition-all cursor-pointer ${
-                value === todayYmd
-                  ? 'bg-[#131314] text-white dark:bg-[#FFFFFF] dark:text-[#131314]'
-                  : 'bg-[#F5F5F7] dark:bg-white/[0.06] text-[#131314] dark:text-neutral-200 hover:bg-[#DFDEDE]/60 dark:hover:bg-white/12'
-              }`}
-            >
-              Hoy
-            </button>
-            <button
-              type="button"
-              onClick={() => {
-                onChange(yesterdayYmd);
-                setIsOpen(false);
-              }}
-              className={`flex-1 py-1.5 rounded-full text-xs font-semibold transition-all cursor-pointer ${
-                value === yesterdayYmd
-                  ? 'bg-[#131314] text-white dark:bg-[#FFFFFF] dark:text-[#131314]'
-                  : 'bg-[#F5F5F7] dark:bg-white/[0.06] text-[#131314] dark:text-neutral-200 hover:bg-[#DFDEDE]/60 dark:hover:bg-white/12'
-              }`}
-            >
-              Ayer
-            </button>
+            {(
+              presets || [
+                { label: 'Hoy', ymd: todayYmd },
+                { label: 'Ayer', ymd: yesterdayYmd },
+              ]
+            ).map((preset) => (
+              <button
+                key={preset.label}
+                type="button"
+                onClick={() => {
+                  onChange(preset.ymd);
+                  setIsOpen(false);
+                }}
+                className={`flex-1 py-1.5 rounded-full text-xs font-semibold transition-all cursor-pointer ${
+                  value === preset.ymd
+                    ? 'bg-[#131314] text-white dark:bg-[#FFFFFF] dark:text-[#131314]'
+                    : 'bg-[#F5F5F7] dark:bg-white/[0.06] text-[#131314] dark:text-neutral-200 hover:bg-[#DFDEDE]/60 dark:hover:bg-white/12'
+                }`}
+              >
+                {preset.label}
+              </button>
+            ))}
           </div>
 
           <div className="flex items-center justify-between px-1">

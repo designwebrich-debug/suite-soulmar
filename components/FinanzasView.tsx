@@ -51,6 +51,7 @@ import {
   Loader2,
   Presentation,
   Ban,
+  CalendarRange,
 } from 'lucide-react';
 import {
   downloadSoulmarFinanceExcel,
@@ -75,6 +76,8 @@ import {
   formatCOP,
   formatThousands,
   formatShortDate,
+  addMonthsYmd,
+  diffDaysYmd,
   renderVasijaIcon,
   isLightHex,
   formatGoalDuration,
@@ -158,6 +161,9 @@ export function FinanzasView() {
   const [eDate, setEDate] = useState(getBogotaDateString());
   const [eNotes, setENotes] = useState('');
   const [eRecurring, setERecurring] = useState(false);
+  const [eIsSubscription, setEIsSubscription] = useState(false);
+  const [eSubStartDate, setESubStartDate] = useState(getBogotaDateString());
+  const [eSubEndDate, setESubEndDate] = useState(() => addMonthsYmd(getBogotaDateString(), 1));
   const [eMembershipCancelled, setEMembershipCancelled] = useState(false);
   const [ePaidBy, setEPaidBy] = useState<string>(currentUser?.id || 'rich-moshe');
   const [eError, setEError] = useState<string | null>(null);
@@ -701,9 +707,13 @@ export function FinanzasView() {
     setEAmount('');
     setECategory('operacion');
     const today = getBogotaDateString();
-    setEDate(today.startsWith(activeMonthKey) ? today : `${activeMonthKey}-01`);
+    const initialDate = today.startsWith(activeMonthKey) ? today : `${activeMonthKey}-01`;
+    setEDate(initialDate);
     setENotes('');
     setERecurring(false);
+    setEIsSubscription(false);
+    setESubStartDate(initialDate);
+    setESubEndDate(addMonthsYmd(initialDate, 1));
     setEMembershipCancelled(false);
     setEPaidBy(currentUser?.id || profiles[0]?.id || 'rich-moshe');
     setEError(null);
@@ -719,6 +729,13 @@ export function FinanzasView() {
     setEDate(exp.date);
     setENotes(exp.notes || '');
     setERecurring(Boolean(exp.isRecurring));
+    const hasSub = Boolean(
+      exp.isSubscription || exp.subscriptionStartDate || exp.subscriptionEndDate
+    );
+    const baseStart = exp.subscriptionStartDate || exp.date;
+    setEIsSubscription(hasSub);
+    setESubStartDate(baseStart);
+    setESubEndDate(exp.subscriptionEndDate || addMonthsYmd(baseStart, 1));
     setEMembershipCancelled(Boolean(exp.membershipCancelled));
     setEPaidBy(exp.paidBy || exp.createdBy || currentUser?.id || 'rich-moshe');
     setEError(null);
@@ -739,6 +756,10 @@ export function FinanzasView() {
       setEError('Ingresa un valor mayor a $0 COP.');
       return;
     }
+    if (eIsSubscription && eSubStartDate && eSubEndDate && eSubEndDate < eSubStartDate) {
+      setEError('La fecha de vencimiento no puede ser anterior al inicio de la suscripción.');
+      return;
+    }
     if (editingExpense) {
       updateFinanceExpense(editingExpense.id, {
         title: cleanTitle,
@@ -747,6 +768,9 @@ export function FinanzasView() {
         date: eDate,
         notes: eNotes,
         isRecurring: eMembershipCancelled ? false : eRecurring,
+        isSubscription: eIsSubscription,
+        subscriptionStartDate: eIsSubscription ? eSubStartDate : undefined,
+        subscriptionEndDate: eIsSubscription ? eSubEndDate : undefined,
         membershipCancelled: eMembershipCancelled,
         paidBy: ePaidBy,
       });
@@ -758,6 +782,9 @@ export function FinanzasView() {
         date: eDate,
         notes: eNotes,
         isRecurring: eMembershipCancelled ? false : eRecurring,
+        isSubscription: eIsSubscription,
+        subscriptionStartDate: eIsSubscription ? eSubStartDate : undefined,
+        subscriptionEndDate: eIsSubscription ? eSubEndDate : undefined,
         membershipCancelled: eMembershipCancelled,
         paidBy: ePaidBy,
       });
@@ -810,6 +837,9 @@ export function FinanzasView() {
         date: defaultDate,
         notes: tpl.notes,
         isRecurring: true,
+        isSubscription: Boolean(tpl.isSubscription),
+        subscriptionStartDate: tpl.isSubscription ? defaultDate : undefined,
+        subscriptionEndDate: tpl.isSubscription ? addMonthsYmd(defaultDate, 1) : undefined,
         paidBy: tpl.paidBy || tpl.createdBy,
       });
     });
@@ -2476,6 +2506,63 @@ export function FinanzasView() {
                                     </>
                                   )}
                                 </div>
+                                {exp.isSubscription &&
+                                  (exp.subscriptionStartDate || exp.subscriptionEndDate) && (() => {
+                                    const todayYmd = getBogotaDateString();
+                                    const endYmd = exp.subscriptionEndDate;
+                                    const daysLeft = endYmd ? diffDaysYmd(todayYmd, endYmd) : null;
+                                    const isExpired = daysLeft !== null && daysLeft < 0;
+                                    const isExpiringSoon =
+                                      daysLeft !== null && daysLeft >= 0 && daysLeft <= 7;
+                                    return (
+                                      <div className="flex items-center gap-1.5 flex-wrap mt-1.5 text-[10px]">
+                                        <span
+                                          className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-full font-medium tabular-nums border ${
+                                            isCancelled
+                                              ? 'bg-rose-500/[0.06] dark:bg-rose-500/10 text-rose-700/80 dark:text-rose-300/80 border-rose-200/70 dark:border-rose-500/20'
+                                              : 'bg-[#F5F5F7] dark:bg-white/[0.06] text-neutral-600 dark:text-neutral-300 border-black/[0.05] dark:border-white/10'
+                                          }`}
+                                        >
+                                          <CalendarRange
+                                            className={`w-2.5 h-2.5 shrink-0 ${
+                                              isCancelled ? 'text-rose-500' : 'text-[#8DA9C3]'
+                                            }`}
+                                            aria-hidden="true"
+                                          />
+                                          {exp.subscriptionStartDate && (
+                                            <span>Inicio {formatShortDate(exp.subscriptionStartDate)}</span>
+                                          )}
+                                          {exp.subscriptionStartDate && exp.subscriptionEndDate && (
+                                            <span aria-hidden="true" className="opacity-50">
+                                              →
+                                            </span>
+                                          )}
+                                          {exp.subscriptionEndDate && (
+                                            <span>Vence {formatShortDate(exp.subscriptionEndDate)}</span>
+                                          )}
+                                        </span>
+                                        {!isCancelled && endYmd && (
+                                          <span
+                                            className={`inline-flex items-center px-2 py-0.5 rounded-full font-semibold ${
+                                              isExpired
+                                                ? 'bg-rose-500/12 text-rose-600 dark:text-rose-300'
+                                                : isExpiringSoon
+                                                ? 'bg-[#FFC876]/30 text-[#7A4F0B] dark:text-[#FFC876]'
+                                                : 'bg-[#8DA9C3]/18 text-[#233B54] dark:text-[#C5D8EB]'
+                                            }`}
+                                          >
+                                            {isExpired
+                                              ? 'Vencida'
+                                              : daysLeft === 0
+                                              ? 'Vence hoy'
+                                              : isExpiringSoon
+                                              ? `Vence en ${daysLeft} ${daysLeft === 1 ? 'día' : 'días'}`
+                                              : 'Vigente'}
+                                          </span>
+                                        )}
+                                      </div>
+                                    );
+                                  })()}
                               </div>
                             </div>
 
@@ -3547,12 +3634,12 @@ export function FinanzasView() {
           role="dialog"
           aria-modal="true"
           aria-labelledby="expense-modal-title"
-          className="fixed inset-0 m-0 z-[80] flex items-center justify-center p-4 bg-[#131314]/55 dark:bg-black/75 backdrop-blur-md animate-in fade-in duration-150"
+          className="fixed inset-0 m-0 z-[80] flex items-start sm:items-center justify-center p-4 py-6 overflow-y-auto bg-[#131314]/55 dark:bg-black/75 backdrop-blur-md animate-in fade-in duration-150"
           onClick={(e) => {
             if (e.target === e.currentTarget) setIsExpenseModalOpen(false);
           }}
         >
-          <div className="w-full max-w-lg bg-white/95 dark:bg-[#1C1C22]/95 backdrop-blur-2xl rounded-[30px] border border-[#DFDEDE] dark:border-white/15 shadow-[0_32px_80px_rgba(19,19,20,0.28)] overflow-visible max-h-[92vh] flex flex-col animate-in zoom-in-95 duration-150">
+          <div className="my-auto w-full max-w-lg bg-white/95 dark:bg-[#1C1C22]/95 backdrop-blur-2xl rounded-[30px] border border-[#DFDEDE] dark:border-white/15 shadow-[0_32px_80px_rgba(19,19,20,0.28)] overflow-visible flex flex-col animate-in zoom-in-95 duration-150">
             <div className="px-6 py-4 border-b border-[#DFDEDE]/60 dark:border-white/10 flex items-center justify-between">
               <div>
                 <h3
@@ -3749,6 +3836,99 @@ export function FinanzasView() {
                     );
                   })}
                 </div>
+              </div>
+
+              {/* Switch iOS: Suscripción de app (exclusivo para apps con inicio y vencimiento) */}
+              <div
+                className={`p-3.5 rounded-2xl border transition-colors space-y-3 ${
+                  eIsSubscription
+                    ? 'bg-[#8DA9C3]/[0.09] dark:bg-[#8DA9C3]/[0.09] border-[#8DA9C3]/45 dark:border-[#8DA9C3]/35'
+                    : 'bg-[#F5F5F7] dark:bg-white/[0.04] border-[#DFDEDE]/70 dark:border-white/10'
+                }`}
+              >
+                <div className="flex items-center justify-between gap-3">
+                  <div className="flex items-center gap-2.5 min-w-0">
+                    <div
+                      className={`w-8 h-8 rounded-xl flex items-center justify-center shrink-0 transition-colors ${
+                        eIsSubscription
+                          ? 'bg-[#8DA9C3]/25 text-[#233B54] dark:text-[#C5D8EB]'
+                          : 'bg-black/[0.04] dark:bg-white/[0.06] text-neutral-400 dark:text-neutral-500'
+                      }`}
+                    >
+                      <CalendarRange className="w-4 h-4" aria-hidden="true" />
+                    </div>
+                    <div className="min-w-0">
+                      <span className="text-xs font-semibold text-[#131314] dark:text-white block">
+                        Suscripción de app
+                      </span>
+                      <span className="text-[11px] text-neutral-400 block truncate">
+                        {eIsSubscription
+                          ? 'Registra fecha de activación y vencimiento'
+                          : 'Actívalo solo si es una app con fecha de vencimiento'}
+                      </span>
+                    </div>
+                  </div>
+                  <button
+                    type="button"
+                    role="switch"
+                    aria-checked={eIsSubscription}
+                    aria-label="Activar fechas de suscripción de app"
+                    onClick={() => {
+                      const next = !eIsSubscription;
+                      setEIsSubscription(next);
+                      if (next) {
+                        const start = eSubStartDate || eDate || getBogotaDateString();
+                        setESubStartDate(start);
+                        if (!eSubEndDate || eSubEndDate < start) {
+                          setESubEndDate(addMonthsYmd(start, 1));
+                        }
+                      }
+                    }}
+                    className={`w-11 h-6 rounded-full p-0.5 transition-colors cursor-pointer shrink-0 ${
+                      eIsSubscription ? 'bg-[#8DA9C3]' : 'bg-[#DFDEDE] dark:bg-white/20'
+                    }`}
+                  >
+                    <span
+                      className={`block w-5 h-5 rounded-full bg-[#FFFFFF] shadow-xs transition-transform ${
+                        eIsSubscription ? 'translate-x-5' : 'translate-x-0'
+                      }`}
+                    />
+                  </button>
+                </div>
+
+                {eIsSubscription && (
+                  <div className="pt-2.5 border-t border-black/[0.06] dark:border-white/10 grid grid-cols-1 sm:grid-cols-2 gap-3 animate-in fade-in duration-150">
+                    <div>
+                      <span className="text-[11px] font-semibold text-[#131314] dark:text-neutral-200 block mb-1.5">
+                        Inicio de suscripción
+                      </span>
+                      <AppleDatePopover
+                        value={eSubStartDate}
+                        align="left"
+                        onChange={(nextStart) => {
+                          setESubStartDate(nextStart);
+                          if (!eSubEndDate || eSubEndDate < nextStart) {
+                            setESubEndDate(addMonthsYmd(nextStart, 1));
+                          }
+                        }}
+                      />
+                    </div>
+                    <div>
+                      <span className="text-[11px] font-semibold text-[#131314] dark:text-neutral-200 block mb-1.5">
+                        Fecha de vencimiento
+                      </span>
+                      <AppleDatePopover
+                        value={eSubEndDate}
+                        align="right"
+                        presets={[
+                          { label: '+1 mes', ymd: addMonthsYmd(eSubStartDate, 1) },
+                          { label: '+1 año', ymd: addMonthsYmd(eSubStartDate, 12) },
+                        ]}
+                        onChange={setESubEndDate}
+                      />
+                    </div>
+                  </div>
+                )}
               </div>
 
               {/* Switch iOS: Gasto fijo mensual */}

@@ -215,6 +215,7 @@ export function useFinanceStore(params: {
   const addFinanceExpense = useCallback(
     (data: Omit<FinanceExpense, 'id' | 'createdBy' | 'createdAt'>) => {
       const isCancelled = Boolean(data.membershipCancelled);
+      const isSub = Boolean(data.isSubscription);
       const newExpense: FinanceExpense = {
         id: `gasto-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
         title: data.title.trim(),
@@ -223,6 +224,9 @@ export function useFinanceStore(params: {
         date: data.date || getBogotaDateString(),
         notes: data.notes?.trim() || '',
         isRecurring: isCancelled ? false : Boolean(data.isRecurring),
+        isSubscription: isSub,
+        subscriptionStartDate: isSub ? data.subscriptionStartDate || undefined : undefined,
+        subscriptionEndDate: isSub ? data.subscriptionEndDate || undefined : undefined,
         membershipCancelled: isCancelled,
         membershipCancelledAt: isCancelled
           ? data.membershipCancelledAt || new Date().toISOString()
@@ -254,6 +258,10 @@ export function useFinanceStore(params: {
             updates.membershipCancelled !== undefined
               ? Boolean(updates.membershipCancelled)
               : prevCancelled;
+          const nextIsSub =
+            updates.isSubscription !== undefined
+              ? Boolean(updates.isSubscription)
+              : Boolean(e.isSubscription);
 
           if (!prevCancelled && nextCancelled) {
             toastLabel = `Membresía cancelada: "${nextTitle}"`;
@@ -275,6 +283,17 @@ export function useFinanceStore(params: {
               : updates.isRecurring !== undefined
               ? Boolean(updates.isRecurring)
               : e.isRecurring,
+            isSubscription: nextIsSub,
+            subscriptionStartDate: nextIsSub
+              ? updates.subscriptionStartDate !== undefined
+                ? updates.subscriptionStartDate || undefined
+                : e.subscriptionStartDate
+              : undefined,
+            subscriptionEndDate: nextIsSub
+              ? updates.subscriptionEndDate !== undefined
+                ? updates.subscriptionEndDate || undefined
+                : e.subscriptionEndDate
+              : undefined,
             membershipCancelled: nextCancelled,
             membershipCancelledAt: nextCancelled
               ? updates.membershipCancelledAt || e.membershipCancelledAt || new Date().toISOString()

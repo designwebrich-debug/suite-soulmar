@@ -34,6 +34,27 @@ export const formatShortDate = (ymd: string): string => {
   }).format(d);
 };
 
+export const addMonthsYmd = (ymd: string, months: number): string => {
+  const parts = (ymd || '').split('-').map(Number);
+  if (parts.length !== 3 || parts.some((n) => !Number.isFinite(n))) return ymd;
+  const [y, m, d] = parts;
+  const targetMonthIndex = m - 1 + months;
+  const targetYear = y + Math.floor(targetMonthIndex / 12);
+  const normalizedMonth = ((targetMonthIndex % 12) + 12) % 12;
+  const lastDay = new Date(Date.UTC(targetYear, normalizedMonth + 1, 0)).getUTCDate();
+  const safeDay = Math.min(d, lastDay);
+  return `${targetYear}-${String(normalizedMonth + 1).padStart(2, '0')}-${String(safeDay).padStart(2, '0')}`;
+};
+
+export const diffDaysYmd = (fromYmd: string, toYmd: string): number => {
+  const p1 = (fromYmd || '').split('-').map(Number);
+  const p2 = (toYmd || '').split('-').map(Number);
+  if (p1.length !== 3 || p2.length !== 3) return 0;
+  const t1 = Date.UTC(p1[0], (p1[1] || 1) - 1, p1[2] || 1);
+  const t2 = Date.UTC(p2[0], (p2[1] || 1) - 1, p2[2] || 1);
+  return Math.round((t2 - t1) / 86400000);
+};
+
 export function renderVasijaIcon(iconId: FinanceVasijaIcon, className = 'w-5 h-5') {
   const found = VASIJA_ICON_LIST.find((i) => i.id === iconId);
   const Comp = found?.Icon || PiggyBank;

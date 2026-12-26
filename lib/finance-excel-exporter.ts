@@ -1816,7 +1816,11 @@ export async function buildSoulmarFinanceWorkbookBuffer(
       };
       wsExp.getCell(r, 8).alignment = { vertical: 'middle', horizontal: 'center' };
 
-      wsExp.getCell(r, 9).value = exp.notes || '';
+      const subRange =
+        exp.isSubscription && (exp.subscriptionStartDate || exp.subscriptionEndDate)
+          ? `Suscripción: ${exp.subscriptionStartDate || '—'} → ${exp.subscriptionEndDate || '—'}`
+          : '';
+      wsExp.getCell(r, 9).value = [subRange, exp.notes || ''].filter(Boolean).join(' · ');
       wsExp.getCell(r, 9).font = { name: FONT_FAMILY, size: 9, color: { argb: C.textSec } };
       wsExp.getCell(r, 9).alignment = { vertical: 'middle', horizontal: 'left' };
 
