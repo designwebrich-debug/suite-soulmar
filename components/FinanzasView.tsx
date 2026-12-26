@@ -50,6 +50,7 @@ import {
   FileText,
   Loader2,
   Presentation,
+  Ban,
 } from 'lucide-react';
 import {
   downloadSoulmarFinanceExcel,
@@ -124,7 +125,9 @@ export function FinanzasView() {
   const [expenseCategoryFilter, setExpenseCategoryFilter] = useState<
     FinanceExpenseCategory | 'all'
   >('all');
-  const [expenseTypeFilter, setExpenseTypeFilter] = useState<'all' | 'recurring' | 'oneoff'>('all');
+  const [expenseTypeFilter, setExpenseTypeFilter] = useState<
+    'all' | 'recurring' | 'oneoff' | 'cancelled'
+  >('all');
   const [expenseSearch, setExpenseSearch] = useState('');
 
   // Vasija Modal State
@@ -155,6 +158,7 @@ export function FinanzasView() {
   const [eDate, setEDate] = useState(getBogotaDateString());
   const [eNotes, setENotes] = useState('');
   const [eRecurring, setERecurring] = useState(false);
+  const [eMembershipCancelled, setEMembershipCancelled] = useState(false);
   const [ePaidBy, setEPaidBy] = useState<string>(currentUser?.id || 'rich-moshe');
   const [eError, setEError] = useState<string | null>(null);
 
@@ -375,16 +379,23 @@ export function FinanzasView() {
       .sort((a, b) => b.date.localeCompare(a.date));
   }, [financeExpenses, activeMonthKey]);
 
+  const cancelledMonthExpensesCount = useMemo(
+    () => monthExpenses.filter((e) => Boolean(e.membershipCancelled)).length,
+    [monthExpenses]
+  );
+
   const filteredMonthExpenses = useMemo(() => {
     const q = expenseSearch.trim().toLowerCase();
     return monthExpenses.filter((e) => {
       if (expenseCategoryFilter !== 'all' && e.category !== expenseCategoryFilter) return false;
       if (expenseTypeFilter === 'recurring' && !e.isRecurring) return false;
-      if (expenseTypeFilter === 'oneoff' && e.isRecurring) return false;
+      if (expenseTypeFilter === 'oneoff' && (e.isRecurring || e.membershipCancelled)) return false;
+      if (expenseTypeFilter === 'cancelled' && !e.membershipCancelled) return false;
       if (q) {
         const payerName =
           profiles.find((p) => p.id === (e.paidBy || e.createdBy))?.name || '';
-        const hay = `${e.title} ${e.notes || ''} ${payerName}`.toLowerCase();
+        const statusText = e.membershipCancelled ? 'membresia cancelada servicio cancelado' : '';
+        const hay = `${e.title} ${e.notes || ''} ${payerName} ${statusText}`.toLowerCase();
         if (!hay.includes(q)) return false;
       }
       return true;
@@ -496,12 +507,17 @@ export function FinanzasView() {
     const existingKeys = new Set(
       monthExpenses.map((e) => `${e.title.toLowerCase()}|${e.category}`)
     );
+    const cancelledKeys = new Set(
+      financeExpenses
+        .filter((e) => Boolean(e.membershipCancelled))
+        .map((e) => `${e.title.toLowerCase()}|${e.category}`)
+    );
     const seen = new Set<string>();
     const list: FinanceExpense[] = [];
     for (const exp of financeExpenses) {
-      if (!exp.isRecurring || exp.date.startsWith(activeMonthKey)) continue;
+      if (!exp.isRecurring || exp.membershipCancelled || exp.date.startsWith(activeMonthKey)) continue;
       const key = `${exp.title.toLowerCase()}|${exp.category}`;
-      if (!existingKeys.has(key) && !seen.has(key)) {
+      if (!existingKeys.has(key) && !cancelledKeys.has(key) && !seen.has(key)) {
         seen.add(key);
         list.push(exp);
       }
@@ -688,6 +704,7 @@ export function FinanzasView() {
     setEDate(today.startsWith(activeMonthKey) ? today : `${activeMonthKey}-01`);
     setENotes('');
     setERecurring(false);
+    setEMembershipCancelled(false);
     setEPaidBy(currentUser?.id || profiles[0]?.id || 'rich-moshe');
     setEError(null);
     setOpenPopover(null);
@@ -702,6 +719,7 @@ export function FinanzasView() {
     setEDate(exp.date);
     setENotes(exp.notes || '');
     setERecurring(Boolean(exp.isRecurring));
+    setEMembershipCancelled(Boolean(exp.membershipCancelled));
     setEPaidBy(exp.paidBy || exp.createdBy || currentUser?.id || 'rich-moshe');
     setEError(null);
     setOpenPopover(null);
@@ -728,7 +746,8 @@ export function FinanzasView() {
         category: eCategory,
         date: eDate,
         notes: eNotes,
-        isRecurring: eRecurring,
+        isRecurring: eMembershipCancelled ? false : eRecurring,
+        membershipCancelled: eMembershipCancelled,
         paidBy: ePaidBy,
       });
     } else {
@@ -738,11 +757,34 @@ export function FinanzasView() {
         category: eCategory,
         date: eDate,
         notes: eNotes,
-        isRecurring: eRecurring,
+        isRecurring: eMembershipCancelled ? false : eRecurring,
+        membershipCancelled: eMembershipCancelled,
         paidBy: ePaidBy,
       });
     }
     setIsExpenseModalOpen(false);
+  };
+
+  const handleToggleMembershipCancelled = (exp: FinanceExpense) => {
+    if (exp.membershipCancelled) {
+      updateFinanceExpense(exp.id, { membershipCancelled: false });
+      return;
+    }
+    requestConfirm({
+      title: '¿Marcar membresía como cancelada?',
+      itemName: exp.title,
+      description:
+        'Este servicio quedará identificado en rojo como cancelado y no volverá a replicarse automáticamente en meses futuros.',
+      confirmLabel: 'Cancelar membresía',
+      cancelLabel: 'Mantener activa',
+      tone: 'danger',
+      onConfirm: () => {
+        updateFinanceExpense(exp.id, {
+          membershipCancelled: true,
+          isRecurring: false,
+        });
+      },
+    });
   };
 
   const handleDeleteExpense = (exp: FinanceExpense) => {
@@ -2290,7 +2332,7 @@ export function FinanzasView() {
                         )}
                       </div>
 
-                      {/* Control Segmentado Apple: Todos | Fijos | Puntuales */}
+                      {/* Control Segmentado Apple: Todos | Fijos | Puntuales | Canceladas */}
                       <div
                         role="tablist"
                         aria-label="Tipo de gasto"
@@ -2301,9 +2343,13 @@ export function FinanzasView() {
                             { id: 'all', label: 'Todos' },
                             { id: 'recurring', label: 'Fijos' },
                             { id: 'oneoff', label: 'Puntuales' },
+                            ...(cancelledMonthExpensesCount > 0 || expenseTypeFilter === 'cancelled'
+                              ? [{ id: 'cancelled', label: 'Canceladas' } as const]
+                              : []),
                           ] as const
                         ).map((tab) => {
                           const active = expenseTypeFilter === tab.id;
+                          const isCancelledTab = tab.id === 'cancelled';
                           return (
                             <button
                               key={tab.id}
@@ -2311,13 +2357,20 @@ export function FinanzasView() {
                               role="tab"
                               aria-selected={active}
                               onClick={() => setExpenseTypeFilter(tab.id)}
-                              className={`px-3 py-1 rounded-full text-[11px] font-semibold transition-all cursor-pointer ${
+                              className={`inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-[11px] font-semibold transition-all cursor-pointer ${
                                 active
-                                  ? 'bg-[#131314] text-white dark:bg-[#FFFFFF] dark:text-[#131314] shadow-2xs'
+                                  ? isCancelledTab
+                                    ? 'bg-rose-600 text-white shadow-2xs'
+                                    : 'bg-[#131314] text-white dark:bg-[#FFFFFF] dark:text-[#131314] shadow-2xs'
+                                  : isCancelledTab
+                                  ? 'text-rose-600 dark:text-rose-400 hover:bg-rose-50 dark:hover:bg-rose-500/10'
                                   : 'text-neutral-500 hover:text-[#131314] dark:text-neutral-400 dark:hover:text-white'
                               }`}
                             >
-                              {tab.label}
+                              {isCancelledTab && !active && (
+                                <span className="w-1.5 h-1.5 rounded-full bg-rose-500" aria-hidden="true" />
+                              )}
+                              <span>{tab.label}</span>
                             </button>
                           );
                         })}
@@ -2352,35 +2405,55 @@ export function FinanzasView() {
                           EXPENSE_CATEGORIES.find((c) => c.id === exp.category) || EXPENSE_CATEGORIES[5];
                         const payer = profiles.find((p) => p.id === (exp.paidBy || exp.createdBy));
                         const isCatHighlighted = hoveredExpenseCategoryId === exp.category;
+                        const isCancelled = Boolean(exp.membershipCancelled);
                         return (
                           <div
                             key={exp.id}
                             onMouseEnter={() => setHoveredExpenseCategoryId(exp.category)}
                             className={`py-3 flex items-center justify-between gap-3 px-2.5 rounded-2xl transition-colors ${
-                              isCatHighlighted
+                              isCancelled
+                                ? 'bg-rose-50/70 dark:bg-rose-500/[0.08] border border-rose-200/75 dark:border-rose-500/25 my-1'
+                                : isCatHighlighted
                                 ? 'bg-[#F5F5F7] dark:bg-white/[0.06]'
                                 : 'hover:bg-[#F5F5F7]/70 dark:hover:bg-white/[0.03]'
                             }`}
                           >
                             <div className="flex items-start gap-2.5 min-w-0">
                               <span
-                                className="w-2.5 h-2.5 rounded-full mt-1.5 shrink-0 ring-1 ring-black/10"
-                                style={{ backgroundColor: catMeta.dot }}
+                                className={`w-2.5 h-2.5 rounded-full mt-1.5 shrink-0 ${
+                                  isCancelled
+                                    ? 'bg-rose-500 ring-2 ring-rose-500/25'
+                                    : 'ring-1 ring-black/10'
+                                }`}
+                                style={isCancelled ? undefined : { backgroundColor: catMeta.dot }}
                                 aria-hidden="true"
                               />
                               <div className="min-w-0">
                                 <div className="flex items-center gap-1.5 flex-wrap">
-                                  <span className="text-xs sm:text-sm font-semibold text-[#131314] dark:text-white truncate">
+                                  <span
+                                    className={`text-xs sm:text-sm font-semibold truncate ${
+                                      isCancelled
+                                        ? 'text-rose-900 dark:text-rose-200 line-through decoration-rose-400/80'
+                                        : 'text-[#131314] dark:text-white'
+                                    }`}
+                                  >
                                     {exp.title}
                                   </span>
                                   <span className="px-2 py-0.5 rounded-full text-[10px] font-semibold bg-[#F5F5F7] dark:bg-white/[0.08] text-neutral-600 dark:text-neutral-300">
                                     {catMeta.label}
                                   </span>
-                                  {exp.isRecurring && (
-                                    <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-semibold bg-[#8DA9C3]/22 text-[#131314] dark:text-[#C5D8EB]">
-                                      <Repeat className="w-2.5 h-2.5" aria-hidden="true" />
-                                      Fijo
+                                  {isCancelled ? (
+                                    <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-semibold bg-rose-500/12 dark:bg-rose-500/20 text-rose-600 dark:text-rose-300 border border-rose-500/25">
+                                      <Ban className="w-2.5 h-2.5 stroke-[2.4]" aria-hidden="true" />
+                                      Membresía cancelada
                                     </span>
+                                  ) : (
+                                    exp.isRecurring && (
+                                      <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-semibold bg-[#8DA9C3]/22 text-[#131314] dark:text-[#C5D8EB]">
+                                        <Repeat className="w-2.5 h-2.5" aria-hidden="true" />
+                                        Fijo
+                                      </span>
+                                    )
                                   )}
                                 </div>
                                 <div className="flex items-center gap-1.5 text-[11px] text-neutral-400 dark:text-neutral-500 mt-1 min-w-0">
@@ -2407,10 +2480,37 @@ export function FinanzasView() {
                             </div>
 
                             <div className="flex items-center gap-2 shrink-0">
-                              <span className="text-xs sm:text-sm font-bold text-[#131314] dark:text-white font-title tabular-nums">
+                              <span
+                                className={`text-xs sm:text-sm font-bold font-title tabular-nums ${
+                                  isCancelled
+                                    ? 'text-rose-600 dark:text-rose-400'
+                                    : 'text-[#131314] dark:text-white'
+                                }`}
+                              >
                                 -{formatCOP(exp.amount)}
                               </span>
                               <div className="flex items-center gap-0.5">
+                                <button
+                                  type="button"
+                                  onClick={() => handleToggleMembershipCancelled(exp)}
+                                  className={`w-7 h-7 rounded-full flex items-center justify-center transition-all cursor-pointer ${
+                                    isCancelled
+                                      ? 'text-rose-600 dark:text-rose-400 bg-rose-500/12 hover:bg-rose-500/20'
+                                      : 'text-neutral-400 hover:text-rose-600 dark:hover:text-rose-400 hover:bg-rose-50 dark:hover:bg-rose-500/15'
+                                  }`}
+                                  title={
+                                    isCancelled
+                                      ? 'Membresía cancelada · Clic para reactivar'
+                                      : 'Marcar como membresía cancelada'
+                                  }
+                                  aria-label={
+                                    isCancelled
+                                      ? `Reactivar membresía ${exp.title}`
+                                      : `Marcar ${exp.title} como membresía cancelada`
+                                  }
+                                >
+                                  <Ban className="w-3.5 h-3.5" aria-hidden="true" />
+                                </button>
                                 <button
                                   type="button"
                                   onClick={() => openEditExpense(exp)}
@@ -3665,14 +3765,81 @@ export function FinanzasView() {
                   type="button"
                   role="switch"
                   aria-checked={eRecurring}
-                  onClick={() => setERecurring(!eRecurring)}
-                  className={`w-11 h-6 rounded-full p-0.5 transition-colors cursor-pointer ${
+                  onClick={() => {
+                    const next = !eRecurring;
+                    setERecurring(next);
+                    if (next) setEMembershipCancelled(false);
+                  }}
+                  className={`w-11 h-6 rounded-full p-0.5 transition-colors cursor-pointer shrink-0 ${
                     eRecurring ? 'bg-[#067EFC]' : 'bg-[#DFDEDE] dark:bg-white/20'
                   }`}
                 >
                   <span
                     className={`block w-5 h-5 rounded-full bg-[#FFFFFF] shadow-xs transition-transform ${
                       eRecurring ? 'translate-x-5' : 'translate-x-0'
+                    }`}
+                  />
+                </button>
+              </div>
+
+              {/* Switch iOS: Membresía cancelada */}
+              <div
+                className={`flex items-center justify-between gap-3 p-3.5 rounded-2xl border transition-colors ${
+                  eMembershipCancelled
+                    ? 'bg-rose-50/90 dark:bg-rose-500/[0.10] border-rose-200/90 dark:border-rose-500/30'
+                    : 'bg-[#F5F5F7] dark:bg-white/[0.04] border-[#DFDEDE]/70 dark:border-white/10'
+                }`}
+              >
+                <div className="flex items-center gap-2.5 min-w-0">
+                  <div
+                    className={`w-8 h-8 rounded-xl flex items-center justify-center shrink-0 transition-colors ${
+                      eMembershipCancelled
+                        ? 'bg-rose-500/15 text-rose-600 dark:text-rose-400'
+                        : 'bg-black/[0.04] dark:bg-white/[0.06] text-neutral-400 dark:text-neutral-500'
+                    }`}
+                  >
+                    <Ban className="w-4 h-4" aria-hidden="true" />
+                  </div>
+                  <div className="min-w-0">
+                    <span
+                      className={`text-xs font-semibold block ${
+                        eMembershipCancelled
+                          ? 'text-rose-700 dark:text-rose-300'
+                          : 'text-[#131314] dark:text-white'
+                      }`}
+                    >
+                      Membresía cancelada
+                    </span>
+                    <span
+                      className={`text-[11px] block truncate ${
+                        eMembershipCancelled
+                          ? 'text-rose-600/80 dark:text-rose-400/80'
+                          : 'text-neutral-400'
+                      }`}
+                    >
+                      {eMembershipCancelled
+                        ? 'Servicio cancelado · No se replicará en meses futuros'
+                        : 'Marca este servicio si ya diste de baja su renovación'}
+                    </span>
+                  </div>
+                </div>
+                <button
+                  type="button"
+                  role="switch"
+                  aria-checked={eMembershipCancelled}
+                  aria-label="Marcar como membresía cancelada"
+                  onClick={() => {
+                    const next = !eMembershipCancelled;
+                    setEMembershipCancelled(next);
+                    if (next) setERecurring(false);
+                  }}
+                  className={`w-11 h-6 rounded-full p-0.5 transition-colors cursor-pointer shrink-0 ${
+                    eMembershipCancelled ? 'bg-rose-500' : 'bg-[#DFDEDE] dark:bg-white/20'
+                  }`}
+                >
+                  <span
+                    className={`block w-5 h-5 rounded-full bg-[#FFFFFF] shadow-xs transition-transform ${
+                      eMembershipCancelled ? 'translate-x-5' : 'translate-x-0'
                     }`}
                   />
                 </button>

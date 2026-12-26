@@ -214,6 +214,7 @@ export function useFinanceStore(params: {
 
   const addFinanceExpense = useCallback(
     (data: Omit<FinanceExpense, 'id' | 'createdBy' | 'createdAt'>) => {
+      const isCancelled = Boolean(data.membershipCancelled);
       const newExpense: FinanceExpense = {
         id: `gasto-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
         title: data.title.trim(),
@@ -221,13 +222,21 @@ export function useFinanceStore(params: {
         category: data.category || 'operacion',
         date: data.date || getBogotaDateString(),
         notes: data.notes?.trim() || '',
-        isRecurring: Boolean(data.isRecurring),
+        isRecurring: isCancelled ? false : Boolean(data.isRecurring),
+        membershipCancelled: isCancelled,
+        membershipCancelledAt: isCancelled
+          ? data.membershipCancelledAt || new Date().toISOString()
+          : undefined,
         paidBy: data.paidBy || currentUser?.id || 'mariana-caicedo',
         createdBy: currentUser?.id || 'mariana-caicedo',
         createdAt: new Date().toISOString(),
       };
       setFinanceExpenses((prev) => [newExpense, ...prev]);
-      showToast(`Gasto "${newExpense.title}" registrado`);
+      showToast(
+        isCancelled
+          ? `Membresía cancelada: "${newExpense.title}"`
+          : `Gasto "${newExpense.title}" registrado`
+      );
       return newExpense;
     },
     [currentUser, showToast]
@@ -235,23 +244,45 @@ export function useFinanceStore(params: {
 
   const updateFinanceExpense = useCallback(
     (id: string, updates: Partial<Omit<FinanceExpense, 'id' | 'createdBy' | 'createdAt'>>) => {
+      let toastLabel = 'Gasto actualizado';
       setFinanceExpenses((prev) =>
-        prev.map((e) =>
-          e.id === id
-            ? {
-                ...e,
-                ...updates,
-                title: updates.title !== undefined ? updates.title.trim() : e.title,
-                amount:
-                  updates.amount !== undefined
-                    ? Math.max(0, Math.round(Number(updates.amount) || 0))
-                    : e.amount,
-                notes: updates.notes !== undefined ? updates.notes.trim() : e.notes,
-              }
-            : e
-        )
+        prev.map((e) => {
+          if (e.id !== id) return e;
+          const nextTitle = updates.title !== undefined ? updates.title.trim() : e.title;
+          const prevCancelled = Boolean(e.membershipCancelled);
+          const nextCancelled =
+            updates.membershipCancelled !== undefined
+              ? Boolean(updates.membershipCancelled)
+              : prevCancelled;
+
+          if (!prevCancelled && nextCancelled) {
+            toastLabel = `Membresía cancelada: "${nextTitle}"`;
+          } else if (prevCancelled && !nextCancelled) {
+            toastLabel = `Membresía reactivada: "${nextTitle}"`;
+          }
+
+          return {
+            ...e,
+            ...updates,
+            title: nextTitle,
+            amount:
+              updates.amount !== undefined
+                ? Math.max(0, Math.round(Number(updates.amount) || 0))
+                : e.amount,
+            notes: updates.notes !== undefined ? updates.notes.trim() : e.notes,
+            isRecurring: nextCancelled
+              ? false
+              : updates.isRecurring !== undefined
+              ? Boolean(updates.isRecurring)
+              : e.isRecurring,
+            membershipCancelled: nextCancelled,
+            membershipCancelledAt: nextCancelled
+              ? updates.membershipCancelledAt || e.membershipCancelledAt || new Date().toISOString()
+              : undefined,
+          };
+        })
       );
-      showToast('Gasto actualizado');
+      showToast(toastLabel);
     },
     [showToast]
   );

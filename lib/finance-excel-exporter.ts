@@ -1794,17 +1794,25 @@ export async function buildSoulmarFinanceWorkbookBuffer(
       wsExp.getCell(r, 7).font = { name: FONT_FAMILY, size: 10, bold: true, color: { argb: C.black } };
       wsExp.getCell(r, 7).alignment = { vertical: 'middle', horizontal: 'right' };
 
-      wsExp.getCell(r, 8).value = exp.isRecurring ? 'Fijo mensual' : 'Puntual';
+      wsExp.getCell(r, 8).value = exp.membershipCancelled
+        ? 'Membresía cancelada'
+        : exp.isRecurring
+        ? 'Fijo mensual'
+        : 'Puntual';
       wsExp.getCell(r, 8).fill = {
         type: 'pattern',
         pattern: 'solid',
-        fgColor: { argb: exp.isRecurring ? C.electricSoft : rowBg },
+        fgColor: {
+          argb: exp.membershipCancelled ? 'FFFFE4E6' : exp.isRecurring ? C.electricSoft : rowBg,
+        },
       };
       wsExp.getCell(r, 8).font = {
         name: FONT_FAMILY,
         size: 8.5,
-        bold: Boolean(exp.isRecurring),
-        color: { argb: exp.isRecurring ? C.electric : C.textMuted },
+        bold: Boolean(exp.isRecurring || exp.membershipCancelled),
+        color: {
+          argb: exp.membershipCancelled ? 'FFE11D48' : exp.isRecurring ? C.electric : C.textMuted,
+        },
       };
       wsExp.getCell(r, 8).alignment = { vertical: 'middle', horizontal: 'center' };
 

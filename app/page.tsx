@@ -18,7 +18,7 @@ import { ProfileModal } from '@/components/ProfileModal';
 import { ConfirmModal } from '@/components/ConfirmModal';
 import { SyncConflictModal } from '@/components/SyncConflictModal';
 import { SoulmarImage } from '@/components/SoulmarImage';
-import { ShieldCheck, Check, Eye, EyeOff, AlertCircle, Loader2, ArrowRight } from 'lucide-react';
+import { ShieldCheck, Check, Ban, Eye, EyeOff, AlertCircle, Loader2, ArrowRight } from 'lucide-react';
 
 function SuiteSoulmarMain() {
   const {
@@ -250,18 +250,35 @@ function SuiteSoulmarMain() {
       <SyncConflictModal />
 
       {/* Apple Dynamic Island Style Toast Notification */}
-      {toastMessage && (
-        <div
-          role="status"
-          aria-live="polite"
-          className="fixed bottom-6 right-6 z-[90] bg-neutral-950/95 dark:bg-white/95 backdrop-blur-2xl text-white dark:text-neutral-950 pl-3 pr-4 py-2.5 rounded-full text-xs font-semibold border border-white/15 dark:border-black/10 shadow-[0_14px_40px_rgba(0,0,0,0.28)] dark:shadow-[0_14px_40px_rgba(0,0,0,0.6)] animate-in fade-in slide-in-from-bottom-3 zoom-in-95 duration-200 flex items-center gap-2.5"
-        >
-          <span className="w-5 h-5 rounded-full bg-emerald-500/20 dark:bg-emerald-500/15 flex items-center justify-center shrink-0">
-            <Check className="w-3 h-3 text-emerald-400 dark:text-emerald-600 stroke-[3]" />
-          </span>
-          <span>{toastMessage}</span>
-        </div>
-      )}
+      {toastMessage && (() => {
+        const isCancelledToast = toastMessage.startsWith('Membresía cancelada');
+        return (
+          <div
+            role="status"
+            aria-live="polite"
+            className={`fixed bottom-6 right-6 z-[90] backdrop-blur-2xl pl-3 pr-4 py-2.5 rounded-full text-xs font-semibold shadow-[0_14px_40px_rgba(0,0,0,0.28)] dark:shadow-[0_14px_40px_rgba(0,0,0,0.6)] animate-in fade-in slide-in-from-bottom-3 zoom-in-95 duration-200 flex items-center gap-2.5 ${
+              isCancelledToast
+                ? 'bg-rose-600/95 dark:bg-rose-500/95 text-white border border-rose-400/40'
+                : 'bg-neutral-950/95 dark:bg-white/95 text-white dark:text-neutral-950 border border-white/15 dark:border-black/10'
+            }`}
+          >
+            <span
+              className={`w-5 h-5 rounded-full flex items-center justify-center shrink-0 ${
+                isCancelledToast
+                  ? 'bg-white/20'
+                  : 'bg-emerald-500/20 dark:bg-emerald-500/15'
+              }`}
+            >
+              {isCancelledToast ? (
+                <Ban className="w-3 h-3 text-white stroke-[2.5]" />
+              ) : (
+                <Check className="w-3 h-3 text-emerald-400 dark:text-emerald-600 stroke-[3]" />
+              )}
+            </span>
+            <span>{toastMessage}</span>
+          </div>
+        );
+      })()}
     </div>
   );
 }

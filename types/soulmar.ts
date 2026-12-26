@@ -209,6 +209,8 @@ export interface FinanceExpense {
   date: string; // YYYY-MM-DD (America/Bogota)
   notes?: string;
   isRecurring?: boolean;
+  membershipCancelled?: boolean;
+  membershipCancelledAt?: string;
   paidBy?: string; // ID del perfil responsable de pagar ('rich-moshe' | 'mariana-caicedo')
   createdBy: string;
   createdAt: string;
