@@ -394,7 +394,8 @@ export function FinanzasView() {
     const q = expenseSearch.trim().toLowerCase();
     return monthExpenses.filter((e) => {
       if (expenseCategoryFilter !== 'all' && e.category !== expenseCategoryFilter) return false;
-      if (expenseTypeFilter === 'recurring' && !e.isRecurring) return false;
+      if (expenseTypeFilter === 'all' && e.membershipCancelled) return false;
+      if (expenseTypeFilter === 'recurring' && (!e.isRecurring || e.membershipCancelled)) return false;
       if (expenseTypeFilter === 'oneoff' && (e.isRecurring || e.membershipCancelled)) return false;
       if (expenseTypeFilter === 'cancelled' && !e.membershipCancelled) return false;
       if (q) {
@@ -2417,13 +2418,40 @@ export function FinanzasView() {
                       <p className="text-sm font-bold text-[#131314] dark:text-white font-title">
                         {monthExpenses.length === 0
                           ? `Sin gastos registrados en ${activeMonth.label}`
+                          : expenseTypeFilter === 'all' &&
+                            !expenseSearch.trim() &&
+                            expenseCategoryFilter === 'all' &&
+                            cancelledMonthExpensesCount > 0
+                          ? `Sin gastos activos en ${activeMonth.label}`
                           : 'Ningún gasto coincide con el filtro'}
                       </p>
                       <p className="text-xs text-neutral-500 dark:text-neutral-400 max-w-md mx-auto">
                         {monthExpenses.length === 0
                           ? 'Mientras no haya egresos, el 100% de tus ingresos confirmados entra como ganancia neta para el Diezmo y tus Vasijas.'
+                          : expenseTypeFilter === 'all' &&
+                            !expenseSearch.trim() &&
+                            expenseCategoryFilter === 'all' &&
+                            cancelledMonthExpensesCount > 0
+                          ? `Tienes ${cancelledMonthExpensesCount} ${
+                              cancelledMonthExpensesCount === 1
+                                ? 'membresía cancelada'
+                                : 'membresías canceladas'
+                            } en la pestaña Canceladas.`
                           : 'Prueba limpiando la búsqueda o cambiando la categoría seleccionada.'}
                       </p>
+                      {expenseTypeFilter === 'all' &&
+                        !expenseSearch.trim() &&
+                        expenseCategoryFilter === 'all' &&
+                        cancelledMonthExpensesCount > 0 && (
+                          <button
+                            type="button"
+                            onClick={() => setExpenseTypeFilter('cancelled')}
+                            className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full text-xs font-semibold bg-rose-50 dark:bg-rose-500/15 text-rose-600 dark:text-rose-300 border border-rose-200/80 dark:border-rose-500/30 hover:bg-rose-100 dark:hover:bg-rose-500/25 transition-all cursor-pointer active:scale-95"
+                          >
+                            <Ban className="w-3.5 h-3.5" aria-hidden="true" />
+                            <span>Ver canceladas ({cancelledMonthExpensesCount})</span>
+                          </button>
+                        )}
                     </div>
                   ) : (
                     <div
