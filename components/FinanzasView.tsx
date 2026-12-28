@@ -76,7 +76,6 @@ import {
   formatCOP,
   formatThousands,
   formatShortDate,
-  formatCompactDate,
   addMonthsYmd,
   diffDaysYmd,
   renderVasijaIcon,
@@ -154,6 +153,7 @@ export function FinanzasView() {
   const [depositError, setDepositError] = useState<string | null>(null);
 
   // Expense Modal State
+  const [detailExpenseId, setDetailExpenseId] = useState<string | null>(null);
   const [isExpenseModalOpen, setIsExpenseModalOpen] = useState(false);
   const [editingExpense, setEditingExpense] = useState<FinanceExpense | null>(null);
   const [eTitle, setETitle] = useState('');
@@ -339,6 +339,7 @@ export function FinanzasView() {
         setOpenPopover(null);
         setIsVasijaModalOpen(false);
         setIsExpenseModalOpen(false);
+        setDetailExpenseId(null);
       }
     };
     document.addEventListener('mousedown', onOutside);
@@ -380,6 +381,11 @@ export function FinanzasView() {
   // ============================================================================
   // MOTOR CONTABLE INTELIGENTE (Balanceado al peso exacto COP)
   // ============================================================================
+  const detailExpense = useMemo(
+    () => (detailExpenseId ? financeExpenses.find((e) => e.id === detailExpenseId) || null : null),
+    [financeExpenses, detailExpenseId]
+  );
+
   const monthExpenses = useMemo(() => {
     return financeExpenses
       .filter((e) => e.date.startsWith(activeMonthKey))
@@ -824,7 +830,10 @@ export function FinanzasView() {
       confirmLabel: 'Eliminar gasto',
       cancelLabel: 'Cancelar',
       tone: 'danger',
-      onConfirm: () => deleteFinanceExpense(exp.id),
+      onConfirm: () => {
+        deleteFinanceExpense(exp.id);
+        if (detailExpenseId === exp.id) setDetailExpenseId(null);
+      },
     });
   };
 
@@ -2462,24 +2471,33 @@ export function FinanzasView() {
                       {filteredMonthExpenses.map((exp) => {
                         const catMeta =
                           EXPENSE_CATEGORIES.find((c) => c.id === exp.category) || EXPENSE_CATEGORIES[5];
-                        const payer = profiles.find((p) => p.id === (exp.paidBy || exp.createdBy));
                         const isCatHighlighted = hoveredExpenseCategoryId === exp.category;
                         const isCancelled = Boolean(exp.membershipCancelled);
                         return (
                           <div
                             key={exp.id}
+                            role="button"
+                            tabIndex={0}
+                            onClick={() => setDetailExpenseId(exp.id)}
+                            onKeyDown={(e) => {
+                              if (e.key === 'Enter' || e.key === ' ') {
+                                e.preventDefault();
+                                setDetailExpenseId(exp.id);
+                              }
+                            }}
                             onMouseEnter={() => setHoveredExpenseCategoryId(exp.category)}
-                            className={`py-3 flex items-center justify-between gap-3 px-2.5 rounded-2xl transition-colors ${
+                            title="Ver detalle del gasto"
+                            className={`py-3 flex items-center justify-between gap-3 px-3 rounded-2xl transition-colors cursor-pointer ${
                               isCancelled
-                                ? 'bg-rose-50/70 dark:bg-rose-500/[0.08] border border-rose-200/75 dark:border-rose-500/25 my-1'
+                                ? 'bg-rose-50/70 hover:bg-rose-50 dark:bg-rose-500/[0.08] dark:hover:bg-rose-500/[0.12] border border-rose-200/75 dark:border-rose-500/25 my-1'
                                 : isCatHighlighted
                                 ? 'bg-[#F5F5F7] dark:bg-white/[0.06]'
-                                : 'hover:bg-[#F5F5F7]/70 dark:hover:bg-white/[0.03]'
+                                : 'hover:bg-[#F5F5F7]/70 dark:hover:bg-white/[0.04]'
                             }`}
                           >
-                            <div className="flex items-start gap-2.5 min-w-0">
+                            <div className="flex items-center gap-2.5 min-w-0">
                               <span
-                                className={`w-2.5 h-2.5 rounded-full mt-1.5 shrink-0 ${
+                                className={`w-2.5 h-2.5 rounded-full shrink-0 ${
                                   isCancelled
                                     ? 'bg-rose-500 ring-2 ring-rose-500/25'
                                     : 'ring-1 ring-black/10'
@@ -2487,160 +2505,15 @@ export function FinanzasView() {
                                 style={isCancelled ? undefined : { backgroundColor: catMeta.dot }}
                                 aria-hidden="true"
                               />
-                              <div className="min-w-0">
-                                <div className="flex items-center gap-1.5 flex-wrap">
-                                  <span
-                                    className={`text-xs sm:text-sm font-semibold truncate ${
-                                      isCancelled
-                                        ? 'text-rose-900 dark:text-rose-200 line-through decoration-rose-400/80'
-                                        : 'text-[#131314] dark:text-white'
-                                    }`}
-                                  >
-                                    {exp.title}
-                                  </span>
-                                  <span className="px-2 py-0.5 rounded-full text-[10px] font-semibold bg-[#F5F5F7] dark:bg-white/[0.08] text-neutral-600 dark:text-neutral-300">
-                                    {catMeta.label}
-                                  </span>
-                                  {isCancelled ? (
-                                    <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-semibold bg-rose-500/12 dark:bg-rose-500/20 text-rose-600 dark:text-rose-300 border border-rose-500/25">
-                                      <Ban className="w-2.5 h-2.5 stroke-[2.4]" aria-hidden="true" />
-                                      Membresía cancelada
-                                    </span>
-                                  ) : (
-                                    exp.isRecurring && (
-                                      <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-semibold bg-[#8DA9C3]/22 text-[#131314] dark:text-[#C5D8EB]">
-                                        <Repeat className="w-2.5 h-2.5" aria-hidden="true" />
-                                        Fijo
-                                      </span>
-                                    )
-                                  )}
-                                </div>
-                                {(() => {
-                                  const hasSubRange = Boolean(
-                                    exp.isSubscription &&
-                                      (exp.subscriptionStartDate || exp.subscriptionEndDate)
-                                  );
-                                  if (!hasSubRange) {
-                                    return (
-                                      <div className="flex items-center gap-1.5 text-[11px] text-neutral-400 dark:text-neutral-500 mt-1 min-w-0">
-                                        <span className="shrink-0">{formatShortDate(exp.date)}</span>
-                                        {payer && (
-                                          <>
-                                            <span aria-hidden="true">·</span>
-                                            <img
-                                              src={payer.avatarUrl}
-                                              alt={payer.name}
-                                              title={`Responsable del pago: ${payer.name}`}
-                                              className="w-5 h-5 rounded-full object-cover border border-black/10 dark:border-white/15 shrink-0 bg-white"
-                                            />
-                                          </>
-                                        )}
-                                        {exp.notes && (
-                                          <>
-                                            <span aria-hidden="true">·</span>
-                                            <span className="truncate">{exp.notes}</span>
-                                          </>
-                                        )}
-                                      </div>
-                                    );
-                                  }
-
-                                  const startYmd = exp.subscriptionStartDate;
-                                  const endYmd = exp.subscriptionEndDate;
-                                  const todayYmd = getBogotaDateString();
-                                  const daysLeft = endYmd ? diffDaysYmd(todayYmd, endYmd) : null;
-                                  const isExpired = daysLeft !== null && daysLeft < 0;
-                                  const isExpiringSoon =
-                                    daysLeft !== null && daysLeft >= 0 && daysLeft <= 7;
-                                  const crossYear = Boolean(
-                                    startYmd &&
-                                      endYmd &&
-                                      startYmd.slice(0, 4) !== endYmd.slice(0, 4)
-                                  );
-                                  const compactRange =
-                                    startYmd && endYmd
-                                      ? `${formatCompactDate(startYmd)} → ${formatCompactDate(endYmd, crossYear)}`
-                                      : startYmd
-                                      ? `Desde ${formatCompactDate(startYmd)}`
-                                      : `Vence ${formatCompactDate(endYmd || '')}`;
-                                  const fullRangeTitle = [
-                                    startYmd ? `Inicio: ${formatShortDate(startYmd)}` : null,
-                                    endYmd ? `Vence: ${formatShortDate(endYmd)}` : null,
-                                  ]
-                                    .filter(Boolean)
-                                    .join(' · ');
-
-                                  return (
-                                    <div className="flex items-center gap-1.5 text-[11px] text-neutral-400 dark:text-neutral-500 mt-1 min-w-0 flex-wrap">
-                                      {payer && (
-                                        <>
-                                          <img
-                                            src={payer.avatarUrl}
-                                            alt={payer.name}
-                                            title={`Responsable del pago: ${payer.name}`}
-                                            className="w-4 h-4 rounded-full object-cover border border-black/10 dark:border-white/15 shrink-0 bg-white"
-                                          />
-                                          <span aria-hidden="true">·</span>
-                                        </>
-                                      )}
-                                      <span
-                                        title={fullRangeTitle}
-                                        className={`inline-flex items-center gap-1 whitespace-nowrap tabular-nums font-medium ${
-                                          isCancelled
-                                            ? 'text-rose-600/75 dark:text-rose-300/75'
-                                            : 'text-neutral-500 dark:text-neutral-400'
-                                        }`}
-                                      >
-                                        <CalendarRange
-                                          className={`w-3 h-3 shrink-0 ${
-                                            isCancelled ? 'text-rose-400' : 'text-[#8DA9C3]'
-                                          }`}
-                                          aria-hidden="true"
-                                        />
-                                        <span>{compactRange}</span>
-                                      </span>
-                                      {!isCancelled && endYmd && (
-                                        <>
-                                          <span aria-hidden="true">·</span>
-                                          <span
-                                            className={`inline-flex items-center gap-1 whitespace-nowrap font-medium ${
-                                              isExpired
-                                                ? 'text-rose-600 dark:text-rose-400'
-                                                : isExpiringSoon
-                                                ? 'text-amber-600 dark:text-[#FFC876]'
-                                                : 'text-[#5E7E9C] dark:text-[#8DA9C4]'
-                                            }`}
-                                          >
-                                            <span
-                                              className={`w-1.5 h-1.5 rounded-full shrink-0 ${
-                                                isExpired
-                                                  ? 'bg-rose-500'
-                                                  : isExpiringSoon
-                                                  ? 'bg-[#FFC876]'
-                                                  : 'bg-[#8DA9C4]'
-                                              }`}
-                                              aria-hidden="true"
-                                            />
-                                            {isExpired
-                                              ? 'Vencida'
-                                              : daysLeft === 0
-                                              ? 'Vence hoy'
-                                              : isExpiringSoon
-                                              ? `Vence en ${daysLeft}d`
-                                              : 'Vigente'}
-                                          </span>
-                                        </>
-                                      )}
-                                      {exp.notes && (
-                                        <>
-                                          <span aria-hidden="true">·</span>
-                                          <span className="truncate">{exp.notes}</span>
-                                        </>
-                                      )}
-                                    </div>
-                                  );
-                                })()}
-                              </div>
+                              <span
+                                className={`text-xs sm:text-sm font-semibold truncate ${
+                                  isCancelled
+                                    ? 'text-rose-900 dark:text-rose-200 line-through decoration-rose-400/80'
+                                    : 'text-[#131314] dark:text-white'
+                                }`}
+                              >
+                                {exp.title}
+                              </span>
                             </div>
 
                             <div className="flex items-center gap-2 shrink-0">
@@ -2656,7 +2529,10 @@ export function FinanzasView() {
                               <div className="flex items-center gap-0.5">
                                 <button
                                   type="button"
-                                  onClick={() => handleToggleMembershipCancelled(exp)}
+                                  onClick={(e) => {
+                                    e.stopPropagation();
+                                    handleToggleMembershipCancelled(exp);
+                                  }}
                                   className={`w-7 h-7 rounded-full flex items-center justify-center transition-all cursor-pointer ${
                                     isCancelled
                                       ? 'text-rose-600 dark:text-rose-400 bg-rose-500/12 hover:bg-rose-500/20'
@@ -2677,7 +2553,10 @@ export function FinanzasView() {
                                 </button>
                                 <button
                                   type="button"
-                                  onClick={() => openEditExpense(exp)}
+                                  onClick={(e) => {
+                                    e.stopPropagation();
+                                    openEditExpense(exp);
+                                  }}
                                   className="w-7 h-7 rounded-full flex items-center justify-center text-neutral-400 hover:text-[#131314] dark:hover:text-white hover:bg-[#F5F5F7] dark:hover:bg-white/10 transition-all cursor-pointer"
                                   aria-label={`Editar gasto ${exp.title}`}
                                 >
@@ -2685,7 +2564,10 @@ export function FinanzasView() {
                                 </button>
                                 <button
                                   type="button"
-                                  onClick={() => handleDeleteExpense(exp)}
+                                  onClick={(e) => {
+                                    e.stopPropagation();
+                                    handleDeleteExpense(exp);
+                                  }}
                                   className="w-7 h-7 rounded-full flex items-center justify-center text-neutral-400 hover:text-[#131314] dark:hover:text-white hover:bg-[#FFC876]/40 dark:hover:bg-[#FFC876]/20 transition-all cursor-pointer"
                                   aria-label={`Eliminar gasto ${exp.title}`}
                                 >
@@ -4127,6 +4009,280 @@ export function FinanzasView() {
           </div>
         </div>
       )}
+
+      {/* ======================================================================
+          MODAL DETALLE DEL GASTO (Apple Wallet / Soulmar Glassmorphic)
+          ====================================================================== */}
+      {detailExpense && (() => {
+        const catMeta =
+          EXPENSE_CATEGORIES.find((c) => c.id === detailExpense.category) || EXPENSE_CATEGORIES[5];
+        const payer = profiles.find(
+          (p) => p.id === (detailExpense.paidBy || detailExpense.createdBy)
+        );
+        const isCancelled = Boolean(detailExpense.membershipCancelled);
+        const hasSub = Boolean(
+          detailExpense.isSubscription &&
+            (detailExpense.subscriptionStartDate || detailExpense.subscriptionEndDate)
+        );
+        const todayYmd = getBogotaDateString();
+        const daysLeft = detailExpense.subscriptionEndDate
+          ? diffDaysYmd(todayYmd, detailExpense.subscriptionEndDate)
+          : null;
+        const isExpired = daysLeft !== null && daysLeft < 0;
+        const isExpiringSoon = daysLeft !== null && daysLeft >= 0 && daysLeft <= 7;
+
+        return (
+          <div
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="expense-detail-title"
+            className="fixed inset-0 m-0 z-[80] flex items-center justify-center p-4 bg-[#131314]/55 dark:bg-black/75 backdrop-blur-md animate-in fade-in duration-150"
+            onClick={(e) => {
+              if (e.target === e.currentTarget) setDetailExpenseId(null);
+            }}
+          >
+            <div className="w-full max-w-[420px] bg-white/95 dark:bg-[#1C1C22]/95 backdrop-blur-2xl rounded-[30px] border border-[#DFDEDE] dark:border-white/15 shadow-[0_32px_80px_rgba(19,19,20,0.28)] dark:shadow-[0_32px_80px_rgba(0,0,0,0.8)] overflow-hidden animate-in zoom-in-95 duration-150">
+              {/* Header */}
+              <div className="px-6 pt-5 pb-4 border-b border-[#DFDEDE]/60 dark:border-white/10 flex items-start justify-between gap-3">
+                <div className="flex items-center gap-2.5 min-w-0">
+                  <span
+                    className={`w-3 h-3 rounded-full shrink-0 ${
+                      isCancelled ? 'bg-rose-500 ring-2 ring-rose-500/25' : 'ring-1 ring-black/10'
+                    }`}
+                    style={isCancelled ? undefined : { backgroundColor: catMeta.dot }}
+                    aria-hidden="true"
+                  />
+                  <div className="min-w-0">
+                    <h3
+                      id="expense-detail-title"
+                      className={`text-base font-bold font-title truncate ${
+                        isCancelled
+                          ? 'text-rose-700 dark:text-rose-300 line-through decoration-rose-400/80'
+                          : 'text-[#131314] dark:text-white'
+                      }`}
+                    >
+                      {detailExpense.title}
+                    </h3>
+                    <p className="text-[11px] text-neutral-500 dark:text-neutral-400 truncate">
+                      {catMeta.label}
+                    </p>
+                  </div>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setDetailExpenseId(null)}
+                  className="w-8 h-8 rounded-full bg-[#F5F5F7] dark:bg-white/10 flex items-center justify-center text-neutral-500 hover:text-[#131314] dark:hover:text-white cursor-pointer shrink-0 transition-colors"
+                  aria-label="Cerrar detalle del gasto"
+                >
+                  <X className="w-4 h-4" />
+                </button>
+              </div>
+
+              {/* Body */}
+              <div className="p-6 space-y-4">
+                {/* Hero de Monto estilo Apple Wallet */}
+                <div
+                  className={`p-4 rounded-[22px] border text-center space-y-1.5 ${
+                    isCancelled
+                      ? 'bg-rose-50/80 dark:bg-rose-500/[0.08] border-rose-200/80 dark:border-rose-500/25'
+                      : 'bg-[#F5F5F7] dark:bg-[#14141A] border-[#DFDEDE]/80 dark:border-white/10'
+                  }`}
+                >
+                  <span className="text-[10px] font-bold uppercase tracking-wider text-neutral-400 block">
+                    Valor registrado
+                  </span>
+                  <div
+                    className={`text-3xl font-bold font-title tabular-nums ${
+                      isCancelled
+                        ? 'text-rose-600 dark:text-rose-400'
+                        : 'text-[#131314] dark:text-white'
+                    }`}
+                  >
+                    -{formatCOP(detailExpense.amount)}
+                  </div>
+                  <div className="flex items-center justify-center gap-1.5 flex-wrap pt-0.5">
+                    {isCancelled ? (
+                      <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-rose-500/15 text-rose-600 dark:text-rose-300 border border-rose-500/25">
+                        <Ban className="w-3 h-3 stroke-[2.3]" aria-hidden="true" />
+                        Membresía cancelada
+                      </span>
+                    ) : detailExpense.isRecurring ? (
+                      <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-[#8DA9C3]/22 text-[#233B54] dark:text-[#C5D8EB]">
+                        <Repeat className="w-3 h-3" aria-hidden="true" />
+                        Gasto fijo mensual
+                      </span>
+                    ) : (
+                      <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-black/[0.05] dark:bg-white/[0.08] text-neutral-600 dark:text-neutral-300">
+                        Gasto puntual
+                      </span>
+                    )}
+                  </div>
+                </div>
+
+                {/* Bloque de Suscripción de App (solo si aplica) */}
+                {hasSub && (
+                  <div
+                    className={`p-3.5 rounded-2xl border space-y-2.5 ${
+                      isCancelled
+                        ? 'bg-rose-50/50 dark:bg-rose-500/[0.05] border-rose-200/70 dark:border-rose-500/20'
+                        : 'bg-[#8DA9C3]/[0.08] dark:bg-[#8DA9C3]/[0.08] border-[#8DA9C3]/35 dark:border-[#8DA9C3]/25'
+                    }`}
+                  >
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="inline-flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-wider text-neutral-500 dark:text-neutral-400">
+                        <CalendarRange
+                          className={`w-3.5 h-3.5 ${
+                            isCancelled ? 'text-rose-500' : 'text-[#8DA9C3]'
+                          }`}
+                          aria-hidden="true"
+                        />
+                        Suscripción de app
+                      </span>
+                      {!isCancelled && detailExpense.subscriptionEndDate && (
+                        <span
+                          className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-semibold ${
+                            isExpired
+                              ? 'bg-rose-500/15 text-rose-600 dark:text-rose-300'
+                              : isExpiringSoon
+                              ? 'bg-[#FFC876]/35 text-[#7A4F0B] dark:text-[#FFC876]'
+                              : 'bg-[#8DA9C3]/22 text-[#233B54] dark:text-[#C5D8EB]'
+                          }`}
+                        >
+                          {isExpired
+                            ? 'Vencida'
+                            : daysLeft === 0
+                            ? 'Vence hoy'
+                            : isExpiringSoon
+                            ? `Vence en ${daysLeft} ${daysLeft === 1 ? 'día' : 'días'}`
+                            : 'Vigente'}
+                        </span>
+                      )}
+                    </div>
+
+                    <div className="grid grid-cols-2 gap-2.5">
+                      <div className="p-2.5 rounded-xl bg-white/85 dark:bg-white/[0.04] border border-black/[0.05] dark:border-white/[0.08]">
+                        <span className="text-[10px] font-semibold uppercase tracking-wider text-neutral-400 block">
+                          Inicio
+                        </span>
+                        <span className="text-xs font-semibold text-[#131314] dark:text-white mt-0.5 block">
+                          {detailExpense.subscriptionStartDate
+                            ? formatShortDate(detailExpense.subscriptionStartDate)
+                            : '—'}
+                        </span>
+                      </div>
+                      <div className="p-2.5 rounded-xl bg-white/85 dark:bg-white/[0.04] border border-black/[0.05] dark:border-white/[0.08]">
+                        <span className="text-[10px] font-semibold uppercase tracking-wider text-neutral-400 block">
+                          Vencimiento
+                        </span>
+                        <span
+                          className={`text-xs font-semibold mt-0.5 block ${
+                            !isCancelled && isExpired
+                              ? 'text-rose-600 dark:text-rose-400'
+                              : 'text-[#131314] dark:text-white'
+                          }`}
+                        >
+                          {detailExpense.subscriptionEndDate
+                            ? formatShortDate(detailExpense.subscriptionEndDate)
+                            : '—'}
+                        </span>
+                      </div>
+                    </div>
+                  </div>
+                )}
+
+                {/* Lista de Detalles estilo Apple Settings */}
+                <div className="rounded-2xl bg-[#F5F5F7]/80 dark:bg-white/[0.04] border border-[#DFDEDE]/70 dark:border-white/10 divide-y divide-[#DFDEDE]/60 dark:divide-white/[0.08]">
+                  <div className="px-4 py-2.5 flex items-center justify-between gap-3 text-xs">
+                    <span className="text-neutral-500 dark:text-neutral-400">Fecha de registro</span>
+                    <span className="font-semibold text-[#131314] dark:text-white tabular-nums">
+                      {formatShortDate(detailExpense.date)}
+                    </span>
+                  </div>
+
+                  <div className="px-4 py-2.5 flex items-center justify-between gap-3 text-xs">
+                    <span className="text-neutral-500 dark:text-neutral-400">Categoría</span>
+                    <span className="inline-flex items-center gap-1.5 font-semibold text-[#131314] dark:text-white">
+                      <span
+                        className="w-2 h-2 rounded-full shrink-0"
+                        style={{ backgroundColor: catMeta.dot }}
+                        aria-hidden="true"
+                      />
+                      {catMeta.label}
+                    </span>
+                  </div>
+
+                  {payer && (
+                    <div className="px-4 py-2.5 flex items-center justify-between gap-3 text-xs">
+                      <span className="text-neutral-500 dark:text-neutral-400">
+                        Responsable del pago
+                      </span>
+                      <span className="inline-flex items-center gap-2 font-semibold text-[#131314] dark:text-white">
+                        <img
+                          src={payer.avatarUrl}
+                          alt={payer.name}
+                          className="w-5 h-5 rounded-full object-cover border border-black/10 dark:border-white/15 bg-white"
+                        />
+                        <span>{payer.name}</span>
+                      </span>
+                    </div>
+                  )}
+
+                  {detailExpense.notes && (
+                    <div className="px-4 py-2.5 space-y-1 text-xs">
+                      <span className="text-neutral-500 dark:text-neutral-400 block">
+                        Nota o soporte
+                      </span>
+                      <p className="font-medium text-[#131314] dark:text-neutral-200 leading-relaxed break-words">
+                        {detailExpense.notes}
+                      </p>
+                    </div>
+                  )}
+                </div>
+
+                {/* Acciones rápidas */}
+                <div className="pt-1 flex items-center justify-between gap-2">
+                  <button
+                    type="button"
+                    onClick={() => handleToggleMembershipCancelled(detailExpense)}
+                    className={`inline-flex items-center gap-1.5 px-3.5 py-2 rounded-full text-xs font-semibold transition-all active:scale-95 cursor-pointer ${
+                      isCancelled
+                        ? 'bg-emerald-50 hover:bg-emerald-100 dark:bg-emerald-500/15 dark:hover:bg-emerald-500/25 text-emerald-700 dark:text-emerald-300'
+                        : 'bg-rose-50 hover:bg-rose-100 dark:bg-rose-500/15 dark:hover:bg-rose-500/25 text-rose-600 dark:text-rose-300'
+                    }`}
+                  >
+                    <Ban className="w-3.5 h-3.5" aria-hidden="true" />
+                    <span>{isCancelled ? 'Reactivar' : 'Cancelar'}</span>
+                  </button>
+
+                  <div className="flex items-center gap-2">
+                    <button
+                      type="button"
+                      onClick={() => handleDeleteExpense(detailExpense)}
+                      className="w-9 h-9 rounded-full bg-[#F5F5F7] hover:bg-rose-50 dark:bg-white/[0.08] dark:hover:bg-rose-500/15 text-neutral-500 hover:text-rose-600 dark:text-neutral-300 dark:hover:text-rose-400 flex items-center justify-center transition-all active:scale-95 cursor-pointer"
+                      aria-label={`Eliminar gasto ${detailExpense.title}`}
+                      title="Eliminar gasto"
+                    >
+                      <Trash2 className="w-4 h-4" aria-hidden="true" />
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        const target = detailExpense;
+                        setDetailExpenseId(null);
+                        openEditExpense(target);
+                      }}
+                      className="inline-flex items-center gap-1.5 px-4 py-2 rounded-full text-xs font-semibold bg-[#131314] hover:bg-[#262629] text-white dark:bg-[#FFFFFF] dark:text-[#131314] dark:hover:bg-[#EAEAEA] shadow-sm active:scale-95 transition-all cursor-pointer"
+                    >
+                      <Pencil className="w-3.5 h-3.5" aria-hidden="true" />
+                      <span>Editar</span>
+                    </button>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+        );
+      })()}
 
       {/* ======================================================================
           BOTÓN FLOTANTE CIRCULAR iOS 26 LIQUID GLASS (+) — Crear Nueva Vasija
