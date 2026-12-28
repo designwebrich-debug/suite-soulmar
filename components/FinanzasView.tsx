@@ -76,6 +76,7 @@ import {
   formatCOP,
   formatThousands,
   formatShortDate,
+  formatCompactDate,
   addMonthsYmd,
   diffDaysYmd,
   renderVasijaIcon,
@@ -2514,83 +2515,131 @@ export function FinanzasView() {
                                     )
                                   )}
                                 </div>
-                                <div className="flex items-center gap-1.5 text-[11px] text-neutral-400 dark:text-neutral-500 mt-1 min-w-0">
-                                  <span className="shrink-0">{formatShortDate(exp.date)}</span>
-                                  {payer && (
-                                    <>
-                                      <span aria-hidden="true">·</span>
-                                      <img
-                                        src={payer.avatarUrl}
-                                        alt={payer.name}
-                                        title={`Responsable del pago: ${payer.name}`}
-                                        className="w-5 h-5 rounded-full object-cover border border-black/10 dark:border-white/15 shrink-0 bg-white"
-                                      />
-                                    </>
-                                  )}
-                                  {exp.notes && (
-                                    <>
-                                      <span aria-hidden="true">·</span>
-                                      <span className="truncate">{exp.notes}</span>
-                                    </>
-                                  )}
-                                </div>
-                                {exp.isSubscription &&
-                                  (exp.subscriptionStartDate || exp.subscriptionEndDate) && (() => {
-                                    const todayYmd = getBogotaDateString();
-                                    const endYmd = exp.subscriptionEndDate;
-                                    const daysLeft = endYmd ? diffDaysYmd(todayYmd, endYmd) : null;
-                                    const isExpired = daysLeft !== null && daysLeft < 0;
-                                    const isExpiringSoon =
-                                      daysLeft !== null && daysLeft >= 0 && daysLeft <= 7;
+                                {(() => {
+                                  const hasSubRange = Boolean(
+                                    exp.isSubscription &&
+                                      (exp.subscriptionStartDate || exp.subscriptionEndDate)
+                                  );
+                                  if (!hasSubRange) {
                                     return (
-                                      <div className="flex items-center gap-1.5 flex-wrap mt-1.5 text-[10px]">
-                                        <span
-                                          className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-full font-medium tabular-nums border ${
-                                            isCancelled
-                                              ? 'bg-rose-500/[0.06] dark:bg-rose-500/10 text-rose-700/80 dark:text-rose-300/80 border-rose-200/70 dark:border-rose-500/20'
-                                              : 'bg-[#F5F5F7] dark:bg-white/[0.06] text-neutral-600 dark:text-neutral-300 border-black/[0.05] dark:border-white/10'
-                                          }`}
-                                        >
-                                          <CalendarRange
-                                            className={`w-2.5 h-2.5 shrink-0 ${
-                                              isCancelled ? 'text-rose-500' : 'text-[#8DA9C3]'
-                                            }`}
-                                            aria-hidden="true"
+                                      <div className="flex items-center gap-1.5 text-[11px] text-neutral-400 dark:text-neutral-500 mt-1 min-w-0">
+                                        <span className="shrink-0">{formatShortDate(exp.date)}</span>
+                                        {payer && (
+                                          <>
+                                            <span aria-hidden="true">·</span>
+                                            <img
+                                              src={payer.avatarUrl}
+                                              alt={payer.name}
+                                              title={`Responsable del pago: ${payer.name}`}
+                                              className="w-5 h-5 rounded-full object-cover border border-black/10 dark:border-white/15 shrink-0 bg-white"
+                                            />
+                                          </>
+                                        )}
+                                        {exp.notes && (
+                                          <>
+                                            <span aria-hidden="true">·</span>
+                                            <span className="truncate">{exp.notes}</span>
+                                          </>
+                                        )}
+                                      </div>
+                                    );
+                                  }
+
+                                  const startYmd = exp.subscriptionStartDate;
+                                  const endYmd = exp.subscriptionEndDate;
+                                  const todayYmd = getBogotaDateString();
+                                  const daysLeft = endYmd ? diffDaysYmd(todayYmd, endYmd) : null;
+                                  const isExpired = daysLeft !== null && daysLeft < 0;
+                                  const isExpiringSoon =
+                                    daysLeft !== null && daysLeft >= 0 && daysLeft <= 7;
+                                  const crossYear = Boolean(
+                                    startYmd &&
+                                      endYmd &&
+                                      startYmd.slice(0, 4) !== endYmd.slice(0, 4)
+                                  );
+                                  const compactRange =
+                                    startYmd && endYmd
+                                      ? `${formatCompactDate(startYmd)} → ${formatCompactDate(endYmd, crossYear)}`
+                                      : startYmd
+                                      ? `Desde ${formatCompactDate(startYmd)}`
+                                      : `Vence ${formatCompactDate(endYmd || '')}`;
+                                  const fullRangeTitle = [
+                                    startYmd ? `Inicio: ${formatShortDate(startYmd)}` : null,
+                                    endYmd ? `Vence: ${formatShortDate(endYmd)}` : null,
+                                  ]
+                                    .filter(Boolean)
+                                    .join(' · ');
+
+                                  return (
+                                    <div className="flex items-center gap-1.5 text-[11px] text-neutral-400 dark:text-neutral-500 mt-1 min-w-0 flex-wrap">
+                                      {payer && (
+                                        <>
+                                          <img
+                                            src={payer.avatarUrl}
+                                            alt={payer.name}
+                                            title={`Responsable del pago: ${payer.name}`}
+                                            className="w-4 h-4 rounded-full object-cover border border-black/10 dark:border-white/15 shrink-0 bg-white"
                                           />
-                                          {exp.subscriptionStartDate && (
-                                            <span>Inicio {formatShortDate(exp.subscriptionStartDate)}</span>
-                                          )}
-                                          {exp.subscriptionStartDate && exp.subscriptionEndDate && (
-                                            <span aria-hidden="true" className="opacity-50">
-                                              →
-                                            </span>
-                                          )}
-                                          {exp.subscriptionEndDate && (
-                                            <span>Vence {formatShortDate(exp.subscriptionEndDate)}</span>
-                                          )}
-                                        </span>
-                                        {!isCancelled && endYmd && (
+                                          <span aria-hidden="true">·</span>
+                                        </>
+                                      )}
+                                      <span
+                                        title={fullRangeTitle}
+                                        className={`inline-flex items-center gap-1 whitespace-nowrap tabular-nums font-medium ${
+                                          isCancelled
+                                            ? 'text-rose-600/75 dark:text-rose-300/75'
+                                            : 'text-neutral-500 dark:text-neutral-400'
+                                        }`}
+                                      >
+                                        <CalendarRange
+                                          className={`w-3 h-3 shrink-0 ${
+                                            isCancelled ? 'text-rose-400' : 'text-[#8DA9C3]'
+                                          }`}
+                                          aria-hidden="true"
+                                        />
+                                        <span>{compactRange}</span>
+                                      </span>
+                                      {!isCancelled && endYmd && (
+                                        <>
+                                          <span aria-hidden="true">·</span>
                                           <span
-                                            className={`inline-flex items-center px-2 py-0.5 rounded-full font-semibold ${
+                                            className={`inline-flex items-center gap-1 whitespace-nowrap font-medium ${
                                               isExpired
-                                                ? 'bg-rose-500/12 text-rose-600 dark:text-rose-300'
+                                                ? 'text-rose-600 dark:text-rose-400'
                                                 : isExpiringSoon
-                                                ? 'bg-[#FFC876]/30 text-[#7A4F0B] dark:text-[#FFC876]'
-                                                : 'bg-[#8DA9C3]/18 text-[#233B54] dark:text-[#C5D8EB]'
+                                                ? 'text-amber-600 dark:text-[#FFC876]'
+                                                : 'text-[#5E7E9C] dark:text-[#8DA9C4]'
                                             }`}
                                           >
+                                            <span
+                                              className={`w-1.5 h-1.5 rounded-full shrink-0 ${
+                                                isExpired
+                                                  ? 'bg-rose-500'
+                                                  : isExpiringSoon
+                                                  ? 'bg-[#FFC876]'
+                                                  : 'bg-[#8DA9C4]'
+                                              }`}
+                                              aria-hidden="true"
+                                            />
                                             {isExpired
                                               ? 'Vencida'
                                               : daysLeft === 0
                                               ? 'Vence hoy'
                                               : isExpiringSoon
-                                              ? `Vence en ${daysLeft} ${daysLeft === 1 ? 'día' : 'días'}`
+                                              ? `Vence en ${daysLeft}d`
                                               : 'Vigente'}
                                           </span>
-                                        )}
-                                      </div>
-                                    );
-                                  })()}
+                                        </>
+                                      )}
+                                      {exp.notes && (
+                                        <>
+                                          <span aria-hidden="true">·</span>
+                                          <span className="truncate">{exp.notes}</span>
+                                        </>
+                                      )}
+                                    </div>
+                                  );
+                                })()}
                               </div>
                             </div>
 

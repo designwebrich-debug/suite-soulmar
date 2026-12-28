@@ -34,6 +34,23 @@ export const formatShortDate = (ymd: string): string => {
   }).format(d);
 };
 
+export const formatCompactDate = (ymd: string, includeYear = false): string => {
+  if (!ymd) return '';
+  const parts = ymd.split('-');
+  if (parts.length !== 3) return ymd;
+  const year = parseInt(parts[0], 10);
+  const monthIdx = parseInt(parts[1], 10) - 1;
+  const day = parseInt(parts[2], 10);
+  const d = new Date(Date.UTC(year, monthIdx, day, 12, 0, 0));
+  const monthLabel = new Intl.DateTimeFormat('es-CO', {
+    month: 'short',
+    timeZone: 'UTC',
+  })
+    .format(d)
+    .replace(/\.$/, '');
+  return includeYear ? `${day} ${monthLabel} '${String(year).slice(-2)}` : `${day} ${monthLabel}`;
+};
+
 export const addMonthsYmd = (ymd: string, months: number): string => {
   const parts = (ymd || '').split('-').map(Number);
   if (parts.length !== 3 || parts.some((n) => !Number.isFinite(n))) return ymd;
