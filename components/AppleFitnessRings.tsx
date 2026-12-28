@@ -365,42 +365,51 @@ export function AppleFitnessRings() {
 
       {/* Task Details Modal when clicking on any card */}
       {activeModalData && (
-        <div className="fixed inset-0 z-50 bg-black/40 backdrop-blur-xs flex items-center justify-center p-4">
-          <div className="bg-white rounded-3xl max-w-lg w-full p-6 shadow-2xl animate-in fade-in zoom-in-95 duration-150">
-            <div className="flex items-center justify-between pb-4 border-b border-neutral-100">
+        <div
+          role="dialog"
+          aria-modal="true"
+          className="fixed inset-0 z-50 bg-black/45 dark:bg-black/75 backdrop-blur-md flex items-center justify-center p-4 animate-in fade-in duration-150"
+          onClick={(e) => {
+            if (e.target === e.currentTarget) setSelectedProfileId(null);
+          }}
+        >
+          <div className="bg-white/95 dark:bg-[#1C1C22]/95 backdrop-blur-2xl rounded-[28px] max-w-lg w-full p-6 border border-black/[0.08] dark:border-white/[0.12] shadow-[0_28px_80px_rgba(0,0,0,0.28)] dark:shadow-[0_28px_80px_rgba(0,0,0,0.8)] animate-in fade-in zoom-in-95 duration-150">
+            <div className="flex items-center justify-between pb-4 border-b border-neutral-100 dark:border-white/10">
               <div className="flex items-center gap-3">
                 <span
-                  className="w-3.5 h-3.5 rounded-full shrink-0 border border-black/20"
+                  className="w-3.5 h-3.5 rounded-full shrink-0 border border-black/15 dark:border-white/20"
                   style={{ backgroundColor: activeModalData.color }}
                 />
                 <div>
                   <div className="flex items-center gap-2">
-                    <h3 className="font-semibold text-base text-black">
+                    <h3 className="font-semibold text-base text-[#131314] dark:text-white">
                       Tareas de {activeModalData.profile.id === 'mariana-caicedo' ? 'Dra. Mariana' : activeModalData.profile.name}
                     </h3>
                     {currentUser?.id !== activeModalData.profile.id && (
-                      <span className="text-[10px] uppercase font-bold px-2 py-0.5 rounded-full bg-amber-50 text-amber-700 border border-amber-200">
+                      <span className="text-[10px] uppercase font-bold px-2 py-0.5 rounded-full bg-amber-50 dark:bg-amber-500/15 text-amber-700 dark:text-amber-300 border border-amber-200 dark:border-amber-500/30">
                         Solo lectura
                       </span>
                     )}
                   </div>
-                  <p className="text-xs text-neutral-500">
+                  <p className="text-xs text-neutral-500 dark:text-neutral-400">
                     {activeModalData.profile.roleTitle} · {activeModalData.completed} de {activeModalData.total} completadas ({activeModalData.percent}%)
                   </p>
                 </div>
               </div>
               <button
+                type="button"
                 onClick={() => setSelectedProfileId(null)}
-                className="w-8 h-8 rounded-full flex items-center justify-center text-neutral-400 hover:text-black hover:bg-neutral-100 transition-colors cursor-pointer"
+                aria-label="Cerrar ventana"
+                className="w-8 h-8 rounded-full flex items-center justify-center bg-[#F5F5F7] dark:bg-white/10 text-neutral-500 dark:text-neutral-300 hover:text-black dark:hover:text-white hover:bg-neutral-200/70 dark:hover:bg-white/15 transition-colors cursor-pointer"
               >
-                <X className="w-5 h-5" />
+                <X className="w-4 h-4" />
               </button>
             </div>
 
-            <div className="py-4 max-h-[60vh] overflow-y-auto space-y-2">
+            <div className="py-4 max-h-[60vh] overflow-y-auto space-y-2 pr-1">
               {activeModalData.tasks.length === 0 ? (
-                <div className="text-center py-8 text-neutral-400 text-sm">
-                  <AlertCircle className="w-8 h-8 mx-auto mb-2 text-neutral-300" />
+                <div className="text-center py-8 text-neutral-400 dark:text-neutral-500 text-sm">
+                  <AlertCircle className="w-8 h-8 mx-auto mb-2 text-neutral-300 dark:text-neutral-600" />
                   Sin tareas asignadas en esta semana operativa.
                 </div>
               ) : (
@@ -412,7 +421,9 @@ export function AppleFitnessRings() {
                     <div
                       key={task.id}
                       className={`flex items-start justify-between gap-3 p-3.5 rounded-2xl border transition-colors ${
-                        isDone ? 'bg-neutral-50 border-neutral-100' : 'bg-white border-neutral-200'
+                        isDone
+                          ? 'bg-[#F5F5F7]/90 dark:bg-white/[0.04] border-neutral-200/80 dark:border-white/[0.08]'
+                          : 'bg-white dark:bg-white/[0.08] border-neutral-200 dark:border-white/[0.14]'
                       }`}
                     >
                       <div className="flex items-start gap-3 text-left flex-1 min-w-0">
@@ -430,11 +441,17 @@ export function AppleFitnessRings() {
                           title={isMine ? (isDone ? 'Marcar como pendiente' : 'Marcar como completada') : `Modo solo lectura: tarea de ${activeModalData.profile.name}`}
                         >
                           {isDone ? (
-                            <CheckCircle2 className="w-5 h-5 text-black shrink-0" />
+                            <CheckCircle2
+                              className={`w-5 h-5 shrink-0 ${
+                                isRichSelected
+                                  ? 'text-[#131314] dark:text-[#C1FF38]'
+                                  : 'text-[#7C3AED] dark:text-[#A78BF7]'
+                              }`}
+                            />
                           ) : isMine ? (
-                            <Circle className="w-5 h-5 text-neutral-400 hover:text-black shrink-0 transition-colors" />
+                            <Circle className="w-5 h-5 text-neutral-400 dark:text-neutral-500 hover:text-black dark:hover:text-white shrink-0 transition-colors" />
                           ) : (
-                            <Lock className="w-4 h-4 text-neutral-400 shrink-0 mt-0.5" />
+                            <Lock className="w-4 h-4 text-neutral-400 dark:text-neutral-500 shrink-0 mt-0.5" />
                           )}
                         </button>
 
@@ -448,12 +465,16 @@ export function AppleFitnessRings() {
                               toggleTaskStatus(task.id);
                             }}
                             className={`text-sm font-medium truncate ${
-                              isDone ? 'line-through text-neutral-400' : isMine ? 'text-black cursor-pointer' : 'text-neutral-700 cursor-default'
+                              isDone
+                                ? 'line-through text-neutral-500 dark:text-neutral-400'
+                                : isMine
+                                ? 'text-[#131314] dark:text-white cursor-pointer'
+                                : 'text-neutral-700 dark:text-neutral-200 cursor-default'
                             }`}
                           >
                             {task.title}
                           </div>
-                          <div className="text-xs text-neutral-500 mt-0.5">
+                          <div className="text-xs text-neutral-500 dark:text-neutral-400 mt-0.5 break-words">
                             Vence: {task.dueDate} {task.fichaId && `· Ficha: #${task.fichaId}`} {!isMine && '· (Solo lectura)'}
                           </div>
                         </div>
@@ -462,11 +483,12 @@ export function AppleFitnessRings() {
                       <div className="flex items-center gap-2 shrink-0 mt-1">
                         {task.fichaId && (
                           <button
+                            type="button"
                             onClick={() => {
                               setSelectedProfileId(null);
                               if (task.fichaId) openFicha(task.fichaId);
                             }}
-                            className="text-xs font-semibold text-neutral-700 hover:text-black underline cursor-pointer"
+                            className="text-xs font-semibold text-neutral-700 hover:text-black dark:text-neutral-200 dark:hover:text-white underline underline-offset-2 cursor-pointer"
                           >
                             Ver ficha
                           </button>
@@ -483,7 +505,7 @@ export function AppleFitnessRings() {
                                 onConfirm: () => deleteTask(task.id),
                               });
                             }}
-                            className="p-1 rounded-lg text-neutral-400 hover:text-rose-600 hover:bg-rose-50 dark:hover:bg-rose-950/40 transition-colors cursor-pointer"
+                            className="p-1.5 rounded-full text-neutral-400 hover:text-rose-600 dark:hover:text-rose-400 hover:bg-rose-50 dark:hover:bg-rose-500/15 transition-colors cursor-pointer"
                             title="Eliminar tarea definitivamente"
                           >
                             <Trash2 className="w-3.5 h-3.5 stroke-[1.8]" />
@@ -496,10 +518,11 @@ export function AppleFitnessRings() {
               )}
             </div>
 
-            <div className="pt-3 border-t border-neutral-100 flex justify-end">
+            <div className="pt-3.5 border-t border-neutral-100 dark:border-white/10 flex justify-end">
               <button
+                type="button"
                 onClick={() => setSelectedProfileId(null)}
-                className="btn-primary text-xs py-2 px-5 cursor-pointer"
+                className="px-5 py-2 rounded-full text-xs font-semibold bg-[#131314] hover:bg-[#262629] text-white dark:bg-white dark:hover:bg-neutral-200 dark:text-[#131314] transition-all active:scale-95 cursor-pointer shadow-xs"
               >
                 Cerrar
               </button>
