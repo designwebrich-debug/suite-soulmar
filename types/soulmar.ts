@@ -212,6 +212,7 @@ export interface FinanceExpense {
   isSubscription?: boolean;
   subscriptionStartDate?: string; // YYYY-MM-DD (inicio de activación de la suscripción de app)
   subscriptionEndDate?: string; // YYYY-MM-DD (fecha de vencimiento de la suscripción de app)
+  appLogoUrl?: string; // Logo oficial predeterminado (/assets/app-logos/*.png) o foto subida (/api/media/...)
   membershipCancelled?: boolean;
   membershipCancelledAt?: string;
   paidBy?: string; // ID del perfil responsable de pagar ('rich-moshe' | 'mariana-caicedo')

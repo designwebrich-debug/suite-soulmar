@@ -227,6 +227,7 @@ export function useFinanceStore(params: {
         isSubscription: isSub,
         subscriptionStartDate: isSub ? data.subscriptionStartDate || undefined : undefined,
         subscriptionEndDate: isSub ? data.subscriptionEndDate || undefined : undefined,
+        appLogoUrl: data.appLogoUrl?.trim() || undefined,
         membershipCancelled: isCancelled,
         membershipCancelledAt: isCancelled
           ? data.membershipCancelledAt || new Date().toISOString()
@@ -294,6 +295,10 @@ export function useFinanceStore(params: {
                 ? updates.subscriptionEndDate || undefined
                 : e.subscriptionEndDate
               : undefined,
+            appLogoUrl:
+              updates.appLogoUrl !== undefined
+                ? updates.appLogoUrl.trim() || undefined
+                : e.appLogoUrl,
             membershipCancelled: nextCancelled,
             membershipCancelledAt: nextCancelled
               ? updates.membershipCancelledAt || e.membershipCancelledAt || new Date().toISOString()

@@ -52,6 +52,8 @@ import {
   Presentation,
   Ban,
   CalendarRange,
+  ImagePlus,
+  Upload,
 } from 'lucide-react';
 import {
   downloadSoulmarFinanceExcel,
@@ -68,6 +70,7 @@ import {
   VASIJA_ICON_LIST,
   VASIJA_PRESETS,
   EXPENSE_CATEGORIES,
+  APP_EXPENSE_LOGOS,
   MONTH_NAMES_ES,
   GOAL_DURATION_PRESETS,
   GOAL_AMOUNT_PRESETS,
@@ -165,9 +168,14 @@ export function FinanzasView() {
   const [eIsSubscription, setEIsSubscription] = useState(false);
   const [eSubStartDate, setESubStartDate] = useState(getBogotaDateString());
   const [eSubEndDate, setESubEndDate] = useState(() => addMonthsYmd(getBogotaDateString(), 1));
+  const [eAppLogoUrl, setEAppLogoUrl] = useState('');
+  const [isLogoPickerOpen, setIsLogoPickerOpen] = useState(false);
+  const [uploadingLogo, setUploadingLogo] = useState(false);
   const [eMembershipCancelled, setEMembershipCancelled] = useState(false);
   const [ePaidBy, setEPaidBy] = useState<string>(currentUser?.id || 'rich-moshe');
   const [eError, setEError] = useState<string | null>(null);
+
+  const logoInputRef = useRef<HTMLInputElement>(null);
 
   const revisionRef = useRef<number>(0);
   const flashTimerRef = useRef<number | null>(null);
@@ -722,6 +730,8 @@ export function FinanzasView() {
     setEIsSubscription(false);
     setESubStartDate(initialDate);
     setESubEndDate(addMonthsYmd(initialDate, 1));
+    setEAppLogoUrl('');
+    setIsLogoPickerOpen(false);
     setEMembershipCancelled(false);
     setEPaidBy(currentUser?.id || profiles[0]?.id || 'rich-moshe');
     setEError(null);
@@ -744,11 +754,78 @@ export function FinanzasView() {
     setEIsSubscription(hasSub);
     setESubStartDate(baseStart);
     setESubEndDate(exp.subscriptionEndDate || addMonthsYmd(baseStart, 1));
+    setEAppLogoUrl(exp.appLogoUrl || '');
+    setIsLogoPickerOpen(false);
     setEMembershipCancelled(Boolean(exp.membershipCancelled));
     setEPaidBy(exp.paidBy || exp.createdBy || currentUser?.id || 'rich-moshe');
     setEError(null);
     setOpenPopover(null);
     setIsExpenseModalOpen(true);
+  };
+
+  const handleUploadCustomLogo = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    e.target.value = '';
+    if (!file) return;
+    if (!file.type.startsWith('image/')) {
+      setEError('Selecciona una imagen válida (PNG, JPG o WebP).');
+      return;
+    }
+    setUploadingLogo(true);
+    setEError(null);
+    try {
+      const objectUrl = URL.createObjectURL(file);
+      const dataUrl = await new Promise<string>((resolve, reject) => {
+        const img = new Image();
+        img.onload = () => {
+          try {
+            const size = 256;
+            const canvas = document.createElement('canvas');
+            canvas.width = size;
+            canvas.height = size;
+            const ctx = canvas.getContext('2d');
+            if (!ctx) {
+              reject(new Error('No se pudo procesar la imagen'));
+              return;
+            }
+            const side = Math.min(img.width, img.height);
+            const sx = (img.width - side) / 2;
+            const sy = (img.height - side) / 2;
+            ctx.drawImage(img, sx, sy, side, side, 0, 0, size, size);
+            resolve(canvas.toDataURL('image/png'));
+          } catch (err) {
+            reject(err);
+          } finally {
+            URL.revokeObjectURL(objectUrl);
+          }
+        };
+        img.onerror = () => {
+          URL.revokeObjectURL(objectUrl);
+          reject(new Error('No se pudo leer la imagen'));
+        };
+        img.src = objectUrl;
+      });
+
+      const res = await fetch('/api/media', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ dataUrl }),
+      });
+      if (res.ok) {
+        const json = await res.json();
+        if (json?.url) {
+          setEAppLogoUrl(json.url);
+          setIsLogoPickerOpen(false);
+          return;
+        }
+      }
+      setEAppLogoUrl(dataUrl);
+      setIsLogoPickerOpen(false);
+    } catch {
+      setEError('No se pudo cargar la foto. Intenta con otra imagen.');
+    } finally {
+      setUploadingLogo(false);
+    }
   };
 
   const handleSaveExpense = (e: React.FormEvent) => {
@@ -779,6 +856,7 @@ export function FinanzasView() {
         isSubscription: eIsSubscription,
         subscriptionStartDate: eIsSubscription ? eSubStartDate : undefined,
         subscriptionEndDate: eIsSubscription ? eSubEndDate : undefined,
+        appLogoUrl: eAppLogoUrl || undefined,
         membershipCancelled: eMembershipCancelled,
         paidBy: ePaidBy,
       });
@@ -793,6 +871,7 @@ export function FinanzasView() {
         isSubscription: eIsSubscription,
         subscriptionStartDate: eIsSubscription ? eSubStartDate : undefined,
         subscriptionEndDate: eIsSubscription ? eSubEndDate : undefined,
+        appLogoUrl: eAppLogoUrl || undefined,
         membershipCancelled: eMembershipCancelled,
         paidBy: ePaidBy,
       });
@@ -851,6 +930,7 @@ export function FinanzasView() {
         isSubscription: Boolean(tpl.isSubscription),
         subscriptionStartDate: tpl.isSubscription ? defaultDate : undefined,
         subscriptionEndDate: tpl.isSubscription ? addMonthsYmd(defaultDate, 1) : undefined,
+        appLogoUrl: tpl.appLogoUrl,
         paidBy: tpl.paidBy || tpl.createdBy,
       });
     });
@@ -2496,15 +2576,27 @@ export function FinanzasView() {
                             }`}
                           >
                             <div className="flex items-center gap-2.5 min-w-0">
-                              <span
-                                className={`w-2.5 h-2.5 rounded-full shrink-0 ${
-                                  isCancelled
-                                    ? 'bg-rose-500 ring-2 ring-rose-500/25'
-                                    : 'ring-1 ring-black/10'
-                                }`}
-                                style={isCancelled ? undefined : { backgroundColor: catMeta.dot }}
-                                aria-hidden="true"
-                              />
+                              {exp.appLogoUrl ? (
+                                <img
+                                  src={exp.appLogoUrl}
+                                  alt={exp.title}
+                                  className={`w-7 h-7 rounded-[9px] object-cover shrink-0 bg-white border shadow-2xs ${
+                                    isCancelled
+                                      ? 'border-rose-300 dark:border-rose-500/40 ring-2 ring-rose-500/20 grayscale-[35%] opacity-85'
+                                      : 'border-black/[0.08] dark:border-white/15'
+                                  }`}
+                                />
+                              ) : (
+                                <span
+                                  className={`w-2.5 h-2.5 rounded-full shrink-0 ${
+                                    isCancelled
+                                      ? 'bg-rose-500 ring-2 ring-rose-500/25'
+                                      : 'ring-1 ring-black/10'
+                                  }`}
+                                  style={isCancelled ? undefined : { backgroundColor: catMeta.dot }}
+                                  aria-hidden="true"
+                                />
+                              )}
                               <span
                                 className={`text-xs sm:text-sm font-semibold truncate ${
                                   isCancelled
@@ -3646,22 +3738,143 @@ export function FinanzasView() {
                 </div>
               </div>
 
-              <div>
-                <label
-                  htmlFor="exp-title"
-                  className="text-xs font-semibold text-[#131314] dark:text-neutral-200 block mb-1.5"
-                >
-                  Concepto
-                </label>
-                <input
-                  id="exp-title"
-                  type="text"
-                  required
-                  value={eTitle}
-                  onChange={(e) => setETitle(e.target.value)}
-                  placeholder="Ej: Google Workspace, Pauta Meta Ads..."
-                  className="w-full px-4 py-2.5 rounded-2xl bg-[#F5F5F7] dark:bg-[#14141A] border border-[#DFDEDE] dark:border-white/12 text-xs font-semibold text-[#131314] dark:text-white outline-none focus:ring-2 focus:ring-[#8DA9C3]/50"
-                />
+              {/* Concepto + Selector minimalista de Logo de App / Foto */}
+              <div className="space-y-2.5">
+                <div className="flex items-center justify-between">
+                  <label
+                    htmlFor="exp-title"
+                    className="text-xs font-semibold text-[#131314] dark:text-neutral-200 block"
+                  >
+                    Concepto
+                  </label>
+                  <button
+                    type="button"
+                    onClick={() => setIsLogoPickerOpen((open) => !open)}
+                    className="inline-flex items-center gap-1 text-[11px] font-semibold text-[#5E7E9C] dark:text-[#8DA9C4] hover:text-[#131314] dark:hover:text-white transition-colors cursor-pointer"
+                  >
+                    <ImagePlus className="w-3.5 h-3.5" aria-hidden="true" />
+                    <span>
+                      {isLogoPickerOpen
+                        ? 'Ocultar logos'
+                        : eAppLogoUrl
+                        ? 'Cambiar logo'
+                        : 'Logo de app'}
+                    </span>
+                  </button>
+                </div>
+
+                <div className="flex items-center gap-2.5">
+                  <button
+                    type="button"
+                    onClick={() => setIsLogoPickerOpen((open) => !open)}
+                    title={eAppLogoUrl ? 'Cambiar logo o foto del gasto' : 'Elegir logo oficial de app o subir foto'}
+                    aria-label="Elegir logo o foto del gasto"
+                    className={`w-10 h-10 rounded-2xl shrink-0 flex items-center justify-center overflow-hidden border transition-all cursor-pointer active:scale-95 ${
+                      eAppLogoUrl
+                        ? 'bg-white border-black/10 dark:border-white/20 shadow-2xs'
+                        : isLogoPickerOpen
+                        ? 'bg-[#8DA9C3]/15 border-[#8DA9C3] text-[#233B54] dark:text-[#C5D8EB]'
+                        : 'bg-[#F5F5F7] dark:bg-[#14141A] border-[#DFDEDE] dark:border-white/12 text-neutral-400 hover:text-[#131314] dark:hover:text-white hover:border-[#8DA9C3]/60'
+                    }`}
+                  >
+                    {eAppLogoUrl ? (
+                      <img
+                        src={eAppLogoUrl}
+                        alt={eTitle || 'Logo del gasto'}
+                        className="w-full h-full object-cover"
+                      />
+                    ) : (
+                      <ImagePlus className="w-4 h-4" aria-hidden="true" />
+                    )}
+                  </button>
+                  <input
+                    id="exp-title"
+                    type="text"
+                    required
+                    value={eTitle}
+                    onChange={(e) => setETitle(e.target.value)}
+                    placeholder="Ej: Claude, CapCut, Canva Pro..."
+                    className="flex-1 min-w-0 px-4 py-2.5 rounded-2xl bg-[#F5F5F7] dark:bg-[#14141A] border border-[#DFDEDE] dark:border-white/12 text-xs font-semibold text-[#131314] dark:text-white outline-none focus:ring-2 focus:ring-[#8DA9C3]/50"
+                  />
+                </div>
+
+                {isLogoPickerOpen && (
+                  <div className="p-3 rounded-2xl bg-[#F5F5F7] dark:bg-white/[0.04] border border-[#DFDEDE]/80 dark:border-white/10 space-y-2.5 animate-in fade-in duration-150">
+                    <div className="flex items-center justify-between gap-2 px-0.5">
+                      <span className="text-[10px] font-bold uppercase tracking-wider text-neutral-500 dark:text-neutral-400">
+                        Logos oficiales o foto personalizada
+                      </span>
+                      {eAppLogoUrl && (
+                        <button
+                          type="button"
+                          onClick={() => setEAppLogoUrl('')}
+                          className="text-[11px] font-semibold text-rose-600 dark:text-rose-400 hover:underline cursor-pointer"
+                        >
+                          Quitar logo
+                        </button>
+                      )}
+                    </div>
+
+                    <div className="grid grid-cols-5 gap-2">
+                      {APP_EXPENSE_LOGOS.map((app) => {
+                        const selected = eAppLogoUrl === app.url;
+                        return (
+                          <button
+                            key={app.id}
+                            type="button"
+                            onClick={() => {
+                              setEAppLogoUrl(app.url);
+                              if (!eTitle.trim()) setETitle(app.name);
+                              setIsLogoPickerOpen(false);
+                            }}
+                            className={`group flex flex-col items-center gap-1 p-1.5 rounded-xl border transition-all cursor-pointer active:scale-95 ${
+                              selected
+                                ? 'bg-white dark:bg-white/12 border-[#131314] dark:border-white shadow-xs'
+                                : 'bg-white/70 dark:bg-white/[0.03] border-transparent hover:bg-white dark:hover:bg-white/[0.08] hover:border-black/10 dark:hover:border-white/15'
+                            }`}
+                            title={`Usar logo oficial de ${app.name}`}
+                          >
+                            <img
+                              src={app.url}
+                              alt={app.name}
+                              className="w-8 h-8 rounded-[10px] object-cover bg-white border border-black/[0.08] dark:border-white/15 shadow-2xs"
+                            />
+                            <span className="text-[10px] font-medium text-[#131314] dark:text-neutral-200 truncate w-full text-center leading-tight">
+                              {app.name}
+                            </span>
+                          </button>
+                        );
+                      })}
+
+                      <button
+                        type="button"
+                        disabled={uploadingLogo}
+                        onClick={() => logoInputRef.current?.click()}
+                        className="flex flex-col items-center justify-center gap-1 p-1.5 rounded-xl border border-dashed border-neutral-300 dark:border-white/20 bg-white/60 dark:bg-white/[0.02] hover:bg-white dark:hover:bg-white/[0.08] hover:border-[#8DA9C3] transition-all cursor-pointer active:scale-95 disabled:opacity-50"
+                        title="Subir foto o logo desde tu dispositivo"
+                      >
+                        <span className="w-8 h-8 rounded-[10px] bg-black/[0.04] dark:bg-white/[0.06] flex items-center justify-center text-neutral-500 dark:text-neutral-300">
+                          {uploadingLogo ? (
+                            <Loader2 className="w-4 h-4 animate-spin" aria-hidden="true" />
+                          ) : (
+                            <Upload className="w-4 h-4" aria-hidden="true" />
+                          )}
+                        </span>
+                        <span className="text-[10px] font-semibold text-neutral-600 dark:text-neutral-300 truncate w-full text-center leading-tight">
+                          {uploadingLogo ? 'Subiendo' : 'Subir foto'}
+                        </span>
+                      </button>
+                    </div>
+
+                    <input
+                      ref={logoInputRef}
+                      type="file"
+                      accept="image/png,image/jpeg,image/webp,image/gif,image/avif"
+                      onChange={handleUploadCustomLogo}
+                      className="hidden"
+                    />
+                  </div>
+                )}
               </div>
 
               {/* Categoría (Apple Popover) + Fecha (Apple Date Picker) */}
@@ -3841,6 +4054,7 @@ export function FinanzasView() {
                         if (!eSubEndDate || eSubEndDate < start) {
                           setESubEndDate(addMonthsYmd(start, 1));
                         }
+                        if (!eAppLogoUrl) setIsLogoPickerOpen(true);
                       }
                     }}
                     className={`w-11 h-6 rounded-full p-0.5 transition-colors cursor-pointer shrink-0 ${
@@ -4044,14 +4258,26 @@ export function FinanzasView() {
             <div className="w-full max-w-[420px] bg-white/95 dark:bg-[#1C1C22]/95 backdrop-blur-2xl rounded-[30px] border border-[#DFDEDE] dark:border-white/15 shadow-[0_32px_80px_rgba(19,19,20,0.28)] dark:shadow-[0_32px_80px_rgba(0,0,0,0.8)] overflow-hidden animate-in zoom-in-95 duration-150">
               {/* Header */}
               <div className="px-6 pt-5 pb-4 border-b border-[#DFDEDE]/60 dark:border-white/10 flex items-start justify-between gap-3">
-                <div className="flex items-center gap-2.5 min-w-0">
-                  <span
-                    className={`w-3 h-3 rounded-full shrink-0 ${
-                      isCancelled ? 'bg-rose-500 ring-2 ring-rose-500/25' : 'ring-1 ring-black/10'
-                    }`}
-                    style={isCancelled ? undefined : { backgroundColor: catMeta.dot }}
-                    aria-hidden="true"
-                  />
+                <div className="flex items-center gap-3 min-w-0">
+                  {detailExpense.appLogoUrl ? (
+                    <img
+                      src={detailExpense.appLogoUrl}
+                      alt={detailExpense.title}
+                      className={`w-10 h-10 rounded-2xl object-cover shrink-0 bg-white border shadow-xs ${
+                        isCancelled
+                          ? 'border-rose-300 dark:border-rose-500/40 ring-2 ring-rose-500/20 grayscale-[35%]'
+                          : 'border-black/[0.08] dark:border-white/15'
+                      }`}
+                    />
+                  ) : (
+                    <span
+                      className={`w-3 h-3 rounded-full shrink-0 ${
+                        isCancelled ? 'bg-rose-500 ring-2 ring-rose-500/25' : 'ring-1 ring-black/10'
+                      }`}
+                      style={isCancelled ? undefined : { backgroundColor: catMeta.dot }}
+                      aria-hidden="true"
+                    />
+                  )}
                   <div className="min-w-0">
                     <h3
                       id="expense-detail-title"

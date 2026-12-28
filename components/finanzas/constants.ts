@@ -116,6 +116,22 @@ export const EXPENSE_CATEGORIES: Array<{
   { id: 'otros', label: 'Otros', dot: SOULMAR_PALETTE.grafito },
 ];
 
+export const APP_EXPENSE_LOGOS: Array<{
+  id: string;
+  name: string;
+  url: string;
+}> = [
+  { id: 'claude', name: 'Claude', url: '/assets/app-logos/claude.png' },
+  { id: 'chatgpt', name: 'ChatGPT', url: '/assets/app-logos/chatgpt.png' },
+  { id: 'google', name: 'Google', url: '/assets/app-logos/google.png' },
+  { id: 'antigravity', name: 'Antigravity', url: '/assets/app-logos/antigravity.png' },
+  { id: 'capcut', name: 'CapCut', url: '/assets/app-logos/capcut.png' },
+  { id: 'canva', name: 'Canva', url: '/assets/app-logos/canva.png' },
+  { id: 'instagram', name: 'Instagram', url: '/assets/app-logos/instagram.png' },
+  { id: 'meta', name: 'Meta', url: '/assets/app-logos/meta.png' },
+  { id: 'whatsapp', name: 'WhatsApp', url: '/assets/app-logos/whatsapp.png' },
+];
+
 export const MONTH_NAMES_ES = [
   'Enero',
   'Febrero',
