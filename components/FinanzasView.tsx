@@ -2551,6 +2551,7 @@ export function FinanzasView() {
                       {filteredMonthExpenses.map((exp) => {
                         const catMeta =
                           EXPENSE_CATEGORIES.find((c) => c.id === exp.category) || EXPENSE_CATEGORIES[5];
+                        const payer = profiles.find((p) => p.id === (exp.paidBy || exp.createdBy));
                         const isCatHighlighted = hoveredExpenseCategoryId === exp.category;
                         const isCancelled = Boolean(exp.membershipCancelled);
                         return (
@@ -2606,6 +2607,16 @@ export function FinanzasView() {
                               >
                                 {exp.title}
                               </span>
+                              {payer && (
+                                <img
+                                  src={payer.avatarUrl}
+                                  alt={payer.name}
+                                  title={`Responsable del pago: ${payer.name}`}
+                                  className={`w-5 h-5 rounded-full border border-black/10 dark:border-white/15 shrink-0 bg-white ${
+                                    payer.id === 'rich-moshe' ? 'object-contain p-0.5' : 'object-cover'
+                                  }`}
+                                />
+                              )}
                             </div>
 
                             <div className="flex items-center gap-2 shrink-0">
